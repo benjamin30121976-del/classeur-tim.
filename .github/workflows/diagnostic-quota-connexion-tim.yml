@@ -37,8 +37,7 @@ jobs:
           node --test outils/test/diagnostic-quota-firestore.test.cjs outils/test/inspection-comptes-lecture-seule.test.cjs
       - name: Interroger lecture/quota Google sans lire de donnees privees
         id: quota
-        continue-on-error: true
-        run: node outils/diagnostiquer-quota-firestore.cjs
+        run: node outils/diagnostiquer-quota-firestore.cjs --inspection-comptes
       - name: Controler uniquement presence des identifiants sans affichage
         id: secrets
         run: |
@@ -74,7 +73,8 @@ jobs:
           name: diagnostic-quota-tim-parent-lecture-seule
           path: |
             diagnostic-firestore/
-            browser-comptes-lecture-seule/
+            browser-comptes-lecture-seule/rapport.json
+            browser-comptes-lecture-seule/rapport.md
           retention-days: 3
           if-no-files-found: warn
       - name: Bloquer la validation si lecture ou compte incomplet
