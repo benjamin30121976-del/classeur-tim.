@@ -235,3 +235,11 @@ La règle précédente « tentative unique » ne s'applique plus aux **devoirs s
 - Ne pas confondre cette règle avec les **échéances réelles des devoirs ENT** et les missions nommées **défi du jour/samedi/dimanche**, qui ont leurs propres règles de calendrier et barèmes. Les Bonus devoirs restent disponibles à l'avance pour préparer une échéance : `homeworkDue` est la date du devoir, pas un verrouillage de l'entraînement.
 - Vérifier que `bonus-missions.js` n'impose aucun filtrage `period` aux bonus ; `tim-ent-batch-import.js` accepte ces défis bonus libres sans exiger de période. Contrôle automatique dans `tools/test/tim-ent-batch-validation.test.cjs`.
 
+
+
+## Mise à jour pédagogique — 30 novembre 2026 (branche de travail)
+
+- Les nouveaux cours ENT et BIS sont regroupés par matière et identifiant de séance, dans les cinq rubriques validées. Le cours original et les ajouts pédagogiques restent distincts.
+- Les leçons BIS disposent de méthodes pas à pas, d’exemples guidés et d’une lecture vocale facultative en français ; treize thèmes disposent d’aides spécifiques à la place des étapes génériques. Cinq thèmes d’anglais et d’espagnol proposent des exemples prononcés et traduits. La synthèse vocale requiert une voix locale de l’appareil ; aucun document privé n’est transmis à un service vocal distant par cette nouvelle fonction. Les boutons de lecture permettent la vitesse normale, lente et l’arrêt.
+- Les schémas de Thalès croisé, le placement des mesures de triangles et la coexistence des figures explicites et génériques ont été corrigés dans le code de travail. Ne pas modifier les anciennes banques, notes, XP ni copies pour ces changements d’interface.
+- Tests de la révision d97a194a6da53a26e55182995294cb9986402e36 : pipeline hors ligne GitHub Actions 46325334661 réussi, 128 tests de correction/barème, géométrie mobile et ordinateur, commandes de lecture vocale avec voix simulée, rubriques et lecteur PDF simulé. L’écoute réelle sur Android et le contrôle du code publié restent à vérifier. Les anciens parcours spécialisés ne sont pas tous uniformisés. Ne pas assimiler ces tests à une publication ni à un audit exhaustif des contenus.
