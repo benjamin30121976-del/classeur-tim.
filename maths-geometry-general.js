@@ -88,22 +88,25 @@
   let ratio1=nums(data,'A'+a,'AB'),ratio2=nums(data,'A'+b,'AC');
   if(!Number.isFinite(ratio1))ratio1=ratioLeft?.ratio;
   if(!Number.isFinite(ratio2))ratio2=ratioRight?.ratio;
-  if(!Number.isFinite(ratio1)||ratio1<=0||ratio1>=1)ratio1=.44;
-  if(!Number.isFinite(ratio2)||ratio2<=0||ratio2>=1)
-   ratio2=(givenParallel||equalRatiosGiven)?ratio1:(knownDifferent?.57:.54);
-  const {fig,svg,caption}=base('thales','Triangle ABC, '+a+' sur AB et '+b+' sur AC, segments '+a+b+' et BC dessinés');
-  const pts=crossed?{A:[196,152],B:[337,51],C:[338,257]}:{A:[199,43],B:[60,249],C:[342,249]};
-  pts[a]=interpolate(pts.A,pts.B,ratio1);
-  pts[b]=interpolate(pts.A,pts.C,ratio2);
-  segment(svg,pts.A,pts.B);segment(svg,pts.A,pts.C);
+  const valid=r=>Number.isFinite(r)&&r>0&&(crossed||r<1);
+  if(!valid(ratio1))ratio1=(givenParallel||equalRatiosGiven)&&valid(ratio2)?ratio2:.44;
+  if(!valid(ratio2))ratio2=(givenParallel||equalRatiosGiven)?ratio1:(knownDifferent?.57:.54);
+  const scale=crossed?Math.min(1,.9/Math.max(ratio1,ratio2)):1;
+  const {fig,svg,caption}=base('thales',crossed?'Configuration croisée : '+a+', A, B et '+b+', A, C alignés, de part et d’autre de A':'Triangle ABC, '+a+' sur AB et '+b+' sur AC, segments '+a+b+' et BC dessinés');
+  const pts=crossed?{A:[200,152],B:[340,52],C:[340,252]}:{A:[199,43],B:[60,249],C:[342,249]};
+  if(crossed){
+   pts.B=interpolate(pts.A,pts.B,scale);pts.C=interpolate(pts.A,pts.C,scale);
+   pts[a]=interpolate(pts.A,pts.B,-ratio1);pts[b]=interpolate(pts.A,pts.C,-ratio2);
+  }else{pts[a]=interpolate(pts.A,pts.B,ratio1);pts[b]=interpolate(pts.A,pts.C,ratio2);}
+  segment(svg,crossed?pts[a]:pts.A,pts.B);segment(svg,crossed?pts[b]:pts.A,pts.C);
   segment(svg,pts.B,pts.C,'#376c91',3);
   segment(svg,pts[a],pts[b],givenParallel?'#168266':'#c0772b',4);
   label(svg,'A',pts.A,0,crossed?-13:-13);
   label(svg,'B',pts.B,-10,crossed?-13:22);
   label(svg,'C',pts.C,10,crossed?20:22);
   label(svg,a,pts[a],-18,0);label(svg,b,pts[b],18,0);
-  const places={AB:[58,142],AC:[342,142],BC:[198,277]};
-  places['A'+a]=[111,91];places['A'+b]=[285,91];places[a+b]=[200,164];
+  const places=crossed?{AB:[300,76],AC:[300,229],BC:[350,152]}:{AB:[58,142],AC:[342,142],BC:[198,277]};
+  places['A'+a]=crossed?[105,233]:[111,91];places['A'+b]=crossed?[105,73]:[285,91];places[a+b]=crossed?[65,152]:[200,164];
   for(const [key,point] of Object.entries(places))if(data[key])measure(svg,...point,span(data,key));
   // Les fractions sont affichées comme des RAPPORTS et non comme des mesures.
   // Les rapports sont sous le triangle pour ne pas masquer les points M et N.
@@ -151,7 +154,7 @@
    caption.textContent='Aucun angle droit marqué : il faut vérifier les longueurs avant de conclure. Schéma non à l’échelle.';
   }
   const sides=[a+b,b+c,a+c];
-  const places=[[62,143],[210,273],[291,137]];
+  const places=right===a?[[62,143],[291,137],[210,273]]:right===c?[[210,137],[343,145],[210,273]]:[[62,143],[210,273],[291,137]];
   sides.forEach((name,i)=>{if(data[name])measure(svg,...places[i],span(data,name));});
   return fig;
  }

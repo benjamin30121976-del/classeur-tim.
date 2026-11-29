@@ -93,6 +93,19 @@ const pyth={id:'M26PYT1001',kind:'school',subject:'Mathématiques',title:'Archiv
    await page.setContent('<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;padding:15px;background:#15203b;color:#f7f9fe;font:16px Arial}.panel{background:#fff;color:#25344a;border-radius:15px;padding:16px}figure{color:#25344a}.q{padding:15px;border-bottom:1px solid #aab}.qtitle{font-size:21px;font-weight:bold}.choose{display:block}</style><div id="exercise-index"></div><div id="exercise-detail"></div></html>');
    await page.addScriptTag({content:geometry});
    await page.addScriptTag({content:legacy});
+   // Contrôle géométrique : M et N doivent être à l'opposé de B et C,
+   // sur deux diagonales concourantes en A, et les bases parallèles.
+   const crossed=await page.evaluate(()=>{
+    const fig=window.TIM_GEOMETRY_DIAGRAMS.renderPrompt('Configuration croisée de Thalès : AM=2 cm, AB=8 cm, AN=3 cm, AC=12 cm. (MN) est parallèle à (BC).','Thalès');
+    const points=[...fig.querySelectorAll('svg circle')].map(c=>[+c.getAttribute('cx'),+c.getAttribute('cy')]);
+    const [a,b,c,m,n]=points;
+    const v=(p,q)=>[p[0]-q[0],p[1]-q[1]],dot=(p,q)=>p[0]*q[0]+p[1]*q[1],cross=(p,q)=>p[0]*q[1]-p[1]*q[0];
+    return {opposite:dot(v(m,a),v(b,a))<0&&dot(v(n,a),v(c,a))<0,
+      aligned:Math.abs(cross(v(m,a),v(b,a)))<1e-6&&Math.abs(cross(v(n,a),v(c,a)))<1e-6,
+      parallel:Math.abs(cross(v(m,n),v(b,c)))<1e-6};
+   });
+   assert.deepEqual(crossed,{opposite:true,aligned:true,parallel:true});
+   console.log('OK '+device+' : Thalès croisé, alignement exact, A entre les points, parallélisme cohérent.');
    const inventory=await page.evaluate(tasks=>tasks.map(t=>{
     const figures=t.questions.map(q=>!!window.TIM_GEOMETRY_DIAGRAMS.renderPrompt(q.prompt,t.hint));
     return {id:t.id,withFigure:figures.filter(Boolean).length,total:t.questions.length,

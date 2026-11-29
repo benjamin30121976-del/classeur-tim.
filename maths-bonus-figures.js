@@ -171,7 +171,7 @@
   const sv=baseSvg(crossed?'Deux triangles en configuration croisée, les droites MN et BC sont parallèles':
     'Deux triangles imbriqués : A, '+l+', B alignés et A, '+r+', C alignés. '+l+r+' parallèle à BC.');
   if(crossed){
-   const pt={A:[188,143],M:[65,247],B:[311,37],N:[65,37],C:[312,248]};
+   const pt={A:[188,143],M:[65,248],B:[311,38],N:[65,38],C:[311,248]};
    line(sv,...pt.M,...pt.B,'#23639a');line(sv,...pt.N,...pt.C,'#23639a');
    line(sv,...pt.M,...pt.N,'#2b8a63',4);line(sv,...pt.B,...pt.C,'#2b8a63',4);
    for(const k of ['M','A','B','N','C'])vertex(sv,...pt[k],k);
