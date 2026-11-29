@@ -34,3 +34,25 @@ test('le lecteur complet précrée toutes les pages puis les charge automatiquem
  assert.match(code,/else Promise\.resolve\(\)\.then\(begin\)/);
  assert.doesNotMatch(code,/createInline\(|manual\s*:\s*true/);
 });
+
+
+test('Les nouveaux cours utilisent un groupe par matière et identifiant ENT, cinq rubriques et références exactes',()=>{
+ const vm=require('node:vm');
+ const start=app.indexOf('function timEntGroups('),end=app.indexOf('function renderTimEntGroupCards(',start);
+ assert.ok(start>=0&&end>start);
+ const ctx={subjectOf:l=>l.subject,isBisLesson:l=>l.kind==='bis',chapterOf:l=>l.chapter};
+ vm.runInNewContext(app.slice(start,end)+'\nthis.api={timEntGroups,timEntDocumentLinks,timEntMatchesFile};',ctx);
+ const lesson=(id,entId,kind,subject='Mathématiques',extra={})=>({id,entId,kind,subject,timEntBatch:true,chapter:'Chapitre',date:'2026-11-29',title:id,...extra});
+ const rows=[lesson('ENT1','101','ent'),lesson('BIS1','101','bis','Mathématiques',{relatedSourceAttachmentEntIds:['10099~123']}),
+ lesson('ENT2','102','ent','Mathématiques',{attachmentsEntIds:['10099~123']}),
+ lesson('ENT3','101','ent','Français',{attachmentsEntIds:['10099~123']})];
+ const groups=ctx.api.timEntGroups(rows);
+ assert.equal(groups.length,3);
+ const group=groups.find(g=>g.first.id==='ENT1');assert.equal(group.bis.id,'BIS1');
+ const links=ctx.api.timEntDocumentLinks(group,rows);assert.ok(!links.some(x=>x.target==='ENT3'));
+ const linked=links.find(x=>x.target==='ENT2');assert.ok(linked);
+ assert.ok(ctx.api.timEntMatchesFile(linked,{fileName:'10099_123_document.pdf'}));
+ assert.ok(!ctx.api.timEntMatchesFile(linked,{fileName:'10099_1234_document.pdf'}));
+ assert.match(app,/const labels=\['Leçon ENT','Leçon BIS','Je n’ai pas compris','Exercices ENT','Entraînement'\]/);
+ assert.match(app,/if\(l\.timEntBatch===true&&!l\.replacesId\)\{openTimEntGroupedLesson\(l\);return;\}/);
+});

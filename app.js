@@ -231,7 +231,9 @@ function renderLessonIndex(){
  const group=groups.find(g=>g.title===lessonGroup);
  const found=eligible.filter(l=>(topic==='all'||chapterOf(l)===topic)&&(!group||q||group.topics.includes(chapterOf(l)))&&(!q||norm(l.title+' '+l.date+' '+l.topic+' '+l.summary+' '+l.source+' '+l.blocks.map(b=>JSON.stringify(b)).join(' ')).includes(q)));
  document.getElementById('lesson-count').textContent=found.length+' fiche(s) trouvée(s)';
- const entCourses=found.filter(l=>!isBisLesson(l)),bisCourses=found.filter(isBisLesson);
+ const batchFound=timEntGroups(found);if(batchFound.length)renderTimEntGroupCards(root,batchFound);
+ const ordinaryFound=found.filter(l=>l.timEntBatch!==true||l.replacesId);
+ const entCourses=ordinaryFound.filter(l=>!isBisLesson(l)),bisCourses=ordinaryFound.filter(isBisLesson);
  if(entCourses.length){root.append(E('h3','lesson-type-label ent','COURS ENT · '+entCourses.length));for(const l of entCourses)root.append(cardAction(l.title,'Cours ENT · '+(l.date||'Séance enregistrée')+' · '+chapterOf(l),l.summary,()=>openLesson(l.id)));}
  if(bisCourses.length){root.append(E('h3','lesson-type-label bis','LEÇONS BIS ILLUSTRÉES · '+bisCourses.length));for(const l of bisCourses)root.append(cardAction(l.title,'Leçon BIS · '+chapterOf(l),l.summary,()=>openLesson(l.id)));}
  if(!found.length)root.append(notice('Aucune fiche trouvée pour cette recherche.'));
@@ -278,6 +280,7 @@ function makeLanguageAudioPanel(lesson){
  return group;
 }
 function openLesson(id){const l=lessonBy(id);if(!l)return;
+ if(l.timEntBatch===true&&!l.replacesId){openTimEntGroupedLesson(l);return;}
  if(!l.timEntBatch&&subjectOf(l)==='SVT'&&window.TIM_SVT_PATH){page('matieres');renderMatiere('SVT',id);return;}if(!l.timEntBatch&&subjectOf(l)==='Histoire-géographie'&&window.TIM_HG_PATH){page('matieres');renderMatiere('Histoire-géographie',id==='BD16_HG_CAHIER'?'HG_BIS09':id);return;}if(!l.timEntBatch&&subjectOf(l)==='Français'&&window.TIM_FR_PATH){page('matieres');renderMatiere('Français',id);return;}if(!l.timEntBatch&&subjectOf(l)==='Anglais'&&window.TIM_ENGLISH_PATH){page('matieres');renderMatiere('Anglais',id);return;}if(!l.timEntBatch&&subjectOf(l)==='Physique-chimie'&&window.TIM_PHYSIQUE_PATH){page('matieres');renderMatiere('Physique-chimie',id);return;}lessonSubject=subjectOf(l);lessonGroup='';page('cours');document.getElementById('lesson-index').classList.add('hide');const dest=clear(document.getElementById('lesson-detail'));dest.classList.add('active');
  const bis=isBisLesson(l),allSame=DATA.lessons.filter(x=>x.id!==l.id&&subjectOf(x)===subjectOf(l)&&chapterOf(x)===chapterOf(l)),others=allSame.filter(x=>bis?!isBisLesson(x):isBisLesson(x));
  dest.append(button('← Retour au sommaire',()=>{dest.classList.remove('active');document.getElementById('lesson-index').classList.remove('hide');scrollTop();},'plain back'));
@@ -1383,7 +1386,10 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
  async function refresh(){
   clear(list);info.textContent='Chargement des pièces jointes…';
   try{
-   const files=await api.list(targetKind,targetId);if(hideIfEmpty)panel.hidden=files.length===0;info.textContent=files.length?files.length+' document(s) disponible(s).':'Aucune pièce jointe pour le moment.';
+   let files=await api.list(targetKind,targetId);
+   if(options.fileFilter)files=files.filter(options.fileFilter);
+   if(options.seenHashes)files=files.filter(item=>{if(!item.sha256)return true;if(options.seenHashes.has(item.sha256))return false;options.seenHashes.add(item.sha256);return true;});
+   if(hideIfEmpty)panel.hidden=files.length===0;info.textContent=files.length?files.length+' document(s) disponible(s).':'Aucune pièce jointe pour le moment.';
    for(const item of files){
     const row=E('div','attachment-row');
     row.append(E('div','attachment-name',(item.title||item.fileName)+' · '+(item.size/1024/1024).toFixed(2)+' Mo'));
@@ -1917,28 +1923,129 @@ function renderMatieres(){
 }
 // Contenus fraîchement importés depuis les lots ENT : visibles dans chacune
 // des sept matières, sans écraser les parcours pédagogiques déjà validés.
+
+/* Unité pédagogique importée : mêmes matière et ID ENT, jamais simple proximité de titre.
+ * Aucun changement de contenu stocké, d'identifiant d'exercice ou d'historique. */
+function timEntGroups(rows){
+ const map=new Map();
+ for(const l of rows){
+  if(l.timEntBatch!==true||l.replacesId)continue;
+  const key=JSON.stringify([subjectOf(l),String(l.entId||l.id)]);
+  if(!map.has(key))map.set(key,{key,subject:subjectOf(l),rows:[]});
+  map.get(key).rows.push(l);
+ }
+ return [...map.values()].map(g=>{
+  const ent=g.rows.find(l=>l.kind==='ent'),bis=g.rows.find(isBisLesson);
+  const first=ent||bis||g.rows[0];
+  return {...g,ent,bis,first,chapter:first.chapter||chapterOf(first),
+   title:String(first.title||'Séance ENT').replace(/^(?:Cours ENT|Leçon BIS|Trace ENT|Devoir ENT)\s*[—–:-]\s*/i,''),
+   date:first.date||bis?.date||''};
+ }).sort((a,b)=>b.date.localeCompare(a.date)||a.key.localeCompare(b.key));
+}
+function timEntDocumentLinks(group,all,legacy=[]){
+ const result=new Map();
+ const own=group.rows;
+ const needed=new Set(own.flatMap(l=>l.relatedSourceAttachmentEntIds||[]).map(String));
+ for(const l of own){
+  if(l.kind==='ent'||(l.attachmentsEntIds||[]).length)result.set(l.id,{target:l.id,all:true,ids:new Set(),legacy:[]});
+ }
+ for(const l of all){
+  if(subjectOf(l)!==group.subject||own.some(x=>x.id===l.id)||l.kind!=='ent')continue;
+  const ids=(l.attachmentsEntIds||[]).map(String).filter(id=>needed.has(id));
+  if(ids.length)result.set(l.id,{target:l.id,all:false,ids:new Set(ids),legacy:[]});
+ }
+ for(const spec of legacy){
+  if(!needed.has(String(spec.id)))continue;
+  // Les références historiques proviennent du registre d'import déjà présent.
+  // N'autoriser que la correspondance exacte de matière et de pièce.
+  if(group.subject!=='Espagnol'&&spec.target==='ENTESP_2026')continue;
+  const target=String(spec.target);
+  if(!result.has(target))result.set(target,{target,all:false,ids:new Set(),legacy:[]});
+  const entry=result.get(target);entry.ids.add(String(spec.id));entry.legacy.push(spec);
+ }
+ return [...result.values()];
+}
+function timEntMatchesFile(entry,file){
+ if(entry.all)return true;
+ const name=String(file.fileName||'');
+ return [...entry.ids].some(id=>{
+  const token=id.replace('~','_');
+  return name.startsWith(token+'_')||name.startsWith(id+'_');
+ })||entry.legacy.some(spec=>Boolean(spec.sha&&file.sha256===spec.sha));
+}
+function renderTimEntGroupCards(root,groups){
+ const chapters=new Map();
+ for(const g of groups){if(!chapters.has(g.chapter))chapters.set(g.chapter,[]);chapters.get(g.chapter).push(g);}
+ for(const [chapter,items] of chapters){
+  const section=E('details','chapter-section');section.append(E('summary','',chapter+' · '+items.length+' entrée(s)'));
+  const content=E('div','chapter-body');
+  for(const g of items)content.append(cardAction(g.title,(g.first.sourceKind==='homework'?'Devoir ENT':'Séance ENT')+' · '+(g.date||'Date non précisée'),g.bis?'Cours, BIS, aide et entraînement réunis':'Trace ou consigne originale',()=>openLesson(g.first.id)));
+  section.append(content);root.append(section);
+ }
+}
+function openTimEntGroupedLesson(l){
+ const group=timEntGroups(DATA.lessons).find(g=>g.rows.some(x=>x.id===l.id));
+ if(!group)return;
+ lessonSubject=group.subject;lessonGroup='';page('cours');
+ document.getElementById('lesson-index').classList.add('hide');
+ const dest=clear(document.getElementById('lesson-detail'));dest.classList.add('active');
+ dest.append(button('← Retour à '+group.subject,()=>{page('matieres');renderMatiere(group.subject);},'plain back'),
+  E('h2','',group.title),E('p','meta',group.chapter+' · '+(group.date||'Date non précisée')));
+ const nav=E('div','lesson-tabs');nav.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
+ const panel=E('section','tim-ent-unified-panel');dest.append(nav,panel);
+ const labels=['Leçon ENT','Leçon BIS','Je n’ai pas compris','Exercices ENT','Entraînement'];
+ const buttons=[];
+ const related=DATA.exercises.filter(e=>group.rows.some(x=>x.id===e.lesson));
+ function appendDocuments(){
+  const seenHashes=new Set();
+  const links=timEntDocumentLinks(group,DATA.lessons,window.TIM_ENT_18NOV_IMPORT?.spec||[]);
+  for(const entry of links){
+   panel.append(makeAttachmentPanel('lesson',entry.target,{hideIfEmpty:entry.all,inlineRequired:true,
+    fileFilter:file=>timEntMatchesFile(entry,file),seenHashes}));
+  }
+ }
+ function show(i){
+  clear(panel);buttons.forEach((b,j)=>{b.setAttribute('aria-pressed',String(i===j));b.classList.toggle('selected',i===j);});
+  panel.append(E('h3','',labels[i]));
+  const ent=group.ent,bis=group.bis;
+  if(i===0){
+   if(ent){for(const b of ent.blocks||[])panel.append(buildBlock(b));loadInlineLessonFigures(panel,ent.id);}
+   else panel.append(notice('Texte ENT non disponible pour cette fiche.'));
+   appendDocuments();
+  }else if(i===1){
+   if(bis){for(const b of bis.blocks||[])panel.append(buildBlock(b));loadInlineLessonFigures(panel,bis.id);
+    const audio=makeLanguageAudioPanel(bis);if(audio)panel.append(audio);
+   }else panel.append(notice('Aucune leçon BIS disponible pour cette entrée.'));
+   appendDocuments();
+  }else if(i===2){
+   if(!bis){panel.append(notice('Aucune explication complémentaire disponible pour cette entrée.'));return;}
+   const help=bis.help||{};
+   panel.append(E('p','',help.simple||''));
+   const steps=E('ol');for(const step of help.steps||[])steps.append(E('li','',step));panel.append(steps);
+   const examples=[...new Set([...(bis.examples||[]),...(typeof help.example==='string'?[help.example]:[])])];
+   for(const example of examples)panel.append(E('p','v16-prewrap',example));
+  }else if(i===3){
+   const school=related.filter(e=>e.kind==='school'&&e.category==='school'&&e.entHomeworkOriginal===true);
+   if(!school.length)panel.append(E('p','','Les consignes et fiches originales disponibles sont ci-dessous. Aucun questionnaire officiel supplémentaire n’a été inventé.'));
+   if(ent&&ent.sourceKind==='homework')for(const b of ent.blocks||[])panel.append(buildBlock(b));
+   for(const e of school)panel.append(cardAction(e.title,'Devoir ENT · 0 XP',null,()=>openExercise(e.id),attemptFor(e.id)?'Terminé':'À faire'));
+   appendDocuments();
+  }else{
+   const exs=related.filter(e=>e.kind==='training'||e.homeworkBonus===true);
+   if(!exs.length)panel.append(E('p','','Aucun entraînement associé à cette entrée.'));
+   for(const e of exs)panel.append(cardAction(e.title,'Entraînement · '+quizLabel(e),null,()=>openExercise(e.id),attemptFor(e.id)?'Terminé':'À faire'));
+  }
+ }
+ labels.forEach((label,i)=>{const b=button(label,()=>show(i),'plain');buttons.push(b);nav.append(b);});
+ show(l.kind==='bis'?1:0);
+}
+
 function renderTimEntBatchLessons(root,subject){
- const lessons=DATA.lessons.filter(l=>l.timEntBatch===true&&l.subject===subject&&!l.replacesId);
- const exercises=DATA.exercises.filter(e=>e.timEntBatch===true&&e.subject===subject&&!e.homeworkBonus);
- if(!lessons.length&&!exercises.length)return;
- if(root.querySelector('#tim-ent-batch-lessons'))return;
- const panel=E('section','panel tim-ent-new-lessons');
- panel.id='tim-ent-batch-lessons';
+ const groups=timEntGroups(DATA.lessons.filter(l=>subjectOf(l)===subject));
+ if(!groups.length||root.querySelector('#tim-ent-batch-lessons'))return;
+ const panel=E('section','panel tim-ent-new-lessons');panel.id='tim-ent-batch-lessons';
  panel.append(E('h3','','Nouveaux cours ENT et entraînements'));
- panel.append(E('p','small','Cours originaux, leçons BIS et exercices corrigés : les documents du professeur sont intégrés directement aux leçons.'));
- const ordered=lessons.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||a.id.localeCompare(b.id));
- for(const lesson of ordered){
-  const sub=isBisLesson(lesson)?'Leçon BIS':'Cours original du professeur';
-  panel.append(cardAction(lesson.title,sub+' · '+(lesson.date||'Date non précisée'),
-   lesson.summary||'',()=>openLesson(lesson.id)));
- }
- const bonuses=exercises.filter(e=>e.kind==='training');
- if(bonuses.length){
-  panel.append(E('h4','','S’entraîner'));
-  for(const ex of bonuses)panel.append(cardAction(ex.title,'Exercice · 10 questions',
-   ex.description||'',()=>openExercise(ex.id),attemptFor(ex.id)?'Terminé':'À faire'));
- }
- root.append(panel);
+ renderTimEntGroupCards(panel,groups);root.append(panel);
 }
 function renderMatiere(name,openLessonId=null,openEntId=null){
  setMatieresSelectionHeader(false);
