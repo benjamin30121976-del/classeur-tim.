@@ -16,9 +16,10 @@ const attachment=part('function makeAttachmentPanel(','function makeAttachmentAd
    await page.setContent('<main id="lesson-index"></main><main id="lesson-detail"></main><main id="directory"></main>');
    await page.evaluate(parent=>{
     window.__TIM_PARENT=parent;window.__TIM_GUEST=false;
+    window.__audioCalls=[];Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>[{lang:'fr-FR',localService:true},{lang:'es-ES',localService:true}],cancel:()=>{},speak:u=>window.__audioCalls.push({text:u.text,lang:u.lang,rate:u.rate})}});window.SpeechSynthesisUtterance=function(text){this.text=text;};
     window.DATA={lessons:[
      {id:'ENT_A',entId:'10099~11',subject:'Mathématiques',chapter:'Thalès',kind:'ent',title:'Cours ENT — Thalès',date:'2026-11-29',timEntBatch:true,blocks:[{h:'Texte original',body:'Original de démonstration'}],attachmentsEntIds:['10099~77'],teacherOriginal:true},
-     {id:'BIS_A',entId:'10099~11',subject:'Mathématiques',chapter:'Thalès',kind:'bis',title:'Leçon BIS — Thalès',date:'2026-11-29',timEntBatch:true,blocks:[{body:'Explication de démonstration'}],help:{simple:'Méthode de démonstration',steps:['Première étape'],example:'Exemple fictif'}},
+     {id:'BIS_A',entId:'10099~11',subject:'Mathématiques',chapter:'Thalès',kind:'bis',title:'Leçon BIS — Thalès',date:'2026-11-29',timEntBatch:true,blocks:[{kind:'note',body:'Explication de démonstration'}],help:{simple:'Méthode de démonstration',steps:['Première étape'],example:'Exemple fictif'}},
      {id:'ENT_B',entId:'10099~12',subject:'Mathématiques',chapter:'Thalès',kind:'ent',title:'Autre séance',date:'2026-11-28',timEntBatch:true,blocks:[{body:'Autre texte'}]}
     ],exercises:[{id:'TRAIN_A',lesson:'BIS_A',title:'Entraînement de démonstration',kind:'training',questions:Array(10).fill({})}]};
     window.lessonSubject='';window.lessonGroup='';
@@ -62,6 +63,11 @@ const attachment=part('function makeAttachmentPanel(','function makeAttachmentAd
    await pdf.locator('.pc-pdf-page[data-rendered="1"]').last().waitFor({timeout:10000});
    await detail.getByRole('button',{name:'Leçon BIS',exact:true}).click();
    assert.equal(await detail.getByText('Explication de démonstration',{exact:true}).count(),1);
+   await detail.getByRole('button',{name:'Écouter',exact:true}).click();
+   assert.deepEqual(await page.evaluate(()=>window.__audioCalls),[{text:'Explication de démonstration',lang:'fr-FR',rate:.9}]);
+   await detail.getByRole('button',{name:'Écouter lentement',exact:true}).click();
+   assert.equal(await page.evaluate(()=>window.__audioCalls.at(-1).rate),.68);
+   await detail.getByRole('button',{name:'Arrêter',exact:true}).click();
    await detail.locator('.pc-inline-full-document').first().scrollIntoViewIfNeeded();
    await detail.locator('.pc-pdf-page[data-rendered="1"]').first().waitFor({timeout:10000});
    await detail.getByRole('button',{name:'Je n’ai pas compris',exact:true}).click();
@@ -70,6 +76,8 @@ const attachment=part('function makeAttachmentPanel(','function makeAttachmentAd
    assert.equal(await detail.getByText('Original de démonstration',{exact:true}).count(),1);
    await detail.getByRole('button',{name:'Entraînement',exact:true}).click();
    assert.equal(await detail.getByRole('button',{name:'Entraînement de démonstration',exact:true}).count(),1);
+   const guide=await page.evaluate(()=>timEntStudyGuide({subject:'Espagnol',title:'Verbes irréguliers',help:{steps:['Repérer la notion indiquée dans l’objectif.']}}));
+   assert.equal(guide.steps.length,4);assert.ok(guide.phrases.length>=4);
    await page.close();
   }
   console.log('CHROMIUM_OK : 2 profils simulés, 5 rubriques, pas de doublon ENT/BIS, 2 pages PDF automatiques via moteur simulé, aucune écriture.');

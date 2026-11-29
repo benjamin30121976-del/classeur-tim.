@@ -305,7 +305,8 @@ function openLesson(id){const l=lessonBy(id);if(!l)return;
  // Les nouvelles leçons BIS importées réutilisent la même lecture audio
  // qu'Espagnol/Anglais : vocabulaire prouvé dans le cours ENT, sans XP.
  if(bis&&l.timEntBatch){
-  const audioPanel=makeLanguageAudioPanel(l);
+  const spoken=timLessonText(l.blocks);if(spoken)dest.append(timLessonAudioPanel(spoken));
+ const audioPanel=makeLanguageAudioPanel(l);
   if(audioPanel)dest.append(audioPanel);
  }
  // Les éventuels documents complémentaires spécifiques à la BIS restent visibles.
@@ -2017,6 +2018,126 @@ function renderTimEntGroupCards(root,groups){
   section.append(content);root.append(section);
  }
 }
+
+// Aides génériques créées pour réviser : aucune transcription de document privé.
+// Les contenus existants restent inchangés ; les méthodes spécialisées ne remplacent
+// que les trois étapes passe-partout du lot ENT.
+function timEntStudyGuide(lesson){
+ const title=String(lesson.title||'').toLowerCase(),subject=lesson.subject;
+ const rules=[
+ ['Espagnol',/interrogat|chica popular|plickers/,[
+  'Repère ce que la question demande : un lieu (dónde), une personne (quién), une manière (cómo) ou une chose (qué).',
+  'Écris le mot interrogatif avec son accent et encadre la question par ¿ et ?.',
+  'Distingue tú, pronom sujet, de tu, déterminant possessif placé devant un nom.',
+  'Pour « et », utilise y, sauf devant le son i où l’on emploie e.'],[['¿Dónde vives?','Où habites-tu ?'],['¿Cómo te llamas?','Comment t’appelles-tu ?'],['Tú tienes tu libro.','Tu as ton livre.']]],
+ ['Espagnol',/verbes irréguliers/,[
+  'Repère le sujet : yo, tú, él/ella, nosotros, vosotros, ellos/ellas.',
+  'Classe les verbes par irrégularité : par exemple conozco, salgo et pongo à la première personne ; juego, pido et vengo avec changement de radical selon la personne.',
+  'Vérifie les six formes dans le tableau, notamment oímos, oís et les terminaisons de vosotros.',
+  'Cache le tableau, écris les formes demandées puis corrige-les.'],[['Yo conozco.','Je connais.'],['Yo salgo.','Je sors.'],['Yo pido.','Je demande.'],['Nosotros pedimos.','Nous demandons.']]],
+ ['Mathématiques',/réciproque.*thalès/,[
+  'Repère le sommet commun et les alignements ; vérifie que les points sont dans le même ordre.',
+  'Écris les rapports de côtés correspondants : AM/AB et AN/AC.',
+  'Calcule les deux rapports séparément, puis compare-les. Par exemple 3/6 = 4/8 = 1/2.',
+  'Si les conditions sont vérifiées, cite la réciproque du théorème de Thalès et conclus que les droites sont parallèles.']],
+ ['Mathématiques',/équation/,[
+  'Choisis une inconnue et indique ce qu’elle représente, avec son unité.',
+  'Traduis les données par une égalité puis effectue la même opération dans les deux membres.',
+  'Exemple : 2x + 5 = 17, donc 2x = 12, puis x = 6. Vérifie par substitution.',
+  'Termine par une phrase qui répond au problème.']],
+ ['Mathématiques',/agrandissement|triangles semblables/,[
+  'Repère la figure de départ, la figure image et les côtés correspondants.',
+  'Calcule le coefficient k = longueur image / longueur initiale. Exemple : 15/5 = 3.',
+  'Les longueurs sont multipliées par k, les aires par k² et les volumes par k³ ; les angles sont conservés.',
+  'Vérifie les rapports des côtés correspondants avant de conclure.']],
+ ['Physique-chimie',/acidité|équations de réaction/,[
+  'Sur l’échelle usuelle du pH à température ambiante : moins de 7 est acide, 7 est neutre, plus de 7 est basique.',
+  'Compte les atomes de chaque élément à gauche et à droite de l’équation.',
+  'Pour H₂ + O₂ → H₂O, place 2 devant H₂O puis 2 devant H₂.',
+  'Vérifie les 4 H et 2 O de chaque côté ; ne change jamais les indices des formules.']],
+ ['Anglais',/protest songs/,[
+  'Identifie title (titre), artist (artiste) et issue (problème).',
+  'Repère le message de la chanson dans le support disponible ; ne reconstitue pas un exposé absent.',
+  'Entraîne-toi à former une phrase : This song is about… puis The artist wants to…',
+  'Relis : sujet, verbe, complément, puis vérifie le sens.'],[['This song is about peace.','Cette chanson parle de paix.'],['The artist wants to raise awareness.','L’artiste veut sensibiliser.']]],
+ ['Anglais',/reggae|rastafar/,[
+  'Distingue un genre musical et un mouvement culturel ou religieux.',
+  'Lis les mots dans une phrase avant de choisir leur traduction.',
+  'Note le mot, son sens et un exemple court ; écoute la prononciation.',
+  'Appuie les informations historiques sur le support réellement disponible.'],[['Where did it originate?','D’où vient-il ?'],['What does this word mean?','Que signifie ce mot ?'],['The group talks about reggae.','Le groupe parle du reggae.']]],
+ ['Anglais',/rap.*(?:lexique|phonétique|origine)/,[
+  'Repère le vocabulaire : rhyme (rime), rhythm (rythme), origins (origines).',
+  'Écoute chaque mot puis répète-le à voix haute.',
+  'Compare night et light : leur fin se prononce de la même façon.',
+  'Écris une phrase en anglais et vérifie son sens en français.'],[['rhyme','rime'],['rhythm','rythme'],['night','nuit'],['light','lumière'],['Rap is a genre of music.','Le rap est un genre musical.']]],
+ ['Histoire-géographie',/front populaire.*matignon/,[
+  'Situe la victoire électorale de 1936 dans le contexte de crise.',
+  'Explique pourquoi les ouvriers font grève et occupent des usines.',
+  'Distingue les accords de Matignon des lois sociales de 1936 (congés payés et semaine de 40 heures).',
+  'Rédige une réponse qui relie contexte, événement et conséquence.']],
+ ['Français',/kafka/,[
+  'Distingue le narrateur, celui qui raconte, du personnage.',
+  'Repère les pronoms et noms dans le texte.',
+  'Demande qui perçoit ou pense : un narrateur extérieur peut suivre le point de vue d’un personnage.',
+  'Justifie ton interprétation par un indice du texte disponible, sans inventer de citation.']],
+ ['Français',/plus-que-parfait/,[
+  'Repère deux actions passées et détermine laquelle se déroule en premier.',
+  'Forme le plus-que-parfait avec avoir ou être à l’imparfait suivi du participe passé.',
+  'Exemple : Elle était partie avant son arrivée. Avec être, le participe s’accorde avec le sujet.',
+  'Souligne auxiliaire et participe puis explique l’antériorité.']],
+ ['Français',/phrase complexe/,[
+  'Souligne les verbes conjugués et délimite les propositions.',
+  'Repère leur lien : ponctuation, coordination ou subordination.',
+  'Exemple : Je rentre parce qu’il pleut. Je rentre est la principale ; parce qu’il pleut est la subordonnée.',
+  'Pour analyser le récit, distingue aussi celui qui raconte de celui qui perçoit.']]
+ ];
+ const rule=rules.find(r=>r[0]===subject&&r[1].test(title));
+ const original=lesson.help||{};
+ const generic=(original.steps||[]).some(s=>/repérer la notion indiquée dans l.objectif/i.test(s));
+ return {steps:generic&&rule?rule[2]:(original.steps||[]),
+  phrases:(lesson.audioPhrases||[]).length?lesson.audioPhrases:(rule?.[3]||[]).map(([text,fr])=>({text,fr}))};
+}
+function timLessonAudio(text,lang='fr-FR',rate=.9,status){
+ const say=message=>{if(status)status.textContent=message;};
+ if(!String(text||'').trim())return say('Aucun texte à lire.');
+ const synth=window.speechSynthesis,Utterance=window.SpeechSynthesisUtterance;
+ if(!synth||!Utterance)return say('La lecture vocale est indisponible sur cet appareil.');
+ // Ne jamais transmettre le texte privé à un service vocal distant.
+ const voices=(synth.getVoices()||[]).filter(v=>v.localService===true);
+ const compatible=voices.find(v=>String(v.lang).replace('_','-').toLowerCase()===lang.toLowerCase())||
+  voices.find(v=>String(v.lang).toLowerCase().startsWith(lang.slice(0,2).toLowerCase()));
+ if(!compatible)return say('Voix locale indisponible. Active ou télécharge la voix '+lang+' dans les paramètres de synthèse vocale du téléphone, puis réessaie.');
+ try{
+  synth.cancel();const u=new Utterance(String(text));u.lang=lang;u.voice=compatible;u.rate=rate;
+  u.onend=()=>say('Lecture terminée.');u.onerror=()=>say('Lecture interrompue ou voix indisponible.');
+  say('Lecture en cours…');synth.speak(u);
+ }catch{say('La lecture vocale n’a pas pu démarrer.');}
+}
+function timLessonAudioPanel(text,language='fr-FR',phrases=[]){
+ const group=E('section','panel tim-lesson-audio');
+ group.append(E('h3','','🔊 Écouter la leçon'),E('p','small','Lecture à la demande, à vitesse normale ou lente. En mathématiques et sciences, garde les formules et schémas sous les yeux.'));
+ const status=E('p','small','');status.setAttribute('role','status');
+ const actions=E('div','btnrow');
+ actions.append(button('Écouter',()=>timLessonAudio(text,language,.9,status),'plain'),
+ button('Écouter lentement',()=>timLessonAudio(text,language,.68,status),'plain'),
+ button('Arrêter',()=>{window.speechSynthesis?.cancel();status.textContent='Lecture arrêtée.';},'plain'));
+ group.append(actions,status);
+ for(const p of phrases){
+  if(!p.text||!p.fr)continue;
+  const row=E('div','language-audio-row');
+  row.append(E('strong','',p.text),E('p','small','Traduction : '+p.fr));
+  const b=E('div','btnrow');
+  b.append(button('Prononcer',()=>timLessonAudio(p.text,p.lang||'fr-FR',.86,status),'plain'),
+   button('Prononcer lentement',()=>timLessonAudio(p.text,p.lang||'fr-FR',.65,status),'plain'));
+  row.append(b);group.append(row);
+ }
+ return group;
+}
+function timLessonText(blocks){
+ return (blocks||[]).filter(b=>b.kind==='note'||b.kind==='bullets').filter(b=>!/^limite des sources/i.test(b.h||''))
+  .map(b=>[b.h,b.body,...(b.items||[])].filter(Boolean).join('. ')).join('. ').slice(0,12000);
+}
+
 function openTimEntGroupedLesson(l){
  const group=timEntGroups(DATA.lessons).find(g=>g.rows.some(x=>x.id===l.id));
  if(!group)return;
@@ -2025,7 +2146,7 @@ function openTimEntGroupedLesson(l){
  const dest=clear(document.getElementById('lesson-detail'));dest.classList.add('active');
  dest.append(button('← Retour à '+group.subject,()=>{page('matieres');renderMatiere(group.subject);},'plain back'),
   E('h2','',group.title),E('p','meta',group.chapter+' · '+(group.date||'Date non précisée')));
- const nav=E('div','lesson-tabs');nav.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
+ const nav=E('div','lesson-tabs');nav.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin:14px 0';
  const panel=E('section','tim-ent-unified-panel');dest.append(nav,panel);
  const labels=['Leçon ENT','Leçon BIS','Je n’ai pas compris','Exercices ENT','Entraînement'];
  const buttons=[];
@@ -2039,23 +2160,35 @@ function openTimEntGroupedLesson(l){
   }
  }
  function show(i){
-  clear(panel);buttons.forEach((b,j)=>{b.setAttribute('aria-pressed',String(i===j));b.classList.toggle('selected',i===j);});
+  window.speechSynthesis?.cancel();clear(panel);buttons.forEach((b,j)=>{b.setAttribute('aria-pressed',String(i===j));b.classList.toggle('selected',i===j);b.style.border=j===i?'2px solid #23699e':'';});
   panel.append(E('h3','',labels[i]));
   const ent=group.ent,bis=group.bis;
   if(i===0){
-   if(ent){for(const b of ent.blocks||[])panel.append(buildBlock(b));loadInlineLessonFigures(panel,ent.id);}
+   if(ent){panel.append(E('p','small','Source : trace et documents ENT disponibles, sans réécriture du professeur.'));for(const b of ent.blocks||[])panel.append(buildBlock(b));loadInlineLessonFigures(panel,ent.id);}
    else panel.append(notice('Texte ENT non disponible pour cette fiche.'));
    appendDocuments();
   }else if(i===1){
-   if(bis){for(const b of bis.blocks||[])panel.append(buildBlock(b));loadInlineLessonFigures(panel,bis.id);
-    const audio=makeLanguageAudioPanel(bis);if(audio)panel.append(audio);
+   if(bis){
+    const guide=timEntStudyGuide(bis),lang=group.subject==='Anglais'?'en-GB':group.subject==='Espagnol'?'es-ES':'fr-FR';
+    panel.append(E('p','small','Explication et exemples de révision, distincts du cours original.'));
+    const prose=timLessonText(bis.blocks);
+    if(prose)panel.append(timLessonAudioPanel(prose,'fr-FR',guide.phrases.map(p=>({...p,lang}))));
+    for(const b of bis.blocks||[])panel.append(buildBlock(b));loadInlineLessonFigures(panel,bis.id);
+    const method=E('section','panel');method.append(E('h3','','Méthode étape par étape'));
+    const steps=E('ol');for(const step of guide.steps)steps.append(E('li','',step));method.append(steps);
+    if(guide.steps.length)panel.append(method);
+    const examples=[...new Set([...(bis.examples||[]),...(bis.help?.example?[bis.help.example]:[])])];
+    if(examples.length){const section=E('section','panel');section.append(E('h3','','Exemples guidés'));for(const e of examples)section.append(E('p','v16-prewrap',e));panel.append(section);}
    }else panel.append(notice('Aucune leçon BIS disponible pour cette entrée.'));
    appendDocuments();
   }else if(i===2){
    if(!bis){panel.append(notice('Aucune explication complémentaire disponible pour cette entrée.'));return;}
    const help=bis.help||{};
+   const guide=timEntStudyGuide(bis);
    panel.append(E('p','',help.simple||''));
-   const steps=E('ol');for(const step of help.steps||[])steps.append(E('li','',step));panel.append(steps);
+   const narration=[help.simple,...guide.steps].filter(Boolean).join('. ');
+   if(narration)panel.append(timLessonAudioPanel(narration));
+   const steps=E('ol');for(const step of guide.steps)steps.append(E('li','',step));panel.append(steps);
    const examples=[...new Set([...(bis.examples||[]),...(typeof help.example==='string'?[help.example]:[])])];
    for(const example of examples)panel.append(E('p','v16-prewrap',example));
   }else if(i===3){
@@ -2070,7 +2203,7 @@ function openTimEntGroupedLesson(l){
    for(const e of exs)panel.append(cardAction(e.title,'Entraînement · '+quizLabel(e),null,()=>openExercise(e.id),attemptFor(e.id)?'Terminé':'À faire'));
   }
  }
- labels.forEach((label,i)=>{const b=button(label,()=>show(i),'plain');buttons.push(b);nav.append(b);});
+ labels.forEach((label,i)=>{const b=button(label,()=>show(i),'plain');b.style.minHeight='44px';b.style.whiteSpace='normal';buttons.push(b);nav.append(b);});
  show(l.kind==='bis'?1:0);
 }
 
