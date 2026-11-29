@@ -85,7 +85,8 @@ const pyth={id:'M26PYT1001',kind:'school',subject:'Mathématiques',title:'Archiv
  const tasks=Array.from({length:23},(_,i)=>mathPublicTask('MT'+String(i+1).padStart(2,'0'))).map(t=>({
   ...t,hint:lessons[t.lessonId]||'',subject:'Mathématiques'
  }));
- const browser=await chromium.launch({headless:true});
+ const executablePath=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium'].find(x=>fs.existsSync(x));
+ const browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:{})});
  try{
   for(const [device,viewport] of [['android',{width:390,height:844}],['bureau',{width:1280,height:900}]]){
    const page=await browser.newPage({viewport,locale:'fr-FR'});
