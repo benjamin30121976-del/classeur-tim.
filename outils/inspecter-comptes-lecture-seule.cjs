@@ -288,7 +288,13 @@ async function auditRecentLessons(page,role,device,report){
   const example=candidates.find(g=>g.hasBis&&g.docs)||candidates.find(g=>g.hasBis)||candidates[0];
   if(example)chosen.set(example.id,example);
  }
- if(!role.parent)for(const g of groups.filter(g=>g.docs))chosen.set(g.id,g);
+ if(!role.parent)for(const g of groups.filter(g=>g.hasBis||g.docs))chosen.set(g.id,g);
+ let bisCount=0,audioCount=0,methodCount=0,exampleCount=0,layoutCount=0,languageCount=0,languageExpected=0;
+ const expectedBis=[...chosen.values()].filter(g=>g.hasBis).length;
+ // Vérifie le JavaScript réellement chargé depuis Cloudflare, sans injection de code de travail.
+ const release=await page.evaluate(()=>typeof window.timLessonAudioPanel==='function'&&typeof window.timEntStudyGuide==='function');
+ check(report,prefix+' : nouvelle version pedagogique chargee',release);
+
  for(const g of chosen.values()){
   // Fonction publique du classeur, utilisée aussi par les tuiles Matières.
   // Aucune validation ni commande d'exercice.
@@ -309,6 +315,28 @@ async function auditRecentLessons(page,role,device,report){
    }
    lessonsOK++;
    check(report,prefix+' : cinq rubriques '+g.subject,true);
+   if(g.hasBis){
+    bisCount++;
+    await detail.getByRole('button',{name:'Leçon BIS',exact:true}).click({timeout:8000});
+    const actual=await detail.evaluate(root=>{
+     const panel=root.querySelector('.tim-ent-unified-panel');
+     const audio=panel?.querySelector('.tim-lesson-audio');
+     const headings=[...panel.querySelectorAll('h3')].map(x=>x.textContent.trim());
+     const controls=[...root.querySelectorAll('.lesson-tabs button')];
+     return {audio:!!audio&&['Écouter','Écouter lentement','Arrêter'].every(t=>[...audio.querySelectorAll('button')].some(b=>b.textContent===t&&b.getClientRects().length>0)),
+      method:headings.includes('Méthode étape par étape')&&panel.querySelectorAll('ol li').length>=3,
+      examples:headings.includes('Exemples guidés'),
+      language:!!audio?.querySelector('.language-audio-row'),
+      layout:controls.length===5&&controls.every(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.height>=43&&r.left>=-1&&r.right<=innerWidth+1;})};
+    });
+    if(actual.audio)audioCount++;if(actual.method)methodCount++;if(actual.examples)exampleCount++;if(actual.layout)layoutCount++;
+    if(['Anglais','Espagnol'].includes(g.subject)){languageExpected++;if(actual.language)languageCount++;}
+    check(report,prefix+' : audio et structure BIS '+g.subject,actual.audio&&actual.method&&actual.examples&&actual.layout&&(!['Anglais','Espagnol'].includes(g.subject)||actual.language),
+     'audio '+actual.audio+', methode '+actual.method+', exemples '+actual.examples+', onglets '+actual.layout+', prononciation '+actual.language);
+    await detail.getByRole('button',{name:'Je n’ai pas compris',exact:true}).click({timeout:8000});
+    const help=await detail.locator('.tim-ent-unified-panel').evaluate(p=>({steps:p.querySelectorAll('ol li').length,voice:!!p.querySelector('.tim-lesson-audio')}));
+    check(report,prefix+' : aide BIS '+g.subject,help.steps>=3&&help.voice,'etapes '+help.steps+', audio '+help.voice);
+   }
    if(!g.docs||role.parent)continue;
    pdfGroups++;
    // Vérification sur la page réelle : ouvrir chaque rubrique par son
@@ -345,6 +373,8 @@ async function auditRecentLessons(page,role,device,report){
   }catch{check(report,prefix+' : lecture lecon '+g.subject,false,'navigation ou chargement incomplet');}
  }
  check(report,prefix+' : verification des lecons recentes',lessonsOK===chosen.size,lessonsOK+'/'+chosen.size+' lecons controlees');
+ check(report,prefix+' : bilan BIS publiees',bisCount===expectedBis&&audioCount===expectedBis&&methodCount===expectedBis&&exampleCount===expectedBis&&layoutCount===expectedBis&&languageCount===languageExpected,
+  'BIS '+bisCount+'/'+expectedBis+', audio '+audioCount+', methode '+methodCount+', exemples '+exampleCount+', onglets '+layoutCount+', prononciation '+languageCount+'/'+languageExpected);
  if(!role.parent)check(report,prefix+' : bilan pages PDF',pdfGroups>0&&pdfDocs>0&&pdfFailures===0,
   pdfGroups+' entrees avec documents ; '+pdfDocs+' affichages de documents (ENT/BIS inclus) ; '+pdfPages+' pages rendues ; '+pdfFailures+' echec(s)');
 }
