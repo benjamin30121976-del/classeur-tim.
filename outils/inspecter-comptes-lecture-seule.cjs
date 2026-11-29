@@ -155,7 +155,10 @@ async function inspect(browser,role,device,report) {
       guestFallback:window.__TIM_READONLY_FALLBACK===true,
       parentMenu:[...document.querySelectorAll('[data-nav="parent"]')].some(el=>!el.hidden),
       xp:!!document.querySelector('#xp-header'),
-      challengePanel:!!document.querySelector('#home-content .daily-loup-panel'),
+      challengePanel:!!document.querySelector('#home-content .daily-loup-panel, #home-content .ent-free-daily-panel'),
+      freeDailyCount:(window.__TIM_DATA?.exercises||[]).filter(e=>e.timEntBatch===true&&e.kind==='daily'&&e.category==='challenge'&&e.questions?.length===10).length,
+      freeDailyVisible:[...document.querySelectorAll('#home-content .ent-free-daily-panel')].some(e=>e.getClientRects().length>0),
+      freeDailyButtons:[...document.querySelectorAll('#home-content .ent-free-daily-panel button')].filter(b=>!b.disabled&&b.getClientRects().length>0).length,
       weekendPanels:(document.querySelector('#home-content')?.innerText||'').toLowerCase().includes('samedi')&&
         (document.querySelector('#home-content')?.innerText||'').toLowerCase().includes('dimanche')
     }));
@@ -165,6 +168,8 @@ async function inspect(browser,role,device,report) {
     check(report,prefix+' : menu du bon compte',stats.parentMenu===role.parent);
     check(report,prefix+' : jauge XP visible',stats.xp);
     check(report,prefix+' : espace defi quotidien',stats.challengePanel);
+    if(stats.freeDailyCount>0)check(report,prefix+' : defis libres et commandes accessibles',stats.freeDailyVisible&&stats.freeDailyButtons>0,
+      stats.freeDailyCount+' series de dix questions ; '+stats.freeDailyButtons+' commandes visibles');
     // Le moteur d'exercices et les parcours de matieres sont separés.
     // Le nombre de matieres dans __TIM_DATA n'est donc PAS un compteur UI.
     if(!role.parent) check(report,prefix+' : donnees privees, pas secours Invite',!stats.guestFallback,
@@ -216,6 +221,9 @@ async function inspect(browser,role,device,report) {
       // Retour uniquement par navigation : aucune réponse ou correction soumise.
       await page.locator('[data-nav="matieres"]:visible').first().click({timeout:12000});
     }
+    if(process.env.TIM_DIAGNOSTIC_MINIMAL==='1'){
+      await auditRecentLessons(page,role,device,report);
+    }
     if(role.parent){
       // L'écran Parent est vérifié en dernier : sur téléphone, son panneau
       // peut recouvrir la barre de navigation lors d'un retour aux matières.
@@ -246,6 +254,101 @@ async function inspect(browser,role,device,report) {
       safeType+(errors?' ; cours privés : '+errors:' ; étape de navigation incomplète'));
   }finally{await context.close();}
 }
+
+const RECENT_LABELS=['Leçon ENT','Leçon BIS','Je n’ai pas compris','Exercices ENT','Entraînement'];
+function recentGroups(lessons){
+ const groups=new Map();
+ for(const l of lessons){
+  if(l.timEntBatch!==true||l.replacesId||!(l.date>='2026-11-18'&&l.date<='2026-12-10'))continue;
+  const key=JSON.stringify([l.subject,String(l.entId||l.id)]);
+  if(!groups.has(key))groups.set(key,{subject:l.subject,rows:[]});
+  groups.get(key).rows.push(l);
+ }
+ return [...groups.values()].map(g=>{
+  const ent=g.rows.find(l=>l.kind==='ent'),bis=g.rows.find(l=>l.kind==='bis');
+  return {subject:g.subject,id:(ent||bis||g.rows[0]).id,hasBis:!!bis,
+   docs:g.rows.some(l=>(l.attachmentsEntIds||[]).length||(l.relatedSourceAttachmentEntIds||[]).length),
+   rows:g.rows.length};
+ });
+}
+async function auditRecentLessons(page,role,device,report){
+ const prefix=role.id+'/'+device.id;
+ // Les données de cours restent dans Chromium ; seuls les compteurs sortent.
+ const rows=await page.evaluate(()=>(window.__TIM_DATA?.lessons||[]).map(l=>({id:l.id,subject:l.subject,entId:l.entId,date:l.date,kind:l.kind,timEntBatch:l.timEntBatch,replacesId:l.replacesId,attachmentsEntIds:(l.attachmentsEntIds||[]).map(()=>true),relatedSourceAttachmentEntIds:(l.relatedSourceAttachmentEntIds||[]).map(()=>true)})));
+ const groups=recentGroups(rows);
+ const subjects=[...new Set(groups.map(g=>g.subject))];
+ check(report,prefix+' : lot recent de cours',groups.length>=31&&subjects.length>=6,
+  groups.length+' entrees groupees ; '+subjects.length+' matieres');
+ let lessonsOK=0,pdfDocs=0,pdfPages=0,pdfFailures=0,pdfGroups=0;
+ // Un exemple par matière côté Parent. Côté Élève, toutes les entrées
+ // porteuses de PDF récents, plus une leçon BIS par matière.
+ const chosen=new Map();
+ for(const subject of subjects){
+  const candidates=groups.filter(g=>g.subject===subject);
+  const example=candidates.find(g=>g.hasBis&&g.docs)||candidates.find(g=>g.hasBis)||candidates[0];
+  if(example)chosen.set(example.id,example);
+ }
+ if(!role.parent)for(const g of groups.filter(g=>g.docs))chosen.set(g.id,g);
+ for(const g of chosen.values()){
+  // Fonction publique du classeur, utilisée aussi par les tuiles Matières.
+  // Aucune validation ni commande d'exercice.
+  try{
+   await page.evaluate(id=>window.openLesson(id),g.id);
+   const detail=page.locator('#lesson-detail.active');
+   await detail.waitFor({state:'visible',timeout:8000});
+   const tabs=detail.locator('.lesson-tabs button');
+   const labels=await tabs.allTextContents();
+   if(JSON.stringify(labels)!==JSON.stringify(RECENT_LABELS)){
+    check(report,prefix+' : cinq rubriques '+g.subject,false,'rubriques absentes ou différentes');
+    continue;
+   }
+   for(const label of RECENT_LABELS){
+    await detail.getByRole('button',{name:label,exact:true}).click({timeout:8000});
+    const panel=detail.locator('.tim-ent-unified-panel');
+    if(!(await panel.isVisible())||!(await panel.innerText()).trim())throw Error('panel');
+   }
+   lessonsOK++;
+   check(report,prefix+' : cinq rubriques '+g.subject,true);
+   if(!g.docs||role.parent)continue;
+   pdfGroups++;
+   // Vérification sur la page réelle : ouvrir chaque rubrique par son
+   // onglet, puis défiler, sans bouton d'ouverture du document.
+   for(const tab of (g.hasBis?['Leçon ENT','Leçon BIS']:['Leçon ENT'])){
+    await detail.getByRole('button',{name:tab,exact:true}).click({timeout:8000});
+    const panel=detail.locator('.tim-ent-unified-panel');
+    await page.waitForFunction(()=>![...document.querySelectorAll('#lesson-detail .attachment-panel .small')].some(e=>/Chargement des (documents|pièces jointes)/.test(e.textContent||'')),null,{timeout:16000});
+    const viewers=panel.locator('.pc-inline-full-document');
+    const count=await viewers.count();
+    if(count===0){pdfFailures++;check(report,prefix+' : PDF '+g.subject+' '+tab,false,'aucun lecteur integral trouve');continue;}
+    let pages=0,fail=0;
+    for(let i=0;i<count;i++){
+     const viewer=viewers.nth(i);
+     try{
+      await viewer.scrollIntoViewIfNeeded({timeout:8000});
+      const blocks=viewer.locator('.pc-pdf-page');
+      await blocks.first().waitFor({state:'attached',timeout:22000});
+      const n=await blocks.count();
+      if(!n||await viewer.getByRole('button',{name:'Afficher ici le document du professeur'}).count())throw Error('reader');
+      for(let j=0;j<n;j++){
+       const block=blocks.nth(j);
+       await block.scrollIntoViewIfNeeded({timeout:8000});
+       await block.locator('canvas').waitFor({state:'visible',timeout:10000});
+       await block.locator('..').locator('.pc-pdf-page[data-page="'+(j+1)+'"][data-rendered="1"]').waitFor({state:'attached',timeout:22000});
+       if(!await block.locator('canvas').evaluate(c=>c.width>0&&c.height>0))throw Error('canvas');
+       pages++;
+      }
+     }catch{fail++;}
+    }
+    pdfDocs+=count;pdfPages+=pages;pdfFailures+=fail;
+    check(report,prefix+' : PDF '+g.subject+' '+tab,fail===0,count+' lecteurs ; '+pages+' pages rendues ; '+fail+' echec(s)');
+   }
+  }catch{check(report,prefix+' : lecture lecon '+g.subject,false,'navigation ou chargement incomplet');}
+ }
+ check(report,prefix+' : verification des lecons recentes',lessonsOK===chosen.size,lessonsOK+'/'+chosen.size+' lecons controlees');
+ if(!role.parent)check(report,prefix+' : bilan pages PDF',pdfGroups>0&&pdfDocs>0&&pdfFailures===0,
+  pdfGroups+' entrees avec documents ; '+pdfDocs+' affichages de documents (ENT/BIS inclus) ; '+pdfPages+' pages rendues ; '+pdfFailures+' echec(s)');
+}
+
 async function main(){
   fs.mkdirSync(OUTPUT,{recursive:true});
   const report={site:SITE,timestamp:new Date().toISOString(),
@@ -291,4 +394,4 @@ if(require.main===module)main().catch(()=>{
   console.error('Inspection interrompue. Aucun secret publie.');
   process.exitCode=1;
 });
-module.exports={actionIsReadOnly,isFirestoreWriteEndpoint,isTimWriteRequest};
+module.exports={actionIsReadOnly,isFirestoreWriteEndpoint,isTimWriteRequest,recentGroups};

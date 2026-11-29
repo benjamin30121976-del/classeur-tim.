@@ -21,3 +21,13 @@ test('ecritures Firestore bloquees sans bloquer lecture',()=>{
   assert.equal(isTimWriteRequest('POST','https://firestore.googleapis.com/v1/projects/x/databases/(default)/documents:commit','{}'),true);
   assert.equal(isTimWriteRequest('POST','https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/channel',null),false);
 });
+
+test('Regroupement des leçons récentes, sans confondre ENT et BIS ni matières',()=>{
+ const {recentGroups}=require('../inspecter-comptes-lecture-seule.cjs');
+ const base={timEntBatch:true,entId:'fictif',subject:'Mathématiques',date:'2026-11-29'};
+ const groups=recentGroups([{...base,id:'ent',kind:'ent',attachmentsEntIds:['fictif']},
+  {...base,id:'bis',kind:'bis'},{...base,id:'other',subject:'Anglais',kind:'ent'},
+  {...base,id:'old',date:'2026-10-01'},{...base,id:'duplicate',replacesId:'old'}]);
+ assert.equal(groups.length,2);assert.equal(groups[0].rows,2);
+ assert.equal(groups[0].docs,true);assert.equal(groups[0].hasBis,true);
+});
