@@ -706,7 +706,9 @@ async function startSession(user){
  const completeDaily=todayBatch.length===3&&new Set(todayBatch.map(e=>e.id)).size===3&&
     missionPlan.meta.today>='2026-11-23';
  const saturdayDate=(()=>{const d=new Date(missionPlan.meta.today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+(6-d.getUTCDay()+7)%7);return d.toISOString().slice(0,10);})();
- const sundayDate=(()=>{const d=new Date(saturdayDate+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})();
+ // Dimanche doit désigner AUJOURD'HUI lorsque nous sommes dimanche,
+ // et non le dimanche suivant (ancien calcul : samedi suivant + 1).
+ const sundayDate=(()=>{const d=new Date(missionPlan.meta.today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+(7-d.getUTCDay())%7);return d.toISOString().slice(0,10);})();
  const freshWeekly=batchFor('weekly',saturdayDate)[0];
  const freshSunday=batchFor('sunday',sundayDate)[0];
  const effectiveDailyIds=mixedChallengePlan?
@@ -1907,7 +1909,7 @@ async function startSession(user){
  document.getElementById('account-name').textContent=isParent?'Espace parent — compte connecté':'Espace Tim — compte connecté';
  document.querySelectorAll('[data-nav="parent"]').forEach(el=>el.hidden=!isParent);
  document.getElementById('logout-button').onclick=()=>signOut(auth);
- const sc=document.createElement('script');sc.src='./app.js?v=xp-barre-exception-16nov-hg-vocab-thales-18nov-v3-ent-lot-20261119';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
+ const sc=document.createElement('script');sc.src='./app.js?v=xp-barre-exception-16nov-hg-vocab-thales-18nov-v3-ent-lot-20261119-defis-libres-v2';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
  sc.addEventListener('load',()=>{try{if(document.querySelector('.mission-hero'))window.TIM_INTRO_SHOW?.();}catch(e){console.warn('Animation d’ouverture indisponible :',e);}});
  document.body.append(sc);appLoaded=true;
 }
