@@ -27,3 +27,15 @@ test('Inspection distingue authentification et leçons privées, et stoppe si qu
  assert.match(s,/controle suspendu/);
  assert.match(s,/read-only|Lecture seule|lecture seule/i);
 });
+
+test('Supervision absente : diagnostic autonome strict, inspection des comptes autorisée sans inventer un quota',()=>{
+ const {diagnosticExitCode}=require('../diagnostiquer-quota-firestore.cjs');
+ const missing={access:'github-secret-FIREBASE_SERVICE_ACCOUNT-absent'};
+ assert.equal(diagnosticExitCode(missing),2);
+ assert.equal(diagnosticExitCode(missing,true),0);
+ for(const access of ['github-secret-FIREBASE_SERVICE_ACCOUNT-invalid',{status:'oauth-failed'}])
+  assert.equal(diagnosticExitCode({access},true),2);
+ for(const http of [403,429,503])
+  assert.equal(diagnosticExitCode({access:'authenticated-service-account',firestore:[{http}]},true),2);
+ assert.equal(diagnosticExitCode({access:'authenticated-service-account',firestore:[{http:200}]},true),0);
+});

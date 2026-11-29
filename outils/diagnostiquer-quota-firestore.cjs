@@ -120,6 +120,19 @@ async function firestoreProbe(token){
  }
  return result;
 }
+// Le secret de supervision n'est pas un identifiant Parent ou Élève.
+// Un audit de compte peut signaler une mesure inconnue sans conclure à un quota disponible.
+// Le diagnostic autonome reste strict ; un refus Google réel reste bloquant.
+function diagnosticExitCode(summary,inspection=false){
+ if(summary.access==='github-secret-FIREBASE_SERVICE_ACCOUNT-absent')
+  return inspection?0:2;
+ if(summary.access!=='authenticated-service-account')return 2;
+ if(inspection){
+  const refused=x=>[403,429,503].includes(x?.http)||x?.code==='RESOURCE_EXHAUSTED'||x?.googleStatus==='RESOURCE_EXHAUSTED';
+  if((summary.firestore||[]).some(refused)||[summary.reads,summary.quotas].some(refused))return 2;
+ }
+ return 0;
+}
 async function main(){
  fs.mkdirSync(OUT,{recursive:true});
  const summary={timestamp:new Date().toISOString(),project:PROJECT,mode:'read-only',
@@ -129,6 +142,8 @@ async function main(){
  if(raw)try{account=JSON.parse(raw);}catch{}
  if(!raw){
   summary.access='github-secret-FIREBASE_SERVICE_ACCOUNT-absent';
+  summary.quotaStatus='unknown';
+  summary.warning='Mesure de quota indisponible ; aucune preuve de capacité restante.';
  }else if(!account||account.project_id!==PROJECT||!account.private_key||!account.client_email){
   summary.access='github-secret-FIREBASE_SERVICE_ACCOUNT-invalid';
  }else{
@@ -143,7 +158,7 @@ async function main(){
  }
  fs.writeFileSync(path.join(OUT,'quota-readonly.json'),JSON.stringify(summary,null,2));
  console.log('DIAGNOSTIC QUOTA EN LECTURE SEULE\n'+JSON.stringify(summary,null,2));
- if(summary.access!=='authenticated-service-account')process.exitCode=2;
+ process.exitCode=diagnosticExitCode(summary,process.argv.includes('--inspection-comptes'));
 }
 if(require.main===module)main().catch(()=>{console.log('Diagnostic quota interrompu sans fuite de secret');process.exitCode=2;});
-module.exports={pacificMidnight,FREE_READ_THRESHOLD,safeCode};
+module.exports={pacificMidnight,FREE_READ_THRESHOLD,safeCode,diagnosticExitCode};

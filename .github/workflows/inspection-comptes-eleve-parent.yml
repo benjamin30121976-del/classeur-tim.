@@ -59,7 +59,7 @@ jobs:
           test -n "$TIM_STUDENT_EMAIL" || { echo 'Secret Student EMAIL absent'; exit 1; }
           test -n "$TIM_STUDENT_PASSWORD" || { echo 'Secret Student PASSWORD absent'; exit 1; }
       - name: Lire les quotas et tester deux requêtes Firestore au maximum, sans données de Tim
-        run: node outils/diagnostiquer-quota-firestore.cjs
+        run: node outils/diagnostiquer-quota-firestore.cjs --inspection-comptes
       - name: Installer Chromium/Playwright
         run: |
           mkdir -p /tmp/tim-inspection-playwright
