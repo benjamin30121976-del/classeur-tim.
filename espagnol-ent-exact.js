@@ -813,7 +813,6 @@ function spanishNov17Panel(includeDocuments=true){
 }
 
 function appendChronologicalSpanish(root){
- if(window.__TIM_GUEST)return;
  const pack=window.__TIM_DATA?.metadata?.spanishEnt;
  // Un seul classement par date, sans isoler artificiellement le dernier cours.
  // Le cours du 18 novembre est inséré au bon endroit par le module associé.
@@ -949,5 +948,5 @@ async function renderLessonOriginal(root,lessonId,section='course'){
  }
 }
 
-window.TIM_SPANISH_ENT_EXACT={render,renderLessonOriginal,parse:readTwoZips,validate,validateTranslations,TAG,lessonCount:()=>window.__TIM_GUEST?13:14+lateSpanishLessons(window.__TIM_DATA?.metadata?.spanishEnt).length+(lateSpanishLessons(window.__TIM_DATA?.metadata?.spanishEnt).some(x=>x.id==='10099~6400537')?0:1)};
+window.TIM_SPANISH_ENT_EXACT={render,renderLessonOriginal,parse:readTwoZips,validate,validateTranslations,TAG,lessonCount:()=>14+lateSpanishLessons(window.__TIM_DATA?.metadata?.spanishEnt).length+(lateSpanishLessons(window.__TIM_DATA?.metadata?.spanishEnt).some(x=>x.id==='10099~6400537')?0:1)};
 })();
