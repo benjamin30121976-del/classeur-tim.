@@ -99,7 +99,8 @@ function render18(){
    add(pane,'h3','5 · Entraînement — trois exercices de dix questions');
    add(pane,'p','QCM, phrases à compléter, écriture et conjugaison. Une seule tentative pour Tim ; correction immédiate. Le Parent peut essayer sans enregistrer de note ni de XP.');
    const module=window.TIM_SPANISH_SIMPLIFIED,bridge=window.__TIM_BRIDGE;
-   if(!module?.renderQuestions||!module?.drawCorrection||!bridge?.spanishEntTrainingTask||window.__TIM_GUEST){
+   if(window.__TIM_GUEST){const host=E('section');for(const [i,id] of ['ESE_L17_01','ESE_L17_02','ESE_L17_03'].entries()){const b=E('button','Exercice '+(i+1)+' — Consulter les questions');b.type='button';b.onclick=()=>window.TIM_GUEST_QUESTIONS(id,host);pane.append(b);}pane.append(host);return;}
+   if(!module?.renderQuestions||!module?.drawCorrection||!bridge?.spanishEntTrainingTask){
     add(pane,'p','Correcteur sécurisé indisponible : aucune tentative ne peut être lancée.');return;
    }
    const actions=E('div');actions.style.cssText='display:grid;gap:8px;margin:12px 0';
@@ -157,7 +158,6 @@ if(route?.render&&!route.__nov18Wrapped){
  const original=route.render;
  route.render=async function(root,options){
   await original(root,options);
-  if(window.__TIM_GUEST)return;
   const chronology=root.querySelector('.tim-es-chronological-lessons');
   // La nouvelle séance rejoint le même sommaire que les autres, après le 17/11.
   if(!root.querySelector('[data-ent-id="10099~6400507"]')){
