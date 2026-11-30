@@ -10,8 +10,8 @@ const draftKey=id=>"tim_spanish_unique_training_draft_v1_"+id;
 const draft=id=>{try{const d=JSON.parse(localStorage.getItem(draftKey(id))||"null");return Array.isArray(d)&&d.length===10?d.map(v=>String(v??"")):null;}catch(e){return null;}};
 const saveDraft=(id,answers)=>{try{localStorage.setItem(draftKey(id),JSON.stringify(answers));}catch(e){}};
 const clearDraft=id=>{try{localStorage.removeItem(draftKey(id));}catch(e){}};
-const progress=()=>window.__TIM_GUEST?{status:'guest',message:'Mode invité : les exercices sont consultables uniquement avec le compte Tim.',attempts:[]}:window.__TIM_SPANISH_PROGRESS||{status:'loading',attempts:[]};
-const found=id=>{const cloud=(progress().attempts||[]).find(a=>a.id===id),cached=localAttempt(id);if(!cloud)return cached;if(cached&&Array.isArray(cached.items)&&cached.items.length===10)return {...cloud,score:cached.score,items:cached.items,localOnly:false};return cloud;};
+const progress=()=>window.__TIM_GUEST?{status:'guest',message:'Mode invité : consultation des questions sans note ni XP.',attempts:[]}:window.__TIM_SPANISH_PROGRESS||{status:'loading',attempts:[]};
+const found=id=>{if(window.__TIM_GUEST)return null;const cloud=(progress().attempts||[]).find(a=>a.id===id),cached=localAttempt(id);if(!cloud)return cached;if(cached&&Array.isArray(cached.items)&&cached.items.length===10)return {...cloud,score:cached.score,items:cached.items,localOnly:false};return cloud;};
 const isTim=()=>!window.__TIM_GUEST&&!window.__TIM_PARENT;
 
 /* Mode transitoire, à distinguer du compte Firebase. Aucune réponse n'est perdue
@@ -72,14 +72,14 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
  let currentId=null;
  function drawList(){
   currentId=null;
-  const p=progress(),ready=p.status==='ok'||(['unavailable','local'].includes(p.status)&&isTim());
+  const p=progress(),ready=window.__TIM_GUEST||p.status==='ok'||(['unavailable','local'].includes(p.status)&&isTim());
   const header=(ready?'<p class="spx-training-status">'+progressLabel(lesson)+'</p>'+
    '<div class="spx-training-track" role="progressbar" aria-label="Exercices terminés" aria-valuenow="'+count(lesson)+'" aria-valuemin="0" aria-valuemax="10"><span style="width:'+(count(lesson)*10)+'%"></span></div>':'')+
    (['unavailable','local'].includes(p.status)&&isTim()?'<p class="spx-training-warning"><strong>Mode provisoire :</strong> les réponses, les notes et les corrections sont enregistrées uniquement sur cet appareil. Ton parent ne les voit pas encore sur son compte. Ne supprime pas les données du navigateur. Le transfert vers Firebase sera tenté quand il sera disponible.</p>':
     p.status!=='ok'?'<p class="spx-training-warning">'+esc(p.message||'Chargement du suivi des exercices…')+'</p>':'');
   const section=mode=>'<h4 class="spx-training-group-title">'+(mode==='Q'?'5 exercices QCM':'5 exercices à écrire')+'</h4>'+
    Array.from({length:5},(_,j)=>{
-    const id='SP'+mode+'_'+lesson+'_0'+(j+1),done=found(id),saved=draft(id),name=mode==='Q'?'QCM '+(j+1):'Écriture '+(j+1);
+    const id='SP'+mode+'_'+lesson+'_0'+(j+1),done=found(id),saved=window.__TIM_GUEST?null:draft(id),name=mode==='Q'?'QCM '+(j+1):'Écriture '+(j+1);
     const detail=done?'Terminé · '+(done.score===null?'Note à consulter depuis le compte Parent':done.score+'/10')+' · '+(done.localOnly?'Sur cet appareil · ':'')+'Voir le bilan':
      saved&&saved.some(v=>v.trim())?'En cours sur cet appareil · Reprendre':
      'À faire · 10 questions';
@@ -94,6 +94,7 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
   slot.querySelectorAll('[data-training-id]').forEach(b=>b.onclick=()=>openExercise(b.dataset.trainingId));
  }
  async function openExercise(id){
+  if(window.__TIM_GUEST){currentId=id;slot.replaceChildren();const back=document.createElement('button');back.textContent='Retour aux exercices';back.onclick=drawList;const host=document.createElement('div');slot.append(back,host);return window.TIM_GUEST_QUESTIONS(id,host);}
   const task=ENGINE.buildSpanishTasks(id,COURSE());if(!task)return;
   currentId=id;
   const done=found(id);
