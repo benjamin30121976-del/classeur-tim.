@@ -25,6 +25,37 @@ const st={
 function setStatus(slot,msg){
  slot.replaceChildren(E('p','',msg));
 }
+
+// Graphique de repérage : exclusivement les coordonnées explicitement données.
+// Pas de courbe inventée, pas de point déjà placé si Tim doit apprendre à le placer.
+function coordinateGraph(prompt){
+ const text=String(prompt||'');
+ if(/\b(?:pour placer|comment placer|place le point)\b/i.test(text))return null;
+ const match=/\bpoint\s+(?:est\s+marqué\s+)?\(\s*(\d+)\s*;\s*(\d+)\s*\)/i.exec(text);
+ if(!match)return null;
+ const x=Number(match[1]),y=Number(match[2]);
+ if(x>10||y>50)return null;
+ const temperature=/température|°C|temps-température/i.test(text);
+ const fig=E('figure','pc-coordinate-graph');
+ fig.style.cssText='margin:12px 0;background:#fff;color:#20374c;border:1px solid #ced9e3;border-radius:10px;padding:8px';
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox','0 0 340 250');svg.setAttribute('role','img');
+ svg.setAttribute('aria-label','Repère avec un point situé aux coordonnées ('+x+' ; '+y+') données dans la consigne.');
+ svg.style.cssText='display:block;width:100%;height:auto;max-width:430px;margin:auto';
+ const add=(tag,attrs,content)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(content!==undefined)el.textContent=String(content);svg.append(el);return el;};
+ const xMax=Math.max(6,x+1),yMax=Math.max(30,Math.ceil(y/5)*5+5);
+ const px=n=>47+270*n/xMax,py=n=>205-170*n/yMax;
+ const line=(x1,y1,x2,y2,stroke,width=1)=>add('line',{x1,y1,x2,y2,stroke,'stroke-width':width});
+ const label=(a,b,t,anchor='middle')=>add('text',{x:a,y:b,'font-size':11,'text-anchor':anchor,fill:'#20374c'},t);
+ for(let n=0;n<=xMax;n++){line(px(n),py(0),px(n),py(yMax),'#dde5ed');label(px(n),220,n);}
+ for(let n=0;n<=yMax;n+=5){line(px(0),py(n),px(xMax),py(n),'#dde5ed');label(40,py(n)+4,n,'end');}
+ line(px(0),py(0),px(xMax),py(0),'#293d51',2);line(px(0),py(0),px(0),py(yMax),'#293d51',2);
+ label(47,20,temperature?'Température (°C)':'Ordonnée','start');label(317,241,temperature?'Temps (min)':'Abscisse','end');
+ add('circle',{cx:px(x),cy:py(y),r:5,fill:'#b94032',stroke:'#fff','stroke-width':1});
+ fig.append(svg,E('figcaption','','Le point correspond aux données de l’énoncé. Lis les axes et leurs unités.'));
+ return fig;
+}
+
 function showCorrection(slot,report){
  slot.replaceChildren();
  if(!report||!Array.isArray(report.items)||report.items.length!==10){
@@ -43,6 +74,7 @@ function showCorrection(slot,report){
   box.style.cssText=st.group+';border-left:4px solid '+(item.correct?'#397b56':'#bb664e');
   box.append(E('h4','', 'Question '+(i+1)+' — '+(item.correct?'Réussie':'À revoir')));
   box.append(E('p','',item.prompt));
+  const graph=coordinateGraph(item.prompt);if(graph)box.append(graph);
   box.append(E('p','', (parentPractice?'Votre réponse : ':'Réponse de Tim : ')+item.response));
   box.append(E('p','', 'Bonne réponse : '+item.expected));
   box.append(E('p','', 'Pourquoi : '+(item.explanation||item.feedback||'Relire la leçon.')));
@@ -125,6 +157,7 @@ async function mount(id,where){
   block.append(E('h4','', 'Question '+(page+1)));
   const stem=E('p','',q.prompt);stem.style.cssText='font-size:18px;line-height:1.55;font-weight:800;color:#1b3b61';
   block.append(stem);
+  const graph=coordinateGraph(q.prompt);if(graph)block.append(graph);
   if(q.kind==='qcm'){
    for(let index=0;index<4;index++){
     const row=E('label','pc-answer-choice');
@@ -212,5 +245,5 @@ async function renderProgress(where){
   }
  }catch(error){setStatus(where,'Impossible de charger les notes : '+(error.message||''));}
 }
-window.TIM_PHYSICS_TRAINING={mount,renderProgress};
+window.TIM_PHYSICS_TRAINING={mount,renderProgress,coordinateGraph};
 })();
