@@ -1450,7 +1450,9 @@ export async function handleRequest(request,env){
     const pick=(item,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
     const cleanLesson=l=>pick(l,['id','title','subject','chapter','date','blocks','help','replacesId','savedAt']);
     const cleanExercise=e=>({...pick(e,['id','title','subject','lesson','category','kind','period','enabled']),questions:(e.questions||[]).map(q=>pick(q,['q','prompt','question','text','statement','enonce','type','options','choices','figure','svg','subject']))});
-    const project=c=>({lessons:c.lessons.map(cleanLesson),exercises:c.exercises.map(cleanExercise)});
+    const hidden=new Set(['right','also','why','expected','answer','answers','answerkey','answerkeys','solution','solutions','correction','corrections','explanation','rubric','email','uid','userid','studentid','token','attachment','attachments','downloadurl']);
+    const scrub=v=>Array.isArray(v)?v.map(scrub):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>!hidden.has(k.toLowerCase())).map(([k,x])=>[k,scrub(x)])):v;
+    const project=c=>scrub({lessons:c.lessons.map(cleanLesson),exercises:c.exercises.map(cleanExercise)});
     return respond({data:{content:project(catalog.content),additions:project(catalog.additions)}});
    }
    if(input?.action!=='guestLessonQuestions')throw new ApiFault(403,'forbidden');
