@@ -3,6 +3,9 @@
    Pas de remise à zéro, XP +1/+0,5/0 selon la note si la copie est enregistrée, pas de correction inventée si serveur indisponible. */
 (()=>{'use strict';
 const ENGINE=window.TIM_SPANISH_TRAINING_ENGINE;
+const familyTask=async id=>window.__TIM_BRIDGE.familySpanishLegacyTask(id);
+const taskCache=new Map();
+const loadTask=async id=>{if(!taskCache.has(id))taskCache.set(id,await familyTask(id));return taskCache.get(id);};
 const COURSE=()=>window.TIM_SPANISH_EDU||{};
 const GUIDE=()=>window.TIM_SPANISH_REINFORCEMENT;
 const esc=x=>String(x??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -94,8 +97,8 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
   slot.querySelectorAll('[data-training-id]').forEach(b=>b.onclick=()=>openExercise(b.dataset.trainingId));
  }
  async function openExercise(id){
-  if(window.__TIM_GUEST){currentId=id;slot.replaceChildren();const back=document.createElement('button');back.textContent='Retour aux exercices';back.onclick=drawList;const host=document.createElement('div');slot.append(back,host);const task=ENGINE.buildSpanishTasks(id,COURSE());if(!task||!Array.isArray(task.questions)){host.textContent='Questionnaire indisponible';return;}task.questions.forEach((q,i)=>{const block=document.createElement('section');const title=document.createElement('h4');title.textContent='Question '+(i+1);const prompt=document.createElement('p');prompt.textContent=q.prompt;block.append(title,prompt);if(Array.isArray(q.choices)){const list=document.createElement('ol');q.choices.forEach(c=>{const li=document.createElement('li');li.textContent=c;list.append(li);});block.append(list);}host.append(block);});return;}
-  const task=ENGINE.buildSpanishTasks(id,COURSE());if(!task)return;
+  if(window.__TIM_GUEST){currentId=id;slot.replaceChildren();const back=document.createElement('button');back.textContent='Retour aux exercices';back.onclick=drawList;const host=document.createElement('div');slot.append(back,host);const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'guestLessonQuestions',payload:{id}})});const task=(await response.json()).data?.task;if(!task||!Array.isArray(task.questions)){host.textContent='Questionnaire indisponible';return;}task.questions.forEach((q,i)=>{const block=document.createElement('section');const title=document.createElement('h4');title.textContent='Question '+(i+1);const prompt=document.createElement('p');prompt.textContent=q.prompt;block.append(title,prompt);if(Array.isArray(q.choices)){const list=document.createElement('ol');q.choices.forEach(c=>{const li=document.createElement('li');li.textContent=c;list.append(li);});block.append(list);}host.append(block);});return;}
+  const task=await loadTask(id);if(!task)return;
   currentId=id;
   const done=found(id);
   if(done){drawReview(done);return;}
@@ -173,9 +176,9 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
    };
   };
  }
- function drawReview(record){
+ async function drawReview(record){
   currentId=record.id;
-  const task=ENGINE.buildSpanishTasks(record.id,COURSE());
+  const task=await loadTask(record.id);
   if(!task){drawList();return;}
   if(!Array.isArray(record.items)||record.items.length!==10){
    slot.innerHTML='<button class="spx-training-back" type="button" id="spx-training-return">← Liste des exercices</button>'+
@@ -247,7 +250,7 @@ function renderParentProgress(root){
     const attempts=listIds(id).map(key=>found(key)).filter(Boolean);
     return '<details class="spx-parent-chapter"><summary>'+esc(COURSE()[id].name)+' — '+attempts.length+'/10 fait(s)</summary>'+
      (attempts.length?attempts.map(a=>'<details class="spx-parent-result"><summary>'+(a.mode==='Q'?'QCM ':'Écriture ')+a.series+' — '+(a.score===null?'note indisponible':a.score+'/10')+'</summary>'+
-      (a.items||[]).map((it,i)=>'<p><strong>Question '+(i+1)+'</strong> : '+esc(it.prompt)+'<br>Tim : '+esc(it.response)+' · attendu : '+esc(it.expected)+' · '+(it.correct?'correct':'à revoir')+(!it.correct?' · <strong>Conseil :</strong> '+esc(GUIDE()?.errorHint(id,ENGINE.buildSpanishTasks(a.id,COURSE())?.questions?.[i])||'Revoir le cours.'):'')+'</p>').join('')+'</details>').join(''):'<p>Aucun exercice terminé.</p>')+'</details>';
+      (a.items||[]).map((it,i)=>'<p><strong>Question '+(i+1)+'</strong> : '+esc(it.prompt)+'<br>Tim : '+esc(it.response)+' · attendu : '+esc(it.expected)+' · '+(it.correct?'correct':'à revoir')+(!it.correct?' · <strong>Conseil :</strong> '+esc(GUIDE()?.errorHint(id,taskCache.get(a.id)?.questions?.[i])||'Revoir le cours.'):'')+'</p>').join('')+'</details>').join(''):'<p>Aucun exercice terminé.</p>')+'</details>';
    }).join('')+
    '<button type="button" class="spx-button subtle" id="spx-parent-refresh">Actualiser le suivi</button>';
   slot.querySelector('#spx-parent-refresh').onclick=async()=>{
