@@ -1,0 +1,66 @@
+name: Audit Firebase Parent isolé
+on:
+  push:
+    branches: [audit-firebase-parent-20261130]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TIM_PARENT_EMAIL: ${{ secrets.TIM_PARENT_EMAIL }}
+      TIM_PARENT_PASSWORD: ${{ secrets.TIM_PARENT_PASSWORD }}
+      TIM_STUDENT_EMAIL: ${{ secrets.TIM_STUDENT_EMAIL }}
+      TIM_STUDENT_PASSWORD: ${{ secrets.TIM_STUDENT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix /tmp/tim-audit --no-audit --no-fund playwright && /tmp/tim-audit/node_modules/.bin/playwright install --with-deps chromium
+      - name: Test authentifié réversible
+        env:
+          NODE_PATH: /tmp/tim-audit/node_modules
+        run: |
+          node <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const b=await chromium.launch({headless:true});
+            try {
+              const p=await b.newPage();
+              await p.goto('https://classeur-tim-v16.pages.dev/',{waitUntil:'domcontentloaded'});
+              await p.locator('#parent-enter').click();
+              await p.locator('#login-email').fill(process.env.TIM_PARENT_EMAIL);
+              await p.locator('#login-password').fill(process.env.TIM_PARENT_PASSWORD);
+              await p.locator('#login-button').click();
+              await p.waitForFunction(()=>window.__TIM_PARENT===true&&document.body.classList.contains('ready'),null,{timeout:60000});
+              console.log('PARENT AUTH OK');
+              const result=await p.evaluate(async()=>{
+                const {getApp}=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js');
+                const {getFirestore,collection,getDocsFromServer,doc,getDocFromServer,setDoc,deleteDoc}=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js');
+                const db=getFirestore(getApp());
+                const counts={};
+                for(const name of ['content','lessons','exercises']) counts[name]=(await getDocsFromServer(collection(db,name))).size;
+                const id='__audit_parent_'+crypto.randomUUID(),ref=doc(db,'settings',id);
+                if((await getDocFromServer(ref)).exists())throw Error('collision');
+                let written=false,read=false,removed=false;
+                try {
+                  await setDoc(ref,{audit:true,nonce:id});written=true;
+                  read=(await getDocFromServer(ref)).data()?.nonce===id;
+                } finally {
+                  if(written){await deleteDoc(ref);removed=!(await getDocFromServer(ref)).exists();}
+                }
+                return {counts,written,read,removed};
+              });
+              console.log(JSON.stringify(result));assert(result.written&&result.read&&result.removed);
+              for(const [entry,role] of [['#tim-enter','STUDENT'],['#guest-enter','GUEST']]){
+                const q=await b.newPage();await q.goto('https://classeur-tim-v16.pages.dev/',{waitUntil:'domcontentloaded'});await q.locator(entry).click();
+                if(role==='STUDENT'){await q.locator('#login-email').fill(process.env.TIM_STUDENT_EMAIL);await q.locator('#login-password').fill(process.env.TIM_STUDENT_PASSWORD);await q.locator('#login-button').click();}
+                await q.waitForFunction(r=>document.body.classList.contains('ready')&&!!window.__TIM_DATA?.lessons?.length&&(r==='GUEST'?window.__TIM_GUEST===true:window.__TIM_GUEST!==true&&window.__TIM_PARENT===false&&window.__TIM_READONLY_FALLBACK!==true),role,{timeout:60000});
+                console.log(role+' OK');await q.close();
+              }
+            }finally{await b.close();}
+          })().catch(e=>{console.error(String(e.message).slice(0,180));process.exitCode=1});
+          NODE
