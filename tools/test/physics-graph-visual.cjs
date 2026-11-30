@@ -20,6 +20,28 @@ const {chromium}=require('playwright');
    },tasks);
    assert.equal(audit.count,10);assert.equal(audit.points,true);assert.equal(audit.noPlacement,true);assert.equal(audit.fit,true);assert.equal(audit.temp,8);
    console.log('OK '+width+' px : 10 graphiques, point unique conforme, aucun graphique donnant le placement demandé.');
+   const molecules=await page.evaluate(()=>{
+    const cases=[
+     ['Dans 3 H₂O, combien d’atomes H y a-t-il au total ?',3,{H:6,O:3}],
+     ['Dans 2 CO₂, combien d’atomes O ?',2,{C:2,O:4}],
+     ['Dans CH₄, combien d’atomes ?',1,{C:1,H:4}],
+     ['Dans NH₃, combien d’atomes ?',1,{N:1,H:3}],
+     ['Dans 4 O₂, combien d’atomes O ?',4,{O:8}]
+    ];
+    const results=cases.map(([prompt,count,expected])=>{
+     const f=window.TIM_PHYSICS_TRAINING.moleculeFigure(prompt);
+     if(!f)return false;
+     document.querySelector('main').append(f);
+     const atoms=[...f.querySelectorAll('circle[data-atom]')],actual={};
+     for(const a of atoms)actual[a.dataset.atom]=(actual[a.dataset.atom]||0)+1;
+     return Object.keys(expected).every(k=>actual[k]===expected[k])&&Object.keys(actual).length===Object.keys(expected).length&&
+      new Set(atoms.map(a=>a.dataset.molecule)).size===count&&f.getBoundingClientRect().right<=innerWidth;
+    });
+    const skip=['Complète H₂ + O₂ → … H₂O. Quel coefficient manque ?','Dans C₂H₆O, combien d’atomes ?','Dans H₂O₂, combien d’atomes ?','Quelle équation de formation de l’eau est équilibrée ?'];
+    return {results,excluded:skip.every(p=>window.TIM_PHYSICS_TRAINING.moleculeFigure(p)===null)};
+   });
+   assert(molecules.results.every(Boolean));assert(molecules.excluded);
+   console.log('OK '+width+' px : cinq compositions moléculaires, nombres d’atomes exacts, coefficients à trouver non dévoilés.');
    await page.close();
   }
  }finally{await browser.close();}

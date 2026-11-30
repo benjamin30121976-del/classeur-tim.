@@ -56,6 +56,45 @@ function coordinateGraph(prompt){
  return fig;
 }
 
+
+// Modèles de composition (pas une représentation à l'échelle).
+// Une seule formule explicitement donnée, jamais une option de réponse,
+// ni un coefficient à trouver. C2H6O est exclue : plusieurs structures possibles.
+function moleculeFigure(prompt){
+ const p=String(prompt||'');
+ if(!/combien|au total|que signifie le (?:petit|2 placé)/i.test(p)||/→|quel coefficient|complète|équation/i.test(p))return null;
+ const formulas=[...p.matchAll(/(?<![A-Za-z₀-₉])(?:([1-4])\s+)?(H₂O|CO₂|CH₄|NH₃|O₂)(?![A-Za-z₀-₉])/g)];
+ if(formulas.length!==1||/C₂H₆O|H₂O₂/.test(p))return null;
+ const [,coefficient,formula]=formulas[0],count=Number(coefficient||1);
+ const models={
+  'H₂O':[['O',0,-9],['H',-20,9],['H',20,9]],
+  'CO₂':[['C',0,0],['O',-26,0],['O',26,0]],
+  'CH₄':[['C',0,0],['H',0,-24],['H',-24,0],['H',24,0],['H',0,24]],
+  'NH₃':[['N',0,-4],['H',-24,16],['H',0,24],['H',24,16]],
+  'O₂':[['O',-14,0],['O',14,0]]
+ };
+ const colors={H:'#f8fafc',O:'#f6adad',C:'#8795a5',N:'#9ac7f3'};
+ const fig=E('figure','pc-molecule-composition');fig.style.cssText='margin:12px 0;background:#fff;color:#20374c;border:1px solid #ced9e3;border-radius:10px;padding:8px';
+ const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
+ const h=count>2?188:100;
+ svg.setAttribute('viewBox','0 0 340 '+h);svg.setAttribute('role','img');
+ svg.setAttribute('aria-label','Modèle de composition de '+(coefficient?coefficient+' ':'')+formula+', lettres des atomes visibles.');
+ svg.style.cssText='display:block;width:100%;height:auto;max-width:440px;margin:auto';
+ const add=(tag,attrs,content)=>{const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(content!==undefined)el.textContent=content;svg.append(el);return el;};
+ for(let i=0;i<count;i++){
+  const x=count===1?170:84+(i%2)*172,y=45+Math.floor(i/2)*88,model=models[formula];
+  for(const [symbol,dx,dy] of model.slice(1)){
+   add('line',{x1:x+model[0][1],y1:y+model[0][2],x2:x+dx,y2:y+dy,stroke:'#71869a','stroke-width':4});
+  }
+  for(const [symbol,dx,dy] of model){
+   add('circle',{cx:x+dx,cy:y+dy,r:11,fill:colors[symbol],stroke:'#3b5268','stroke-width':1.5,'data-atom':symbol,'data-molecule':i});
+   add('text',{x:x+dx,y:y+dy+4,'font-size':12,'font-weight':'bold','text-anchor':'middle',fill:'#183247'},symbol);
+  }
+ }
+ fig.append(svg,E('figcaption','','Modèle simplifié de la composition de '+(coefficient?coefficient+' ':'')+formula+'. Chaque lettre représente un atome ; chaque groupe lié représente une molécule. Les distances et les angles ne sont pas à l’échelle.'));
+ return fig;
+}
+
 function showCorrection(slot,report){
  slot.replaceChildren();
  if(!report||!Array.isArray(report.items)||report.items.length!==10){
@@ -74,7 +113,7 @@ function showCorrection(slot,report){
   box.style.cssText=st.group+';border-left:4px solid '+(item.correct?'#397b56':'#bb664e');
   box.append(E('h4','', 'Question '+(i+1)+' — '+(item.correct?'Réussie':'À revoir')));
   box.append(E('p','',item.prompt));
-  const graph=coordinateGraph(item.prompt);if(graph)box.append(graph);
+  const graph=coordinateGraph(item.prompt)||moleculeFigure(item.prompt);if(graph)box.append(graph);
   box.append(E('p','', (parentPractice?'Votre réponse : ':'Réponse de Tim : ')+item.response));
   box.append(E('p','', 'Bonne réponse : '+item.expected));
   box.append(E('p','', 'Pourquoi : '+(item.explanation||item.feedback||'Relire la leçon.')));
@@ -157,7 +196,7 @@ async function mount(id,where){
   block.append(E('h4','', 'Question '+(page+1)));
   const stem=E('p','',q.prompt);stem.style.cssText='font-size:18px;line-height:1.55;font-weight:800;color:#1b3b61';
   block.append(stem);
-  const graph=coordinateGraph(q.prompt);if(graph)block.append(graph);
+  const graph=coordinateGraph(q.prompt)||(q.kind==='qcm'?moleculeFigure(q.prompt):null);if(graph)block.append(graph);
   if(q.kind==='qcm'){
    for(let index=0;index<4;index++){
     const row=E('label','pc-answer-choice');
@@ -245,5 +284,5 @@ async function renderProgress(where){
   }
  }catch(error){setStatus(where,'Impossible de charger les notes : '+(error.message||''));}
 }
-window.TIM_PHYSICS_TRAINING={mount,renderProgress,coordinateGraph};
+window.TIM_PHYSICS_TRAINING={mount,renderProgress,coordinateGraph,moleculeFigure};
 })();
