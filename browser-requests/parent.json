@@ -1,8 +1,8 @@
 {
   "mode": "lecture-seule-parent",
   "site": "https://classeur-tim-v16.pages.dev/",
-  "scope": "Vérification authentifiée Parent des 11 nouveaux exercices du 16 et 17 novembre : existence, dix questions et absence de réponses dévoilées. Sans validation, copie ni XP.",
+  "scope": "Inventaire pédagogique complet en lecture seule, sans soumission ni modification des données.",
   "launch_on_update": true,
-  "note": "Inspection en lecture seule après publication main ; aucun appel submit, aucune modification Firebase ni consultation de copie individuelle dans ce contrôle.",
-  "checkVersion": "controle-11-exercices-ENT-16-17-nov-2026"
+  "note": "Contrôle de production, aucun écrit Firebase.",
+  "checkVersion": "audit-inventaire-parent-invite-20261130"
 }
