@@ -10,51 +10,6 @@ function normalizeSpanishAnswer(value){
   .replace(/[’']/g,"").replace(/[¿?¡!.,;:()"]/g," ")
   .replace(/\s+/g," ").trim();
 }
-function buildSpanishTasks(id,curriculum){
- const parsed=parseSpanishTrainingId(id);
- if(!parsed)return null;
- const x=curriculum?.[parsed.lesson];
- if(!x||!Array.isArray(x.pairs)||x.pairs.length!==10)return null;
- const {mode,series}=parsed,pairs=x.pairs;
- const questions=[];
- for(let i=0;i<10;i++){
-  const row=(i+(series-1)*2)%10,p=pairs[row],es=p[0],fr=p[1];
-  let prompt="",type=mode==="Q"?"mc":"text",answer="",note="",choices=null,correctIndex=null;
-  if(mode==="Q"){
-   // Les questions alternent la traduction vers le français et vers l'espagnol.
-   const direction=series===1||series===4?"es-fr":series===2?"fr-es":(i+series)%2===0?"es-fr":"fr-es";
-   const src=direction==="es-fr"?es:fr,target=direction==="es-fr"?fr:es,side=direction==="es-fr"?1:0;
-   prompt=(direction==="es-fr"?"Que signifie en français « ":"Comment dit-on en espagnol « ")+src+" » ?";
-   answer=target;
-   const wrong=[];
-   for(let j=1;j<10&&wrong.length<3;j++){
-    const item=String(pairs[(row+j)%10][side]);
-    if(item!==target&&!wrong.includes(item))wrong.push(item);
-   }
-   choices=wrong.slice(0,3);
-   correctIndex=(i+series)%4;
-   choices.splice(correctIndex,0,target);
-   note=(direction==="es-fr"?"L’expression espagnole ":"En espagnol, on écrit ")+"« "+es+" » : « "+fr+" ». "+x.tip;
-  }else{
-   const direction=series===1?"es-fr":series===2?"fr-es":series===5?(i%2===0?"es-fr":"fr-es"):"cloze";
-   if(direction==="es-fr"){
-    prompt="Écris en français : « "+es+" ».";
-    answer=fr;
-   }else if(direction==="fr-es"){
-    prompt="Écris en espagnol : « "+fr+" ».";
-    answer=es;
-   }else{
-    const words=es.trim().split(/\s+/);
-    if(words.length<2){prompt="Écris en espagnol : « "+fr+" ».";answer=es;}
-    else if(series===3){answer=words.pop();prompt="Complète en espagnol : « "+words.join(" ")+" ____ » (en français : « "+fr+" »).";}
-    else{answer=words.shift();prompt="Complète en espagnol : « ____ "+words.join(" ")+" » (en français : « "+fr+" »).";}
-   }
-   note="Expression complète : « "+es+" » = « "+fr+" ». "+x.tip;
-  }
-  questions.push({type,prompt,choices,answer,correctIndex,note,source:es,translation:fr});
- }
- return {id,lesson:parsed.lesson,mode,series,title:(mode==="Q"?"QCM ":"Écriture ")+series,questions};
-}
 function evaluateSpanishTask(task,responses){
  if(!task||!Array.isArray(task.questions)||task.questions.length!==10||
  !Array.isArray(responses)||responses.length!==10)throw Error("Réponses invalides.");
@@ -69,5 +24,5 @@ function evaluateSpanishTask(task,responses){
  return {id:task.id,score,total:10,items};
 }
 
-window.TIM_SPANISH_TRAINING_ENGINE={parseSpanishTrainingId,normalizeSpanishAnswer,buildSpanishTasks,evaluateSpanishTask};
+window.TIM_SPANISH_TRAINING_ENGINE={parseSpanishTrainingId,normalizeSpanishAnswer,evaluateSpanishTask};
 })();
