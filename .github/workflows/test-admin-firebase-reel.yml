@@ -1,0 +1,49 @@
+name: Test administration Firebase réel
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/test-admin-firebase-reel.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund --ignore-scripts firebase-admin@13
+      - name: Tester création lecture modification suppression
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          node <<'NODE'
+          const admin = require('firebase-admin');
+          const assert = require('node:assert/strict');
+          const key = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}');
+          assert.equal(key.project_id, 'classeur-ba3e7');
+          admin.initializeApp({credential: admin.credential.cert(key)});
+          const db = admin.firestore();
+          const ref = db.collection('_admin_connection_tests').doc(require('node:crypto').randomUUID());
+          (async () => {
+            let created = false;
+            try {
+              await ref.create({test: true, value: 1});
+              created = true;
+              console.log('CREATE OK');
+              assert.equal((await ref.get()).data().value, 1);
+              console.log('READ OK');
+              await ref.update({value: 2});
+              assert.equal((await ref.get()).data().value, 2);
+              console.log('UPDATE OK');
+            } finally {
+              if (created) {
+                await ref.delete();
+                assert.equal((await ref.get()).exists, false);
+                console.log('DELETE OK');
+              }
+            }
+          })().catch(e => { console.error('TEST FAILED:', e.code || e.name); process.exitCode = 1; });
+          NODE
