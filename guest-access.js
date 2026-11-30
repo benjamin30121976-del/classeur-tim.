@@ -4,12 +4,13 @@ const go=document.getElementById('guest-enter');
 if(!go)return;
 go.addEventListener('click',async()=>{
  if(window.__TIM_GUEST||document.body.classList.contains('ready'))return;
- let source,missionSource;
+ let source,missionSource,mixed;
  try{
   const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(25000),body:JSON.stringify({action:'guestCourseCatalog'})});
   const {data}=await response.json();
   if(!response.ok||!Array.isArray(data?.content?.lessons)||!Array.isArray(data?.content?.exercises))throw Error('catalogue');
   missionSource=data.content;
+  mixed=data.mixedChallengePlan;
   const lessons=new Map(data.content.lessons.map(l=>[l.id,l]));
   for(const l of window.TIM_MATHS_BIS_PACK?.lessons||[])if(!lessons.has(l.id))lessons.set(l.id,l);
   const exercises=new Map(data.content.exercises.map(e=>[e.id,e]));
@@ -26,9 +27,13 @@ go.addEventListener('click',async()=>{
  const missionInput=window.TIM_SPANISH_ENT_EXACT?{...missionSource,exercises:missionSource.exercises.filter(e=>!String(e.subject||'').toLowerCase().includes('espagnol'))}:missionSource;
  const plan=setupMissions(missionInput,new Date(),window.TIM_SPANISH_EDU);window.__TIM_CHALLENGES=plan.meta;
  let base=window.TIM_APPLY_SPANISH_NOV05?.(source)||source;
- const retained=base.exercises.filter(x=>!/^DAY_20\d{6}(?:_\d{2})?$/.test(String(x.id||'')));
+ const shared=mixed?.day===plan.meta.today&&Array.isArray(mixed.exercises)?mixed.exercises:[];
+ const mixedIds=new Set(shared.map(x=>x.id));
+ const retained=base.exercises.filter(x=>!/^DAY_20\d{6}(?:_\d{2})?$/.test(String(x.id||''))&&!mixedIds.has(x.id));
  const ids=new Set(retained.map(x=>x.id));
- base={...base,exercises:[...retained,...plan.exercises.filter(x=>!ids.has(x.id))]};
+ const planned=new Map(plan.exercises.filter(x=>!shared.length||x.kind!=='daily').map(x=>[x.id,x]));
+ for(const x of shared)planned.set(x.id,x);
+ base={...base,exercises:[...retained,...[...planned.values()].filter(x=>!ids.has(x.id))]};
  if(window.TIM_SPANISH_ENT_EXACT){
   const notSpanish=x=>!String(x?.subject||'').toLowerCase().includes('espagnol');
   base={...base,lessons:base.lessons.filter(x=>notSpanish(x)||x.id==='L14'||x.timEntBatch===true),
