@@ -141,16 +141,11 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
    button.onclick=async()=>{
     button.disabled=true;button.textContent='Enregistrement en cours…';
     try{
-     if(['unavailable','local'].includes(progress().status)){
-      // Un seul résultat local par identifiant : ne pas présenter cela comme une sauvegarde Firebase.
-      const evaluated=ENGINE.evaluateSpanishTask(task,values);
-      const local=storeLocal({...evaluated,mode:task.mode,series:task.series,lessonId:task.lesson},values);
-      clearDraft(id);drawReview(local);return;
-     }
+     if(['unavailable','local'].includes(progress().status)){saveDraft(id,values);throw Error('Connexion nécessaire pour valider et obtenir le corrigé.');}
      if(!window.__TIM_BRIDGE?.trainingSubmit)throw Error('Service non disponible.');
      const report=await window.__TIM_BRIDGE.trainingSubmit(id,values);
      if(!report?.submitted||!report.cloudSaved)throw Error('Confirmation serveur incomplète.');
-     const scored=ENGINE.evaluateSpanishTask(task,values);
+     const scored=await window.__TIM_BRIDGE.familySpanishLegacyReview(id,values);
      const local=storeLocal({...scored,mode:task.mode,series:task.series,lessonId:task.lesson,cloudSaved:true,xp:report.xp},values);
      clearDraft(id);drawReview(local);
      // La correction vient d'être rendue ; seules les valeurs du serveur donnent les XP.
@@ -166,7 +161,7 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
      // Sans confirmation Firebase, garder une unique copie locale explicite
      // plutôt que de laisser le travail effectué par Tim disparaître.
      try{
-      const evaluated=ENGINE.evaluateSpanishTask(task,values);
+      const evaluated=await window.__TIM_BRIDGE.familySpanishLegacyReview(id,values);
       const local=storeLocal({...evaluated,mode:task.mode,series:task.series,lessonId:task.lesson},values);
       clearDraft(id);drawReview(local);
      }catch(err){
