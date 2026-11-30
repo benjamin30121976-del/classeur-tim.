@@ -1144,6 +1144,7 @@ async function startSession(user){
   /* 12 novembre, Thalès : même service submitTimExercise et mêmes collections
      attempts / privateAttempts que les exercices déjà publiés.
      Les réponses ne sont corrigées localement qu'après la validation serveur. */
+  familySpanishLegacyReview:async(id,answers)=>(await cloudCallable('familySpanishLegacyReview')({id,answers})).data,
   familySpanishLegacyTask:async(id)=>(await cloudCallable('familySpanishLegacyTask')({id})).data,
   mathNov12Task:async(id)=>{
    if(!/^MTH12_0[1-3]$/.test(String(id||'')))throw Error('Exercice de maths inconnu.');
@@ -1169,11 +1170,10 @@ async function startSession(user){
    if(!ex||ex.questions?.length!==10)throw Error('Exercice mathématique manquant dans Firebase.');
    // Charger le corrigé avant l'écriture définitive ; ne jamais envoyer la
    // même tentative une deuxième fois si l'accusé de réception est incertain.
-   const grade=(await cloudCallable('familyLegacyGrade')({id,answers})).data;
-   if(!grade)throw Error('Les dix réponses sont nécessaires.');
    const response=await cloudCallable('submitTimExercise')({id,answers});
    if(response.data?.submitted!==true||![0,0.5,1].includes(response.data?.xp))
     throw Error('Validation non confirmée : consulter les résultats avant toute nouvelle tentative.');
+    const grade=(await cloudCallable('familyLegacyGrade')({id,answers})).data;
    const assignedXP=response.data.xp;
     const report={...grade,xp:assignedXP,submitted:true,submittedAt:new Date().toISOString(),xpPolicyPending:assignedXP!==grade.xp};
    try{localStorage.setItem('tim-math12-result-'+id,JSON.stringify(report));}catch(error){
@@ -1259,11 +1259,10 @@ async function startSession(user){
     if(exercise?.questions?.length!==10)throw Error('L’exercice du 12 novembre est absent de Firestore.');
     // Précharger la correction avant la soumission pour éviter un échec d'affichage
     // après une validation serveur déjà irréversible.
-    const localReport=(await cloudCallable('familyLegacyGrade')({id,answers,translationsUsed})).data;
-    if(!localReport)throw Error('Les dix réponses sont nécessaires.');
     const receipt=await cloudCallable('submitTimExercise')({id,answers,translationsUsed});
     if(receipt.data?.submitted!==true||![0,0.5,1].includes(receipt.data?.xp))
      throw Error('La validation Firebase n’a pas été confirmée. Ne recommence pas avant de vérifier la copie.');
+    const localReport=(await cloudCallable('familyLegacyGrade')({id,answers,translationsUsed})).data;
     // Utiliser d'abord l'enregistrement direct si le serveur l'a confirmé.
     // Sinon : enregistrer le même compte via une fiche PRIVÉE de suivi 0 XP,
     // avec la fonction submitTimExercise déjà active. Ce n'est pas un devoir :
