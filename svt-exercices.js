@@ -100,10 +100,7 @@ async function loadSaved(slot,id){
 async function mount(id,where){
  if(!RE.test(String(id||'')))throw Error('Identifiant d’exercice de svt invalide');
  where.replaceChildren();
- if(!family()){
-  setStatus(where,'Les questionnaires et résultats personnels sont réservés aux comptes Tim et Parent.');
-  return;
- }
+ if(!family()){return window.TIM_GUEST_QUESTIONS(id,where);}
  if(!bridge()?.svtTrainingTask){
   setStatus(where,'La connexion au service sécurisé de svt n’est pas disponible. Aucun résultat ne peut être enregistré.');
   return;
