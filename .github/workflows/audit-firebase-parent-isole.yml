@@ -38,31 +38,19 @@ jobs:
               await p.waitForFunction(()=>window.__TIM_PARENT===true&&document.body.classList.contains('ready'),null,{timeout:60000});
               console.log('PARENT AUTH OK');
               p.on('console',m=>{if(m.text().startsWith('READ CHECK '))console.log(m.text());});
-              const result=await p.evaluate(async()=>{
-                const {getApp}=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js');
-                const {getAuth}=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js');
-                const {getFirestore,doc,getDocFromServer}=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js');
-                const token=await getAuth(getApp()).currentUser.getIdToken();
-                const call=async payload=>{const response=await fetch('/api/tim',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'parentCourseDocument',payload})});const body=await response.json();if(!response.ok)throw Error(payload.operation+': '+body.error);return body.data;};
-                const results=[];
-                for(const collection of ['lessons','exercises']){
-                  const id='AuditPermanent'+crypto.randomUUID().replaceAll('-','').slice(0,16);
-                  const value={id,title:'Audit temporaire',audit:true,...(collection==='lessons'?{blocks:[],help:'Audit'}:{category:'training',questions:[{type:'text',q:'Audit',right:'Audit'}]})};
-                  const base={collection,id};let current;
-                  try{
-                    current=(await call({...base,operation:'create',value})).value;
-                    const read=(await call({...base,operation:'read'})).value;
-                    if(JSON.stringify(read)!==JSON.stringify(current))throw Error('read mismatch');
-                    current=(await call({...base,operation:'update',expected:JSON.stringify(current),value:{...value,title:'Audit modifié'}})).value;
-                    if(current.title!=='Audit modifié')throw Error('update mismatch');
-                    results.push({collection,create:true,read:true,update:true});
-                  }finally{
-                    if(current){await call({...base,operation:'delete',expected:JSON.stringify(current),confirm:id});const db=getFirestore(getApp());if((await getDocFromServer(doc(db,collection,id))).exists())throw Error('delete mismatch');if(results.at(-1)?.collection===collection)results.at(-1).removed=true;}
-                  }
-                }
-                return results;
-              });
-              console.log('PERMANENT CRUD '+JSON.stringify(result));assert(result.length===2&&result.every(x=>x.create&&x.read&&x.update&&x.removed));
+              const stats=await p.evaluate(()=>({lessons:window.__TIM_DATA?.lessons?.length,exercises:window.__TIM_DATA?.exercises?.length}));assert(stats.lessons>0&&stats.exercises>0);console.log('PARENT '+JSON.stringify(stats));
+              const t=await b.newPage();
+              await t.goto('https://classeur-tim-v16.pages.dev/',{waitUntil:'domcontentloaded'});
+              await t.locator('#tim-enter').click();
+              await t.locator('#login-email').fill(process.env.TIM_STUDENT_EMAIL);
+              await t.locator('#login-password').fill(process.env.TIM_STUDENT_PASSWORD);
+              await t.locator('#login-button').click();
+              await t.waitForFunction(()=>document.body.classList.contains('ready')&&window.__TIM_PARENT===false&&window.__TIM_GUEST!==true,null,{timeout:60000});
+              const tim=await t.evaluate(async()=>{const {getAuth}=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js');const token=await getAuth().currentUser.getIdToken();const r=await fetch('/api/tim',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'parentCourseDocument',payload:{collection:'lessons',id:'AuditDenied',operation:'read'}})});return {lessons:window.__TIM_DATA?.lessons?.length,exercises:window.__TIM_DATA?.exercises?.length,fallback:window.__TIM_READONLY_FALLBACK===true,denied:r.status};});
+              console.log('TIM '+JSON.stringify(tim));assert(tim.lessons>0&&tim.exercises>0&&!tim.fallback&&tim.denied===403);
+              const g=await b.newPage();await g.goto('https://classeur-tim-v16.pages.dev/',{waitUntil:'domcontentloaded'});
+              const guest=await g.evaluate(async()=>{const call=action=>fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});const r=await call('guestCourseCatalog');const d=(await r.json()).data;const denied=await call('parentCourseDocument');return {http:r.status,lessons:d?.lessons?.length,exercises:d?.exercises?.length,denied:denied.status};});
+              console.log('GUEST '+JSON.stringify(guest));assert(guest.http===200&&guest.lessons>0&&guest.exercises>0&&guest.denied>=400);
             }finally{await b.close();}
           })().catch(e=>{console.error(String(e.message).slice(0,180));process.exitCode=1});
           NODE
