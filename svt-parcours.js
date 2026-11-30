@@ -26,6 +26,44 @@ function draw(kind){
   for(const [key,value] of Object.entries(attrs))n.setAttribute(key,String(value));
   if(txt!==undefined)n.textContent=txt;svg.append(n);return n;
  };
+ if(kind==='graph'){
+  svg.setAttribute('viewBox','0 0 370 210');
+  svg.setAttribute('aria-label','Exemple fictif : deux mesures d’une quantité, 2 au début et 6 à la fin.');
+  const line=(x1,y1,x2,y2,stroke,width=1)=>shape('line',{x1,y1,x2,y2,stroke,'stroke-width':width});
+  const label=(x,y,t,anchor='middle')=>shape('text',{x,y,'text-anchor':anchor,'font-size':13,fill:'#224157'},t);
+  const y=n=>166-n*18;
+  for(let n=0;n<=8;n+=2){line(66,y(n),336,y(n),'#c1d6e5');label(57,y(n)+4,n,'end');}
+  line(66,y(0),336,y(0),'#24465b',2);line(66,y(0),66,y(8),'#24465b',2);
+  label(69,15,'Quantité (unités)','start');
+  for(const [x,n,caption] of [[119,2,'Début'],[283,6,'Fin']]){
+   shape('circle',{cx:x,cy:y(n),r:6,fill:'#166a9a',stroke:'#fff','stroke-width':1});
+   label(x,186,caption);
+  }
+  label(336,203,'Mesure','end');
+  box.append(svg);add(box,'p','Exemple fictif : deux mesures seulement. La quantité finale est plus élevée ; aucune évolution intermédiaire n’est inventée.');
+  return box;
+ }
+ if(kind==='petri'){
+  svg.setAttribute('viewBox','0 0 370 245');
+  svg.setAttribute('aria-label','Boîte de Petri schématique : tapis de bactéries et deux pastilles avec halos différents.');
+  shape('circle',{cx:185,cy:108,r:92,fill:'#dfc99e',stroke:'#527b93','stroke-width':3});
+  const dots=[];
+  for(let x=105;x<=265;x+=13)for(let y=29;y<=185;y+=13){
+   if((x-185)**2+(y-108)**2>84**2||(x-148)**2+(y-95)**2<34**2||(x-229)**2+(y-126)**2<17**2)continue;
+   dots.push([x,y]);
+  }
+  for(const [x,y] of dots)shape('circle',{cx:x,cy:y,r:2,fill:'#876c47'});
+  for(const [x,y,r,name] of [[148,95,34,'A'],[229,126,17,'B']]){
+   shape('circle',{cx:x,cy:y,r,fill:'#fffdf5',stroke:'#876c47','stroke-width':1.5});
+   shape('circle',{cx:x,cy:y,r:8,fill:'#9bc6df',stroke:'#527b93'});
+   shape('text',{x,y:y+4,'text-anchor':'middle','font-size':10,fill:'#224157'},name);
+  }
+  const note=(x,y,t)=>shape('text',{x,y,'text-anchor':'middle','font-size':12,fill:'#224157'},t);
+  note(185,220,'Pastilles A et B : halos clairs de tailles différentes');
+  note(185,237,'Exemple fictif, sans mesure ni résultat ENT');
+  box.append(svg);add(box,'p','Les points figurent les bactéries. Dans les halos clairs, leur croissance est inhibée. La taille d’un halo s’interprète selon les conditions du test et les critères du laboratoire ; elle ne suffit pas à choisir un traitement.');
+  return box;
+ }
  for(let i=0;i<spec.nodes.length;i++){
   const [x,y,r,fill]=spec.nodes[i];
   shape('circle',{cx:x,cy:y,r,fill,stroke:'#527b93','stroke-width':'2'});
