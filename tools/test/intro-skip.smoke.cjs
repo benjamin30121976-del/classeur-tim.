@@ -11,7 +11,7 @@ fs.mkdirSync(output,{recursive:true});
  try{
   for(const [device,width,height] of [['mobile',390,844],['ordinateur',1200,820]]){
    const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
-   const jsErrors=[];page.on('pageerror',e=>jsErrors.push(e.message));
+   const jsErrors=[];page.on('pageerror',e=>jsErrors.push(e.stack || e.message));
    await page.goto('http://127.0.0.1:8778/',{waitUntil:'domcontentloaded',timeout:30000});
    await page.locator('#guest-enter').click();
    await page.waitForFunction(()=>document.body.classList.contains('guest-mode'),{timeout:20000});
