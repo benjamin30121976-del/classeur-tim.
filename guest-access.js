@@ -23,6 +23,23 @@ go.addEventListener('click',async()=>{
  window.__TIM_DATA=strip(window.__TIM_DATA);
  // Conserver le catalogue espagnol public lorsque les originaux ENT privés
  // ne sont pas accessibles à un visiteur. Aucun accès aux pièces privées.
+ window.TIM_GUEST_QUESTIONS=async(id,host)=>{
+  host.textContent='Chargement des questions…';
+  try{
+   const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'guestLessonQuestions',payload:{id}})});
+   const data=await response.json();const task=data.data?.task;
+   if(!response.ok||!Array.isArray(task?.questions))throw Error('Questionnaire indisponible');
+   const make=(tag,value)=>{const e=document.createElement(tag);e.textContent=String(value??'');return e;};
+   host.replaceChildren(make('h3',task.title||'Questionnaire'),make('p',task.questions.length+' questions · consultation sans note ni XP'));
+   task.questions.forEach((q,i)=>{
+    const block=make('section','');block.className='panel';
+    block.append(make('h4','Question '+(i+1)),make('p',q.prompt||q.q||q.question||q.text||''));
+    const choices=q.choices||q.options;
+    if(Array.isArray(choices)){const list=make('ol','');choices.forEach(c=>list.append(make('li',c)));block.append(list);}
+    host.append(block);
+   });
+  }catch(e){host.textContent='Impossible de charger le questionnaire. Réessaie plus tard.';}
+ };
  window.__TIM_BRIDGE={submit:async()=>{throw Error('Accès invité : aucune validation autorisée.');},refresh:async()=>[],notifyAlert:()=>{}};
  document.getElementById('access').hidden=true;document.body.classList.add('ready','guest-mode');
  document.getElementById('account-name').textContent='Mode invité · Lecture seule';
