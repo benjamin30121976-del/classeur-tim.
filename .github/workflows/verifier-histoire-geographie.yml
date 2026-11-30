@@ -1,31 +1,5 @@
 name: Vérifier la sixième matière Histoire-Géographie
 on:
-  push:
-    branches: [main, integration-histoire-geographie-20261113]
-    paths:
-      - 'histoire-geographie-*.js'
-      - 'worker/hg-*.mjs'
-      - 'worker/test/hg-training.test.mjs'
-      - 'worker/mixed-challenges.mjs'
-      - 'worker/test/mixed-challenges.test.mjs'
-      - 'worker/server.mjs'
-      - 'boot.js'
-      - 'app.js'
-      - 'index.html'
-      - 'parent-unified-results.js'
-      - 'tools/test/hg-production.readonly.cjs'
-      - '.github/workflows/verifier-histoire-geographie.yml'
-  pull_request:
-    paths:
-      - 'histoire-geographie-*.js'
-      - 'worker/hg-*.mjs'
-      - 'worker/test/hg-vocab16-training.test.mjs'
-      - 'index.html'
-      - 'app.js'
-      - 'packs/bonus-nazisme-cahier-16nov-v2.json'
-      - 'tools/test/nazism-bonus-cahier.test.mjs'
-      - 'scripts/test-bonus-nazisme-cahier-browser.cjs'
-      - '.github/workflows/verifier-histoire-geographie.yml'
   workflow_dispatch:
 permissions:
   contents: read

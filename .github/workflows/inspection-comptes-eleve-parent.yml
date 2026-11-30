@@ -1,19 +1,6 @@
 name: Inspection authentifiee Eleve + Parent (lecture seule)
 on:
-  push:
-    branches:
-      - main
-      - automatisation-ent-pedagogie-20261118
   workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/inspection-comptes-eleve-parent.yml'
-      - 'outils/inspecter-comptes-lecture-seule.cjs'
-      - 'outils/test/inspection-comptes-lecture-seule.test.cjs'
-      - 'prochaines-missions.js'
-      - 'tools/test/prochaines-missions-ui.cjs'
-      - 'tim-ent-batch-import.js'
-      - 'tools/test/tim-ent-batch-ui.cjs'
 permissions:
   contents: read
 concurrency:

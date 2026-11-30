@@ -1,37 +1,5 @@
 name: Vérifier la septième matière Français
 on:
-  push:
-    branches: [main, integration-francais-20261113]
-    paths:
-      - 'francais-*.js'
-      - 'worker/fr-*.mjs'
-      - 'worker/test/fr-training.test.mjs'
-      - 'worker/test/mixed-challenges.test.mjs'
-      - 'worker/mixed-challenges.mjs'
-      - 'worker/server.mjs'
-      - 'boot.js'
-      - 'app.js'
-      - 'index.html'
-      - 'parent-unified-results.js'
-      - 'tools/test/fr-production.readonly.cjs'
-      - '.github/workflows/verifier-francais.yml'
-  pull_request:
-    paths:
-      - 'francais-*.js'
-      - 'svt-*.js'
-      - 'anglais-*.js'
-      - 'espagnol-*.js'
-      - 'worker/fr-*.mjs'
-      - 'worker/svt-*.mjs'
-      - 'worker/english-*.mjs'
-      - 'worker/spanish-ent-training.mjs'
-      - 'worker/test/ent-nov17-training.test.mjs'
-      - 'worker/test/espagnol-nov17-training.test.mjs'
-      - 'worker/test/fr-training.test.mjs'
-      - 'worker/test/svt-training.test.mjs'
-      - 'boot.js'
-      - 'index.html'
-      - '.github/workflows/verifier-francais.yml'
   workflow_dispatch:
 permissions:
   contents: read

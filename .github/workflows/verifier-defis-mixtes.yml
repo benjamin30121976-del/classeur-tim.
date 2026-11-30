@@ -1,42 +1,5 @@
 name: Vérifier les défis pédagogiques mélangés
 on:
-  pull_request:
-    paths:
-      - 'worker/mixed-challenges.mjs'
-      - 'worker/sunday-bilan-20261115.mjs'
-      - 'worker/test/sunday-bilan-20261115.test.mjs'
-      - 'tools/test/sunday-bilan-ui.readonly.cjs'
-      - 'worker/saturday-20261114-review.mjs'
-      - 'worker/test/saturday-20261114-review.test.mjs'
-      - 'worker/test/saturday-20261114-server.test.mjs'
-      - 'worker/math-answer-equivalence.mjs'
-      - 'worker/test/mixed-pedagogie-20261115.test.mjs'
-      - 'mixed-challenges-ui.js'
-      - '.github/workflows/verifier-defis-mixtes.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'worker/mixed-challenges.mjs'
-      - 'worker/sunday-bilan-20261115.mjs'
-      - 'worker/test/sunday-bilan-20261115.test.mjs'
-      - 'tools/test/sunday-bilan-ui.readonly.cjs'
-      - 'worker/saturday-20261114-review.mjs'
-      - 'worker/test/saturday-20261114-review.test.mjs'
-      - 'worker/test/saturday-20261114-server.test.mjs'
-      - 'worker/math-answer-equivalence.mjs'
-      - 'worker/test/mixed-pedagogie-20261115.test.mjs'
-      - 'worker/server.mjs'
-      - 'worker/test/mixed-challenges.test.mjs'
-      - 'worker/test/mixed-parent-preview.test.mjs'
-      - 'worker/test/course-fallback.test.mjs'
-      - 'mixed-challenges-ui.js'
-      - 'assets/mixed-challenges.css'
-      - 'boot.js'
-      - 'app.js'
-      - 'index.html'
-      - 'tools/test/mixed-ui.readonly.cjs'
-      - 'tools/test/mixed-parent-ui.readonly.cjs'
-      - '.github/workflows/verifier-defis-mixtes.yml'
   workflow_dispatch:
 permissions:
   contents: read

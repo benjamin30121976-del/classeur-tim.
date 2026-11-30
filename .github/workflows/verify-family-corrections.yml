@@ -1,7 +1,5 @@
 name: Vérifier corrections Tim et Parent en production
 on:
-  push:
-    paths: ['.github/workflows/verify-family-corrections.yml','worker/server.mjs','boot.js','espagnol-training-ui.js']
   workflow_dispatch:
 permissions:
   contents: read

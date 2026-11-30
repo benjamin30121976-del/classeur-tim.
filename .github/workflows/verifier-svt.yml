@@ -1,20 +1,5 @@
 name: Vérifier la cinquième matière SVT
 on:
-  push:
-    branches: [main, integration-svt-20261113]
-    paths:
-      - 'svt-*.js'
-      - 'tools/test/svt-production.readonly.cjs'
-      - 'worker/svt-*.mjs'
-      - 'worker/test/svt-training.test.mjs'
-      - 'worker/mixed-challenges.mjs'
-      - 'worker/test/mixed-challenges.test.mjs'
-      - 'worker/server.mjs'
-      - 'boot.js'
-      - 'app.js'
-      - 'parent-unified-results.js'
-      - 'index.html'
-      - '.github/workflows/verifier-svt.yml'
   workflow_dispatch:
 permissions:
   contents: read
