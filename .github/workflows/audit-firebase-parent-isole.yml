@@ -44,15 +44,16 @@ jobs:
                 const db=getFirestore(getApp());
                 const counts={};
                 const {getAuth}=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js');
+                counts.project=getApp().options.projectId;
                 counts.auth=!!getAuth(getApp()).currentUser;
                 counts.parentUid=getAuth(getApp()).currentUser?.uid==='BPEuNAhHVyX8ewQ2I54s56m11vj1';
                 for(const name of ['content','lessons','exercises']) {try{counts[name]=name==='content'?(await getDocFromServer(doc(db,'content','main'))).exists():(await getDocsFromServer(collection(db,name))).size;}catch(e){counts[name]=e.code;}}
                 console.log('READ CHECK '+JSON.stringify(counts));
-                const id='__audit_parent_'+crypto.randomUUID(),ref=doc(db,'settings',id);
-                if((await getDocFromServer(ref)).exists())throw Error('collision');
+                const id='__audit_parent_'+crypto.randomUUID(),ref=doc(db,'lessons',id);
+                try{if((await getDocFromServer(ref)).exists())throw Error('collision');}catch(e){throw Error('PRECHECK lessons: '+e.code); }
                 let written=false,read=false,removed=false;
                 try {
-                  await setDoc(ref,{audit:true,nonce:id});written=true;
+                  await setDoc(ref,{audit:true,nonce:id,id,title:'Audit temporaire',subject:'Audit',kind:'audit'});written=true;
                   read=(await getDocFromServer(ref)).data()?.nonce===id;
                 } finally {
                   if(written){await deleteDoc(ref);removed=!(await getDocFromServer(ref)).exists();}
