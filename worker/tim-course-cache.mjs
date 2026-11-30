@@ -2,13 +2,13 @@
  * du jeton Firebase par le serveur. Ce cache ne contient ni copie, ni note,
  * ni corrigé, ni XP. Aucun catalogue Invité ne peut le remplir.
  *
- * Durée courte : 90 s, afin de réduire les lectures Firestore répétitives.
+ * Durée de fraîcheur : 15 minutes, afin de réduire les lectures Firestore répétitives.
  * L'absence de cache + quota épuisé reste une indisponibilité explicite :
  * jamais un catalogue partiel affiché comme complet.
  */
 import {ApiFault,TIM_UID} from './auth.mjs';
 
-export const TIM_COURSE_CACHE_SECONDS=90;
+export const TIM_COURSE_CACHE_SECONDS=900;
 // Cache en mémoire de l'instance du Worker, jamais le cache CDN partagé.
 // Les cours privés n'ont ainsi aucun point d'accès HTTP caché ni clé publique.
 const entries=new Map();
@@ -51,7 +51,15 @@ export async function authenticatedTimCourse(uid,request,loader,options={}){
   }catch{ /* Aucun échec de cache ne devient une erreur de connexion. */ }
  }
  // N'accéder à Firestore que si aucune copie complète récente n'existe.
- const value=await loader();
+ let value;
+ try{value=await loader();}catch(error){
+  if(cache&&key&&error?.status===503){
+   try{const hit=await cache.match(key);const record=hit?.ok?await hit.json():null;
+    if(complete(record?.value))return {...record.value,catalogueStale:true};
+   }catch{}
+  }
+  throw error;
+ }
  if(!complete(value))throw new ApiFault(503,'student-course-incomplete');
  if(cache&&key){
   try{
