@@ -78,6 +78,10 @@ const attachment=part('function makeAttachmentPanel(','function makeAttachmentAd
    assert.equal(await detail.getByRole('button',{name:'Entraînement de démonstration',exact:true}).count(),1);
    const guide=await page.evaluate(()=>timEntStudyGuide({subject:'Espagnol',title:'Verbes irréguliers',help:{steps:['Repérer la notion indiquée dans l’objectif.']}}));
    assert.equal(guide.steps.length,4);assert.ok(guide.phrases.length>=4);
+   const activity=await page.evaluate(()=>timEntWritingActivity({title:'Mise en équation et correction de Thalès'}));
+   assert.match(activity.solution,/2x \+ 3 = 11/);
+   const diagrams=await page.evaluate(()=>{const fig=timEntReactionDiagram();const atoms=[...fig.querySelectorAll('svg circle')];return [atoms.filter(a=>+a.getAttribute('cx')<150).length,atoms.filter(a=>+a.getAttribute('cx')>190).length];});
+   assert.deepEqual(diagrams,[6,6]);
    await page.close();
   }
   console.log('CHROMIUM_OK : 2 profils simulés, 5 rubriques, pas de doublon ENT/BIS, 2 pages PDF automatiques via moteur simulé, aucune écriture.');

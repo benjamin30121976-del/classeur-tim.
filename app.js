@@ -891,7 +891,7 @@ function answerValue(input){if(input.type==='radio'){const chosen=document.query
 function freeOrTextAnswer(question,answer){if(question.type==='free')return null;const correct=question.type==='mc'?String(question.right)===String(answer):[question.right,...(question.also||[])].some(x=>norm(x)===norm(answer));return correct;}
 // Les nouveaux énoncés espagnols conservent l'original : traduction FR
 // visible uniquement après clic et lecture audio espagnole à la demande.
-function renderEntSpanishQuestionAids(row,ex,q){
+function renderEntSpanishQuestionAids(row,ex,q,shown=q.q){
  // Consigne originale intacte : seule la TRADUCTION de la consigne est affichée
  // sur demande. Même fonctionnement pour les nouveaux exercices EN et ES.
  if(ex.timEntBatch!==true)return;
@@ -908,13 +908,13 @@ function renderEntSpanishQuestionAids(row,ex,q){
  if(typeof window.speechSynthesis!=='undefined'&&typeof window.SpeechSynthesisUtterance!=='undefined'){
    if(language==='Anglais'){
      tools.append(button('Écouter en anglais',()=>{
-       const voice=new SpeechSynthesisUtterance(String(q.q||''));
+       const voice=new SpeechSynthesisUtterance(String(shown||q.q||''));
        voice.lang='en-GB';voice.rate=0.9;
        window.speechSynthesis.speak(voice);
      },'plain'));
    }else{
      tools.append(button('Écouter en espagnol',()=>{
-       const voice=new SpeechSynthesisUtterance(String(q.q||''));
+       const voice=new SpeechSynthesisUtterance(String(shown||q.q||''));
        voice.lang='es-ES';voice.rate=0.9;
        window.speechSynthesis.speak(voice);
      },'plain'));
@@ -922,6 +922,40 @@ function renderEntSpanishQuestionAids(row,ex,q){
  }
  row.append(tools,french);
 }
+
+// Clarifications de présentation uniquement : mêmes choix, mêmes indices,
+// même banque et aucun changement aux notes ou aux copies déjà enregistrées.
+function timEntClarifiedPrompt(ex,q){
+ if(ex.timEntBatch!==true)return q.q;
+ const p=String(q.q||'');
+ const fixes={
+  'Completa: ¿___ vives?':'Completa: ¿___ vives? — Vivo en Nîmes.',
+  'Completa: ¿___ eres?':'Completa: ¿___ eres? — Soy Ana, tu nueva compañera.',
+  'Completa: ¿___ te llamas?':'Completa: ¿___ te llamas? — Me llamo Ana.',
+  'Completa: ¿___ haces?':'Completa: ¿___ haces? — Leo un libro.',
+  'Completa: español ___ inglés.':'Completa con la conjunción que significa « et »: español ___ inglés.',
+  'Completa: español ___ francés.':'Completa con la conjunción que significa « et »: español ___ francés.',
+  'Complete: We looked ___ the meaning of a word.':'Complete with the phrasal verb meaning « rechercher dans un dictionnaire »: We looked ___ the meaning of a word.',
+  'Avec AM=3, AB=6, AN=4 et AC=8, que vaut AN/AC ?':'Dans le triangle ABC, M est sur [AB] et N sur [AC]. AM = 3 cm, AB = 6 cm, AN = 4 cm et AC = 8 cm. Calcule AN/AC.',
+  'Dans ce même type de configuration, AM=2, AB=6, AN=3, AC=9. Quels rapports obtient-on ?':'Dans le triangle ABC, M est sur [AB] et N sur [AC]. AM = 2 cm, AB = 6 cm, AN = 3 cm, AC = 9 cm. Calcule AM/AB et AN/AC.',
+  'AM=3, AB=9, AN=4, AC=8. Quel constat faut-il faire ?':'Dans le triangle ABC, M est sur [AB] et N sur [AC]. AM = 3 cm, AB = 9 cm, AN = 4 cm et AC = 8 cm. Compare AM/AB et AN/AC.',
+  'Deux triangles ont des côtés correspondants 3,4,5 et 6,8,10 cm. Quel rapport du premier au second ?':'Les côtés du premier triangle mesurent 3, 4 et 5 cm ; les côtés correspondants du second mesurent 6, 8 et 10 cm. Quel est le coefficient qui transforme le premier triangle en second ?',
+  'De combien d’heures passe-t-on, selon le cours, de 48 à 40 heures de travail ?':'La durée hebdomadaire du travail passe de 48 à 40 heures. De combien d’heures diminue-t-elle ?'
+ };
+ if(q.type!=='mc')return p;
+ return Object.hasOwn(fixes,p)?fixes[p]:p;
+}
+function timEntQuestionFigure(ex,q){
+ if(ex.timEntBatch!==true||q.diagramSvg||(q.subject||ex.subject)!=='Mathématiques')return null;
+ const p=timEntClarifiedPrompt(ex,q);
+ // Une figure n'est ajoutée que si les alignements et les longueurs sont connus.
+ // Pas de triangle ABC inventé pour une question de définition ou d'agrandissement.
+ if(!/M est sur \[AB\].*N sur \[AC\]/i.test(p)||!/\bAM\s*=\s*\d/.test(p)||!/\bAB\s*=\s*\d/.test(p)||!/\bAN\s*=\s*\d/.test(p)||!/\bAC\s*=\s*\d/.test(p))return null;
+ const f=window.TIM_GEOMETRY_DIAGRAMS?.renderPrompt?.(p,'Thalès');
+ if(f){const c=f.querySelector('figcaption');if(c)c.textContent='Schéma de repérage non à l’échelle. Calcule les rapports : le dessin ne constitue jamais une preuve de parallélisme.';}
+ return f;
+}
+
 function renderImportedQuestionDiagram(row,ex,q){
  // Figure de la même question, avant et après correction ; jamais d'indice ajouté.
  if(ex.timEntBatch!==true||!['Mathématiques','Physique-chimie','SVT'].includes(q.subject||ex.subject))return;
@@ -939,8 +973,8 @@ function renderImportedQuestionDiagram(row,ex,q){
 }
 function openExercise(id,options={}){const ex=exerciseBy(id);if(!ex)return;
  // Figures ajoutées en lecture seule : les énoncés/scores Firestore restent intacts.
- const bonusPrompt=(q,i)=>window.TIM_BONUS_FIGURES?.displayPrompt?.(ex,i,q.q)||q.q;
- const bonusFigure=(place,i)=>{if(ex.timEntBatch===true&&ex.questions?.[i]?.diagramSvg)return;const fig=window.TIM_BONUS_FIGURES?.render?.(ex,i);if(fig)place.append(fig);};
+ const bonusPrompt=(q,i)=>ex.timEntBatch===true?(existing?q.q:timEntClarifiedPrompt(ex,q)):(window.TIM_BONUS_FIGURES?.displayPrompt?.(ex,i,q.q)||q.q);
+ const bonusFigure=(place,i)=>{const fig=ex.timEntBatch===true?timEntQuestionFigure(ex,ex.questions[i]):window.TIM_BONUS_FIGURES?.render?.(ex,i);if(fig)place.append(fig);};
  const bonusTaskGuide=()=>window.TIM_BONUS_FIGURES?.taskGuide?.(ex)||null;
  const showTaskGuide=place=>{const guide=bonusTaskGuide();if(guide)place.append(E('p','small','Consigne en clair — '+guide));};
  // Seulement à l'entrée d'un exercice neuf du compte élève.
@@ -1056,9 +1090,9 @@ if(!window.__TIM_GUEST&&!ex.kind&&!attemptFor(ex.id)){
 }
 showTaskGuide(root); // Un seul rappel court au début du bonus, pas dix répétitions.
 if(window.__TIM_GUEST){root.append(notice('Visite en lecture seule : tu peux voir les questions, mais tu ne peux ni répondre ni valider.','guest-preview'));
- for(const [i,q] of ex.questions.entries()){const row=E('div','q');row.append(E('strong','',(i+1)+'. '+bonusPrompt(q,i)));if(typeof renderEntSpanishQuestionAids==='function')renderEntSpanishQuestionAids(row,ex,q);bonusFigure(row,i);if(typeof renderImportedQuestionDiagram==='function')renderImportedQuestionDiagram(row,ex,q);if(q.type==='mc'){const ul=E('ul');for(const option of q.options)ul.append(E('li','',option));row.append(ul);}root.append(row);}return;}
+ for(const [i,q] of ex.questions.entries()){const row=E('div','q');row.append(E('strong','',(i+1)+'. '+bonusPrompt(q,i)));if(typeof renderEntSpanishQuestionAids==='function')renderEntSpanishQuestionAids(row,ex,q,bonusPrompt(q,i));bonusFigure(row,i);if(typeof renderImportedQuestionDiagram==='function')renderImportedQuestionDiagram(row,ex,q);if(q.type==='mc'){const ul=E('ul');for(const option of q.options)ul.append(E('li','',option));row.append(ul);}root.append(row);}return;}
 const old=existing,draft=drafts()[ex.id]||[];let form=E('div','panel');let controls=[];
-ex.questions.forEach((question,i)=>{const row=E('div','q');row.append(E('div','qtitle',(i+1)+'. '+bonusPrompt(question,i)));if(typeof renderEntSpanishQuestionAids==='function')renderEntSpanishQuestionAids(row,ex,question);bonusFigure(row,i);if(typeof renderImportedQuestionDiagram==='function')renderImportedQuestionDiagram(row,ex,question);const rawPrevious=old?old.answers[i]?.response:draft[i];const previous=typeof rawPrevious==='string'?rawPrevious.split(' ||| ')[0]:rawPrevious;if(question.type==='mc'){let options=E('div','check-answers');question.options.forEach((option,j)=>{const label=E('label','choose');const input=E('input');input.type='radio';input.name='question-'+ex.id+'-'+i;input.value=String(j);input.checked=previous!==undefined&&String(previous)===String(j);input.disabled=!!old;input.addEventListener('change',saveDraft);label.append(input,E('span','',option));options.append(label);});row.append(options);controls.push({kind:'mc',name:'question-'+ex.id+'-'+i});}else{const input=question.type==='free'?E('textarea','answer wide'):E('input','answer');if(question.type==='text'){input.type='text';input.autocomplete='off';input.spellcheck=false;input.placeholder=ex.subject==='Mathématiques'?'Écris le résultat, par exemple 5/8 ou 12 cm':ex.subject==='Espagnol'?'Écris la réponse en espagnol':ex.subject==='Anglais'?'Écris la réponse en anglais':'Écris ta réponse';}else{input.rows=6;input.placeholder='Écris ta lettre ici…';}input.value=previous===undefined?'':safe(previous);input.disabled=!!old;input.addEventListener('input',saveDraft);row.append(input);if(ex.kind==='bonus-day'&&ex.subject==='Mathématiques'&&question.reasoningRequired){
+ex.questions.forEach((question,i)=>{const row=E('div','q');row.append(E('div','qtitle',(i+1)+'. '+bonusPrompt(question,i)));if(typeof renderEntSpanishQuestionAids==='function')renderEntSpanishQuestionAids(row,ex,question,bonusPrompt(question,i));bonusFigure(row,i);if(typeof renderImportedQuestionDiagram==='function')renderImportedQuestionDiagram(row,ex,question);const rawPrevious=old?old.answers[i]?.response:draft[i];const previous=typeof rawPrevious==='string'?rawPrevious.split(' ||| ')[0]:rawPrevious;if(question.type==='mc'){let options=E('div','check-answers');question.options.forEach((option,j)=>{const label=E('label','choose');const input=E('input');input.type='radio';input.name='question-'+ex.id+'-'+i;input.value=String(j);input.checked=previous!==undefined&&String(previous)===String(j);input.disabled=!!old;input.addEventListener('change',saveDraft);label.append(input,E('span','',option));options.append(label);});row.append(options);controls.push({kind:'mc',name:'question-'+ex.id+'-'+i});}else{const input=question.type==='free'?E('textarea','answer wide'):E('input','answer');if(question.type==='text'){input.type='text';input.autocomplete='off';input.spellcheck=false;input.placeholder=ex.subject==='Mathématiques'?'Écris le résultat, par exemple 5/8 ou 12 cm':ex.subject==='Espagnol'?'Écris la réponse en espagnol':ex.subject==='Anglais'?'Écris la réponse en anglais':'Écris ta réponse';}else{input.rows=6;input.placeholder='Écris ta lettre ici…';}input.value=previous===undefined?'':safe(previous);input.disabled=!!old;input.addEventListener('input',saveDraft);row.append(input);if(ex.kind==='bonus-day'&&ex.subject==='Mathématiques'&&question.reasoningRequired){
  const detailed=question.reasoningCheck?.kind==='rectangle-perimeter-v1';
  const initial=old?String(old.answers?.[i]?.reasoning||''):String(draft[i]||'').split(' ||| ')[1]||'';
  let previousReasoning={};if(detailed){try{previousReasoning=JSON.parse(initial)||{};}catch{previousReasoning={};}}
@@ -1251,7 +1285,7 @@ scrollTop();}
 function renderFeedback(ex,t,root){
  // La même figure reste consultable après correction et dans l’aperçu Parent.
  const correctedPrompt=(i,text)=>window.TIM_BONUS_FIGURES?.displayPrompt?.(ex,i,text)||text;
- const correctedFigure=(place,i)=>{if(ex.timEntBatch===true&&ex.questions?.[i]?.diagramSvg)return;const fig=window.TIM_BONUS_FIGURES?.render?.(ex,i);if(fig)place.append(fig);};
+ const correctedFigure=(place,i)=>{const fig=ex.timEntBatch===true?timEntQuestionFigure(ex,ex.questions[i]):window.TIM_BONUS_FIGURES?.render?.(ex,i);if(fig)place.append(fig);};
  function showWrittenMethod(container,answer){
   const d=answer.reasoningDetails;
   if(d){
@@ -2138,6 +2172,58 @@ function timLessonText(blocks){
   .map(b=>[b.h,b.body,...(b.items||[])].filter(Boolean).join('. ')).join('. ').slice(0,12000);
 }
 
+
+// Petits ateliers de rédaction distincts des exercices notés : pas de tentative,
+// pas d'XP, pas de stockage. La solution reste fermée avant la demande de Tim.
+function timEntWritingActivity(lesson){
+ const title=String(lesson.title||'').toLowerCase();
+ const rows=[
+ [/chica popular/, 'Complète puis traduis : ¿___ vives? — Vivo en Lyon. Écris ensuite une question pour demander le prénom.', '¿Dónde vives? — J’habite à Lyon. ¿Cómo te llamas? Les interrogatifs prennent un accent.'],
+ [/verbes irréguliers/, 'Conjugue venir et pedir au présent à yo, tú et nosotros.', 'Vengo, vienes, venimos ; pido, pides, pedimos. Le radical change selon la personne.'],
+ [/réciproque.*thalès/, 'A, M, B et A, N, C sont alignés dans cet ordre. AM = 2 cm, AB = 5 cm, AN = 6 cm, AC = 15 cm. Les droites (MN) et (BC) sont-elles parallèles ? Justifie.', 'AM/AB = 2/5 ; AN/AC = 6/15 = 2/5. Les points sont alignés dans le même ordre. D’après la réciproque du théorème de Thalès, (MN) et (BC) sont parallèles.'],
+ [/mise en équation/, 'Deux cahiers identiques et un stylo à 3 € coûtent ensemble 11 €. Détermine le prix d’un cahier en rédigeant les étapes.', 'Soit x le prix d’un cahier en euros. 2x + 3 = 11, donc 2x = 8 et x = 4. Vérification : 2 × 4 + 3 = 11. Un cahier coûte 4 €.'],
+ [/agrandissement|triangles semblables/, 'Une figure d’aire 12 cm² est agrandie avec k = 3. Un côté mesure initialement 4 cm. Calcule sa nouvelle longueur et la nouvelle aire.', 'Longueur : 4 × 3 = 12 cm. Aire : 12 × 3² = 108 cm². Les longueurs sont multipliées par k et les aires par k².'],
+ [/acidité|équations de réaction/, 'Une solution a un pH de 4. Classe-la. Équilibre ensuite H₂ + O₂ → H₂O et explique comment vérifier ton équation.', 'pH 4 : acide. 2 H₂ + O₂ → 2 H₂O. Il y a 4 atomes H et 2 atomes O de chaque côté. Les indices restent inchangés.'],
+ [/protest songs/, 'Écris en anglais deux phrases sur une chanson fictive qui défend la paix : indique le sujet et le message.', 'Exemple : This song is about peace. The artist wants to raise awareness of violence. Sujet + verbe + complément.'],
+ [/reggae|rastafar/, 'Traduis : « Que signifie ce mot ? » puis écris une question sur l’origine d’un mouvement.', 'What does this word mean? Where did the movement originate? Après did, le verbe est à sa base.'],
+ [/rap.*(?:lexique|phonétique|origine)/, 'Traduis rhyme et rhythm. Trouve deux mots anglais qui riment et écris une phrase avec music.', 'Rhyme = rime ; rhythm = rythme. Exemple : night/light. I listen to music.'],
+ [/front populaire.*matignon/, 'Explique en trois phrases le lien entre les élections de 1936, les grèves et les réformes sociales.', 'Le Front populaire gagne les élections de 1936 dans un contexte de crise. Les grèves et occupations d’usines entraînent des négociations entre syndicats et patronat. Les accords de Matignon et les lois sociales de 1936 améliorent les conditions de travail.'],
+ [/kafka/, 'Dans cet exemple fictif : « Gregor ouvrit les yeux. Il se demanda ce qui lui arrivait. » Le narrateur participe-t-il à l’histoire ? Quel personnage perçoit la situation ?', 'Le narrateur raconte à la troisième personne et ne participe pas à l’histoire. On connaît la pensée de Gregor : la scène est présentée selon son point de vue.'],
+ [/plus-que-parfait/, 'Réunis ces deux actions en une phrase au plus-que-parfait : elle termine son travail ; il arrive ensuite.', 'Elle avait terminé son travail avant qu’il arrive. Avait = auxiliaire avoir à l’imparfait ; terminé = participe passé.'],
+ [/phrase complexe/, 'Dans « Je reste parce qu’il pleut », relève les verbes conjugués et les propositions. Indique leur lien.', 'Verbes : reste, pleut. Principale : Je reste. Subordonnée : parce qu’il pleut. Le lien est la subordination.'],
+ [/argumenter par/, 'Dans « Il faut réduire les déchets car ils polluent les rivières », indique le thème, la thèse et l’argument en trois phrases.', 'Thème : la réduction des déchets. Thèse : il faut réduire les déchets. Argument : ils polluent les rivières.'],
+ [/mesures antisémites/, 'Classe chronologiquement les lois de Nuremberg, la Nuit de cristal et le boycott antisémite de 1933. Explique ce que montre cette progression.', '1933 : boycott antisémite ; 1935 : lois de Nuremberg ; 1938 : Nuit de cristal. La mise à l’écart et les persécutions s’aggravent dans l’Allemagne nazie.']
+ ];
+ const entry=rows.find(r=>r[0].test(title));
+ return entry?{question:entry[1],solution:entry[2]}:null;
+}
+function timEntWritingPanel(lesson){
+ const task=timEntWritingActivity(lesson);if(!task)return null;
+ const panel=E('section','panel tim-writing-workshop');
+ panel.append(E('h3','','À toi de rédiger'),E('p','small','Atelier libre, sans note ni XP. Écris d’abord ta réponse, puis compare-la au modèle. Rien n’est enregistré.'));
+ panel.append(E('p','',task.question));
+ const input=E('textarea','answer wide');input.rows=4;input.placeholder='Écris ta démarche ou ta phrase-réponse…';input.setAttribute('aria-label','Réponse libre non notée');panel.append(input);
+ const details=E('details','');details.append(E('summary','','Comparer avec le corrigé expliqué'),E('p','v16-prewrap',task.solution));panel.append(details);
+ return panel;
+}
+function timEntReactionDiagram(){
+ const box=E('section','panel tim-reaction-diagram');
+ box.append(E('h3','','Schéma — conservation des atomes'));
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ const add=(tag,attrs,value)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(value!==undefined)el.textContent=value;svg.append(el);return el;};
+ svg.setAttribute('viewBox','0 0 340 176');svg.setAttribute('role','img');svg.setAttribute('aria-label','Deux molécules H₂ et une O₂ donnent deux molécules H₂O : 4 H et 2 O de chaque côté.');svg.style.cssText='display:block;width:100%;max-width:540px;height:auto;margin:auto;background:white;border-radius:8px';
+ const line=(x1,y1,x2,y2)=>add('line',{x1,y1,x2,y2,stroke:'#8293a2','stroke-width':4});
+ const text=(x,y,t,size=12)=>add('text',{x,y,'font-size':size,'text-anchor':'middle',fill:'#213c54'},t);
+ const atom=(x,y,a)=>{add('circle',{cx:x,cy:y,r:a==='O'?12:10,fill:a==='O'?'#cc453b':'#dce5ec',stroke:'#586b7d'});add('text',{x,y:y+4,'font-size':11,'text-anchor':'middle',fill:a==='O'?'white':'#233447'},a);};
+ text(82,19,'Réactifs');text(258,19,'Produits');
+ for(const y of [50,100]){line(24,y,48,y);atom(24,y,'H');atom(48,y,'H');}
+ text(72,79,'+',18);line(100,76,127,76);atom(100,76,'O');atom(127,76,'O');
+ add('path',{d:'M151 78 H187 M179 71 L187 78 L179 85',stroke:'#425c74','stroke-width':2.5,fill:'none'});
+ for(const y of [47,100]){line(258,y,238,y+17);line(258,y,278,y+17);atom(238,y+17,'H');atom(278,y+17,'H');atom(258,y,'O');}
+ text(82,144,'4 H + 2 O');text(258,144,'4 H + 2 O');text(170,165,'2 H₂ + O₂ → 2 H₂O',14);
+ box.append(svg,E('p','small','Les couleurs et les lettres représentent les mêmes atomes avant et après la réaction. Les liaisons sont schématiques.'));return box;
+}
+
 function openTimEntGroupedLesson(l){
  const group=timEntGroups(DATA.lessons).find(g=>g.rows.some(x=>x.id===l.id));
  if(!group)return;
@@ -2177,6 +2263,7 @@ function openTimEntGroupedLesson(l){
     const method=E('section','panel');method.append(E('h3','','Méthode étape par étape'));
     const steps=E('ol');for(const step of guide.steps)steps.append(E('li','',step));method.append(steps);
     if(guide.steps.length)panel.append(method);
+    if(group.subject==='Physique-chimie'&&/équations de réaction/i.test(bis.title))panel.append(timEntReactionDiagram());
     const examples=[...new Set([...(bis.examples||[]),...(bis.help?.example?[bis.help.example]:[])])];
     if(examples.length){const section=E('section','panel');section.append(E('h3','','Exemples guidés'));for(const e of examples)section.append(E('p','v16-prewrap',e));panel.append(section);}
    }else panel.append(notice('Aucune leçon BIS disponible pour cette entrée.'));
@@ -2198,7 +2285,8 @@ function openTimEntGroupedLesson(l){
    for(const e of school)panel.append(cardAction(e.title,'Devoir ENT · 0 XP',null,()=>openExercise(e.id),attemptFor(e.id)?'Terminé':'À faire'));
    appendDocuments();
   }else{
-   const exs=related.filter(e=>e.kind==='training'||e.homeworkBonus===true);
+   const workshop=bis&&timEntWritingPanel(bis);if(workshop)panel.append(workshop);
+   const exs=related.filter(e=>e.kind==='training'||e.homeworkBonus===true||e.kind==='homework-bonus');
    if(!exs.length)panel.append(E('p','','Aucun entraînement associé à cette entrée.'));
    for(const e of exs)panel.append(cardAction(e.title,'Entraînement · '+quizLabel(e),null,()=>openExercise(e.id),attemptFor(e.id)?'Terminé':'À faire'));
   }
