@@ -57,3 +57,13 @@ test('une erreur de cache ne rend pas les leçons inaccessibles',async()=>{
  const x=await authenticatedTimCourse(TIM_UID,request,async()=>complete(),{cache});
  assert.equal(x.content.lessons[0].id,'ENT');
 });
+
+test('quota après expiration : conserver le dernier catalogue complet',async()=>{
+ const cache=mockCache();let clock=1000;
+ const opt={cache,now:()=>clock};
+ await authenticatedTimCourse(TIM_UID,request,async()=>complete(),opt);
+ clock+=TIM_COURSE_CACHE_SECONDS*1000+1;
+ const result=await authenticatedTimCourse(TIM_UID,request,async()=>{throw Object.assign(Error('quota'),{status:503});},opt);
+ assert.equal(result.catalogueStale,true);
+ assert.deepEqual(result.additions,complete().additions);
+});
