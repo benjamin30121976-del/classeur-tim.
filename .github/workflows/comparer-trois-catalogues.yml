@@ -23,7 +23,7 @@ jobs:
           const {chromium}=require('playwright');
           (async()=>{
             const browser=await chromium.launch({headless:true});
-            const results={};
+            const results={},visual={};
             try{
               for(const [role,entry,email,pass] of [['invite','#guest-enter'],['parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS]]){
                 const ctx=await browser.newContext();
@@ -46,6 +46,21 @@ jobs:
                   await page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,{},{timeout:90000});
                   results[role]=await page.evaluate(()=>({lessons:window.__TIM_DATA.lessons.map(x=>({id:x.id,subject:x.subject||'Espagnol'})),exercises:window.__TIM_DATA.exercises.map(x=>({id:x.id,subject:x.subject||'Espagnol'}))}));
                   console.log(role,results[role].lessons.length,'leçons',results[role].exercises.length,'exercices');
+                  visual[role]=await page.evaluate(async()=>{
+                    const norm=x=>String(x||'').replace(/\s+/g,' ').trim();
+                    const rows={};
+                    for(const subject of ['Espagnol','Mathématiques','Physique-chimie','Anglais','SVT','Histoire-géographie','EMC','Français']){
+                      try{
+                        if(typeof renderMatiere!=='function')throw Error('navigation');
+                        await Promise.resolve(renderMatiere(subject));
+                        await new Promise(r=>setTimeout(r,800));
+                        const root=document.getElementById('matieres-content');
+                        rows[subject]=[...root.querySelectorAll('summary,h2,h3,h4,.card-action strong,.card-action h3,.lesson-card strong,button')].map(e=>norm(e.textContent)).filter(Boolean);
+                      }catch{rows[subject]=null;}
+                    }
+                    return rows;
+                  });
+                  console.log('VISUAL',role,JSON.stringify(visual[role]));
                 }catch(e){console.log(role,'catalogue inaccessible');}finally{await ctx.close();}
               }
               let ok=true;
@@ -54,6 +69,13 @@ jobs:
                 const a=new Set(results.parent[kind].map(x=>x.id)),b=new Set(results[role][kind].map(x=>x.id));
                 const missing=[...a].filter(x=>!b.has(x)),extra=[...b].filter(x=>!a.has(x));
                 console.log(role,kind,'manquants',JSON.stringify(missing),'supplémentaires',JSON.stringify(extra));
+                if(missing.length||extra.length)ok=false;
+              }
+              for(const role of ['tim','invite'])for(const subject of Object.keys(visual.parent||{})){
+                const a=visual.parent[subject],b=visual[role]?.[subject];
+                if(!a||!b){console.log('VISUAL_UNAVAILABLE',role,subject);ok=false;continue;}
+                const missing=a.filter(x=>!b.includes(x)),extra=b.filter(x=>!a.includes(x));
+                console.log('VISUAL_DIFF',role,subject,JSON.stringify({missing,extra}));
                 if(missing.length||extra.length)ok=false;
               }
               if(!ok)process.exitCode=1;
