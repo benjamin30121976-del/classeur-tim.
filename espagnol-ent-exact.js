@@ -752,7 +752,15 @@ function spanishNov17Panel(includeDocuments=true){
    t('h4','Entraînement du 17 novembre — 3 séries de 10 questions');
    t('p','Comprendre les mots, compléter les phrases et conjuguer les verbes. Une seule validation par série pour Tim ; essai Parent sans enregistrement. Les corrections expliquent les erreurs.');
    const module=window.TIM_SPANISH_SIMPLIFIED,bridge=window.__TIM_BRIDGE;
-   if(!module?.renderQuestions||!module?.drawCorrection||!bridge?.spanishEntTrainingTask||window.__TIM_GUEST){
+   if(window.__TIM_GUEST){
+    const host=t('section');
+    for(const id of ['ESE_L16_01','ESE_L16_02','ESE_L16_03']){
+     const b=$('button','', 'Exercice '+id.slice(-2)+' — 10 questions');
+     b.type='button';b.onclick=()=>window.TIM_GUEST_QUESTIONS(id,host);host.before(b);
+    }
+    return;
+   }
+   if(!module?.renderQuestions||!module?.drawCorrection||!bridge?.spanishEntTrainingTask){
     t('p','Le correcteur privé est indisponible : aucun questionnaire ne peut être validé.');return;
    }
    const actions=t('div');actions.style.cssText='display:grid;gap:8px;margin:12px 0';
