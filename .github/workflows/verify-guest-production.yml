@@ -23,6 +23,10 @@ jobs:
                 done
                 test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"action":"familyLegacyGrade","payload":{}}' "$url/api/tim")" = 403
                 python -c 'import json; d=json.load(open("/tmp/catalog.json"))["data"]; bad=set("right also why expected answer answers answerkey answerkeys solution solutions correction corrections explanation rubric correct iscorrect correctanswer correctindex feedback".split()); walk=lambda x: all(k.lower() not in bad and walk(v) for k,v in x.items()) if isinstance(x,dict) else all(map(walk,x)) if isinstance(x,list) else True; assert all(walk(d[k]["exercises"]) for k in ("content","additions")); assert walk(d["mixedChallengePlan"]["exercises"]); print("Catalogue: aucune clé de correction")'
+                curl -fsS -H 'Content-Type: application/json' -d '{"action":"guestLessonQuestions","payload":{"id":"SPQ_L01_01"}}' "$url/api/tim" -o /tmp/spanish.json
+                python -c 'import json; q=json.load(open("/tmp/spanish.json"))["data"]["task"]["questions"]; assert len(q)==10; assert all(set(x)<=set("q prompt question text statement enonce type options choices figure svg subject".split()) for x in q); print("Espagnol visiteur: 10 questions sans corrigé")'
+                test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"action":"familySpanishLegacyTask","payload":{"id":"SPQ_L01_01"}}' "$url/api/tim")" = 403
+                if curl -fsS "$url/espagnol-training-engine.js?v=private-bank-20261130" | grep -q 'function buildSpanishTasks'; then exit 1; fi
                 echo 'Banques privées: 404; correction sans connexion: 403'
                 exit 0
               fi
