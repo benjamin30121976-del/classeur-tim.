@@ -1,0 +1,53 @@
+name: Vérifier corrections Tim et Parent en production
+on:
+  push:
+    paths: ['.github/workflows/verify-family-corrections.yml','worker/server.mjs','boot.js','espagnol-training-ui.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      P_EMAIL: ${{ secrets.TIM_PARENT_EMAIL }}
+      P_PASS: ${{ secrets.TIM_PARENT_PASSWORD }}
+      T_EMAIL: ${{ secrets.TIM_STUDENT_EMAIL }}
+      T_PASS: ${{ secrets.TIM_STUDENT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --check worker/server.mjs
+          node --check boot.js
+          node --check espagnol-training-ui.js
+          node --test worker/test/school-homework-policy.test.mjs worker/test/school-homework-submit.test.mjs
+      - run: sleep 60
+      - name: Vérifier les accès authentifiés sans écrire de copie
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const url='https://classeur-tim-v16.pages.dev/api/tim';
+          async function login(email,password){
+            const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=AIzaSyBjKcuPZ5AcaHiZ44-3W1yIQzAun9mZH9c',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,returnSecureToken:true})});
+            assert.equal(r.status,200,'Connexion Firebase');
+            return (await r.json()).idToken;
+          }
+          async function call(token,action,payload){
+            const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action,payload})});
+            return {status:r.status,data:(await r.json()).data};
+          }
+          const p=await login(process.env.P_EMAIL,process.env.P_PASS),t=await login(process.env.T_EMAIL,process.env.T_PASS);
+          const id='SPQ_L01_01',answers=Array(10).fill('0');
+          const parent=await call(p,'familySpanishLegacyTask',{id});
+          assert.equal(parent.status,200);assert.equal(parent.data.questions.length,10);assert.ok(parent.data.questions.every(q=>typeof q.answer==='string'));
+          const tim=await call(t,'familySpanishLegacyTask',{id});
+          assert.equal(tim.status,200);assert.equal(tim.data.questions.length,10);assert.ok(tim.data.questions.every(q=>!('answer' in q)&&!('correctIndex' in q)));
+          const review=await call(p,'familySpanishLegacyReview',{id,answers});
+          assert.equal(review.status,200);assert.equal(review.data.items.length,10);
+          const progress=await call(t,'getSpanishTrainingProgress',{});
+          assert.equal(progress.status,200);
+          const used=new Set((progress.data.attempts||[]).map(a=>a.id));
+          const ids=Array.from({length:15},(_,i)=>'L'+String(i+1).padStart(2,'0')).flatMap(l=>['Q','W'].flatMap(m=>[1,2,3,4,5].map(n=>'SP'+m+'_'+l+'_0'+n)));
+          const unused=ids.find(x=>!used.has(x));assert.ok(unused,'Exercice non réalisé nécessaire');
+          assert.equal((await call(t,'familySpanishLegacyReview',{id:unused,answers})).status,403);
+          console.log('Parent: corrigé immédiat; Tim: questions sans réponses, correction avant validation refusée.');
+          JS
