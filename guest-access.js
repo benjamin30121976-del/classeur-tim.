@@ -4,7 +4,20 @@ const go=document.getElementById('guest-enter');
 if(!go)return;
 go.addEventListener('click',async()=>{
  if(window.__TIM_GUEST||document.body.classList.contains('ready'))return;
- const source=window.TIM_GUEST_DATA;
+ let source;
+ try{
+  const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action:'guestCourseCatalog'})});
+  const {data}=await response.json();
+  if(!response.ok||!Array.isArray(data?.content?.lessons)||!Array.isArray(data?.content?.exercises))throw Error('catalogue');
+  const lessons=new Map(data.content.lessons.map(l=>[l.id,l]));
+  const exercises=new Map(data.content.exercises.map(e=>[e.id,e]));
+  const versions=data.additions.lessons;
+  for(const l of versions.filter(l=>!l.replacesId))lessons.set(l.id,l);
+  for(const l of versions.filter(l=>l.replacesId).sort((a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||''))))lessons.set(l.replacesId,{...l,id:l.replacesId});
+  for(const e of data.additions.exercises)exercises.set(e.id,e);
+  source={...window.TIM_GUEST_DATA,lessons:[...lessons.values()],exercises:[...exercises.values()]};
+ }catch(e){document.getElementById('access-status').textContent='Catalogue synchronisé indisponible. Réessaie plus tard.';return;}
+
  if(!source||!Array.isArray(source.lessons)||!source.lessons.length){document.getElementById('access-status').textContent='Le catalogue public est indisponible.';return;}
  window.__TIM_GUEST=true;window.__TIM_PARENT=false;
  const {setupMissions}=await import('./missions-v18.mjs');
