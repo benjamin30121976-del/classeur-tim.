@@ -275,7 +275,7 @@ async function courseContent(db,uid){
   throw new ApiFault(404,'course-not-found');
  const resilientList=async name=>{
   for(let attempt=0;attempt<3;attempt++){
-   try{return {items:await db.list(name,500),available:true};}
+   try{return {items:await db.list(name,Number.MAX_SAFE_INTEGER),available:true};}
    catch(error){
     // Un quota épuisé ne se rétablit pas après 200 ms : éviter
     // deux nouvelles requêtes identiques pour chaque collection.
@@ -1473,20 +1473,16 @@ export async function handleRequest(request,env){
   if(!request.headers.get('Authorization')){
    const input=await request.json().catch(()=>null);
    if(input?.action==='guestCourseCatalog'){
-    const cache=globalThis.caches?.default;
-    const key=new Request(new URL('/__internal_guest_catalog_v9',request.url).href);
-    const cached=cache?await cache.match(key).catch(()=>undefined):undefined;
-    if(cached)return cached;
     const catalog=await courseContent(await firestore(env),TIM_UID);
     // Projection pédagogique uniquement : aucune métadonnée privée ni pièce jointe.
     const pick=(item,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
     const cleanLesson=l=>pick(l,['id','title','subject','chapter','date','blocks','help','replacesId','savedAt','topic','summary','objectif','kind','timEntBatch','audioPhrases']);
-    const cleanExercise=e=>({...pick(e,['id','title','subject','lesson','category','kind','period','enabled','description','instructions','level','due','homeworkDue','homeworkBonus','realLessons','timEntBatch']),questions:(e.questions||[]).map(q=>pick(q,['q','prompt','question','text','statement','enonce','type','options','choices','figure','svg','subject']))});
+    const cleanExercise=e=>({...pick(e,['id','title','subject','lesson','category','kind','period','enabled','description','instructions','level','due','homeworkDue','homeworkBonus','realLessons','timEntBatch','publishedAt','questionBank']),questions:(e.questions||[]).map(q=>pick(q,['q','prompt','question','text','statement','enonce','type','options','choices','figure','svg','subject']))});
     const hidden=new Set(['right','also','why','expected','answer','answers','answerkey','answerkeys','solution','solutions','correction','corrections','explanation','rubric','email','uid','userid','studentid','token','attachment','attachments','downloadurl']);
     const scrub=v=>Array.isArray(v)?v.map(scrub):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>!hidden.has(k.toLowerCase())).map(([k,x])=>[k,scrub(x)])):v;
     const project=c=>scrub({lessons:c.lessons.map(cleanLesson),exercises:c.exercises.map(cleanExercise)});
     const response=respond({data:{content:project(catalog.content),additions:project(catalog.additions)}});
-    if(cache){const copy=new Response(response.clone().body,response);copy.headers.set('Cache-Control','public, max-age=3600');await cache.put(key,copy).catch(()=>{});}
+    response.headers.set('Cache-Control','no-store');
     return response;
    }
    if(input?.action!=='guestLessonQuestions')throw new ApiFault(403,'forbidden');
