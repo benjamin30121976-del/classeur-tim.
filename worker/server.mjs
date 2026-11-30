@@ -1481,7 +1481,8 @@ export async function handleRequest(request,env){
     const hidden=new Set(['right','also','why','expected','answer','answers','answerkey','answerkeys','solution','solutions','correction','corrections','explanation','rubric','email','uid','userid','studentid','token','attachment','attachments','downloadurl']);
     const scrub=v=>Array.isArray(v)?v.map(scrub):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>!hidden.has(k.toLowerCase())).map(([k,x])=>[k,scrub(x)])):v;
     const project=c=>scrub({lessons:c.lessons.map(cleanLesson),exercises:c.exercises.map(cleanExercise)});
-    const response=respond({data:{content:project(catalog.content),additions:project(catalog.additions)}});
+    const plan=mixedPlan(new Date());
+    const response=respond({data:{content:project(catalog.content),additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission).map(cleanExercise)})}});
     response.headers.set('Cache-Control','no-store');
     return response;
    }
