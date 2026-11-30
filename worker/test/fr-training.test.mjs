@@ -113,3 +113,19 @@ test('FR : accord du participe passé, variantes et refus des erreurs',()=>{
  answers[a]='mise.';
  assert.equal(gradeFrTask(id,answers,FR_BANK_VERSION).score,10);
 });
+
+test('FR : consignes autonomes, variantes valides et orthographe du participe passé',()=>{
+ function verify(id,i,yes,no){const task=frTask(id),a=task.questions.map(q=>q.kind==='qcm'?q.right:q.expected);
+  for(const v of yes){a[i]=v;assert.equal(gradeFrTask(id,a,FR_BANK_VERSION).items[i].correct,true,v);}
+  for(const v of no){a[i]=v;assert.equal(gradeFrTask(id,a,FR_BANK_VERSION).items[i].correct,false,v);}
+ }
+ verify('FRQ_L01_02',5,['relative','proposition subordonnée relative'],['principale','complétive']);
+ verify('FRQ_L07_02',6,['terminé','Terminé.'],['termine','terminer','terminés']);
+ verify('FRQ_L07_02',3,['mise'],['mis','mises']);
+ verify('FRQ_L10_02',3,['maison de retraite','asile de vieillards'],['collège']);
+ verify('FRQ_L11_02',7,['liberté','la liberté'],['confort','richesse']);
+ verify('FRQ_L13_02',5,['orateur','locuteur'],['auditoire']);
+ const a=frTask('FRQ_L07_02');
+ for(const [i,verb] of [[3,'mettre'],[4,'finir'],[6,'terminer'],[7,'cueillir']])assert(a.questions[i].prompt.includes(verb));
+ assert.match(a.questions[9].prompt,/Les chansons que j’ai entendues/);
+});

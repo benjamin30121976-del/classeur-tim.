@@ -56,7 +56,12 @@ export function gradeFrTask(id,answers,bankVersion){
   const answer=answers[i];
   if(q.kind==='qcm'&&(!Number.isInteger(answer)||answer<0||answer>3))throw Error('invalid-qcm-answer');
   if(q.kind==='text'&&(typeof answer!=='string'||!answer.trim()||answer.length>120))throw Error('invalid-text-answer');
-  const correct=q.kind==='qcm'?answer===q.right:sameShortAnswer(answer,q.expected,q.accepted.slice(1));
+  // Dans les exercices d’orthographe et de conjugaison, les accents peuvent
+  // distinguer deux formes grammaticales (terminé / termine, cueilli / cueillies).
+  const strictForm=task.lessonId==='FR_BIS07'&&i>=2&&i<=8;
+  const form=v=>String(v??'').normalize('NFC').trim().toLowerCase().replace(/[.!?]+$/,'').trim();
+  const correct=q.kind==='qcm'?answer===q.right:strictForm?
+   q.accepted.some(v=>form(v)===form(answer)):sameShortAnswer(answer,q.expected,q.accepted.slice(1));
   const response=q.kind==='qcm'?q.choices[answer]:answer;
   const explanation=correct?q.explanation:
    q.kind==='qcm'?'Tu as choisi « '+response+' ». La réponse attendue est « '+q.expected+' ». '+q.explanation:
