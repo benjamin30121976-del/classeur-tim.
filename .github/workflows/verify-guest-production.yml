@@ -17,7 +17,15 @@ jobs:
           url=https://classeur-tim-v16.pages.dev
           for attempt in $(seq 1 18); do
             if curl -fsS --max-time 15 "$url/guest-access.js" | grep -q guestCourseCatalog && curl -fsS --max-time 20 -H 'Content-Type: application/json' -d '{"action":"guestCourseCatalog"}' "$url/api/tim" -o /tmp/catalog.json; then
-              if python -c 'import json; d=json.load(open("/tmp/catalog.json"))["data"]; c=d["content"]; a=d["additions"]; assert len(c["lessons"])+len(a["lessons"])>0; assert len(c["exercises"])+len(a["exercises"])>0; print("Leçons:",len(c["lessons"]),"+",len(a["lessons"]),"Exercices:",len(c["exercises"]),"+",len(a["exercises"]))'; then exit 0; fi
+              if python -c 'import json; d=json.load(open("/tmp/catalog.json"))["data"]; c=d["content"]; a=d["additions"]; assert len(c["lessons"])+len(a["lessons"])>0; assert len(c["exercises"])+len(a["exercises"])>0; print("Leçons:",len(c["lessons"]),"+",len(a["lessons"]),"Exercices:",len(c["exercises"]),"+",len(a["exercises"]))'; then
+                for bank in espagnol-12nov-correction.mjs maths-12nov-training.mjs; do
+                  test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/$bank")" = 404 || exit 1
+                done
+                test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"action":"familyLegacyGrade","payload":{}}' "$url/api/tim")" = 403
+                python -c 'import json; d=json.load(open("/tmp/catalog.json"))["data"]; bad=set("right also why expected answer answers answerkey answerkeys solution solutions correction corrections explanation rubric correct iscorrect correctanswer correctindex feedback".split()); walk=lambda x: all(k.lower() not in bad and walk(v) for k,v in x.items()) if isinstance(x,dict) else all(map(walk,x)) if isinstance(x,list) else True; assert all(walk(d[k]["exercises"]) for k in ("content","additions")); assert walk(d["mixedChallengePlan"]["exercises"]); print("Catalogue: aucune clé de correction")'
+                echo 'Banques privées: 404; correction sans connexion: 403'
+                exit 0
+              fi
             fi
             sleep 15
           done
