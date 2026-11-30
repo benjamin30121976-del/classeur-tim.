@@ -315,12 +315,16 @@ async function courseContent(db,uid){
 }
 async function oldTrainingProgress(db,uid){
  if(uid!==TIM_UID&&uid!==PARENT_UID)throw new ApiFault(403,'forbidden');
- const list=await db.list('spanishTrainingAttempts',200);
- return {attempts:list.filter(x=>x.data?.authorUid===TIM_UID).map(x=>({
-  id:x.id,lessonId:x.data.lessonId,mode:x.data.mode,series:x.data.series,
-  score:x.data.score,total:x.data.total,submittedAt:x.data.submittedAt||'',
-  xp:0,items:uid===PARENT_UID?(x.data.items||[]):[]
- }))};
+ const list=await db.list('attempts',Number.MAX_SAFE_INTEGER);
+ const records=list.filter(x=>x.data?.authorUid===TIM_UID&&/^SP[QW]_L(?:0[1-9]|1[0-5])_0[1-5]$/.test(x.id));
+ const attempts=await Promise.all(records.map(async x=>{
+  const m=/^SP([QW])_(L\d\d)_0([1-5])$/.exec(x.id);
+  const detail=uid===PARENT_UID?await db.get('privateAttempts/'+x.id):null;
+  return {id:x.id,lessonId:m[2],mode:m[1],series:Number(m[3]),score:detail?.score??null,total:10,
+   submittedAt:x.data.submittedAt||'',xp:Number(x.data.xp||0),cloudSaved:true,
+   items:Array.isArray(detail?.answers)?detail.answers.map(q=>({prompt:q.question,response:q.response,correct:q.correct,expected:q.expected,explanation:q.explanation||''})):[]};
+ }));
+ return {attempts};
 }
 /* Évaluations mathématiques : une tentative, correction immédiate, 0 XP.
    Le serveur note et écrit avant de rendre la réponse à Tim.
