@@ -1854,7 +1854,7 @@ function dailyMissionPanel(){
     'Mission '+(i+1)+' · Essai Parent (sans XP)':
     done?'Mission '+(i+1)+' · Terminée'+(done.score!==null?' · '+done.score+'/10':'')+' · '+Number(done.xp||0).toLocaleString('fr-FR')+' XP':'Mission '+(i+1)+' · Commencer';
   const b=button(label,()=>openExercise(id),'daily-loup-launch'+(done?' done':''));
-  if(window.__TIM_GUEST&&!done){b.disabled=true;b.title='Connexion nécessaire pour répondre';}
+  if(window.__TIM_GUEST&&!done){b.title='Consulter les questions sans validation';}
   buttons.append(b);
  }
  content.append(buttons);
