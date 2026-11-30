@@ -1378,37 +1378,35 @@ async function correctThalesNov16Question9(db,uid,payload={}){
   xpBefore:1,xpAfter:1,historySaved:true,otherAnswersPreserved:true};
 }
 
-// Maintenance technique isolée : aucun contenu pédagogique existant modifiable.
-async function parentStorageAudit(db,uid,payload){
+// Gestion des extensions pédagogiques : Parent authentifié uniquement.
+async function parentCourseDocument(db,uid,payload){
  permitted(uid,'parent');
- const ids=['AuditStorage20261130Lesson','AuditStorage20261130Exercise'];
- const paths=['lessons/'+ids[0],'exercises/'+ids[1]];
- const results=[];
- for(let i=0;i<paths.length;i++){
-  const path=paths[i],id=ids[i],title='Audit stockage temporaire';
-  const original={id,title,audit:true};
-  let created=false;
-  try{
-   if(await db.get(path))throw new ApiFault(409,'audit-already-exists');
-   await db.commit([createWrite(path,{id,title,payloadJson:JSON.stringify(original)})]);created=true;
-   if((await db.get(path))?.id!==id)throw new ApiFault(409,'audit-read-failed');
-   await db.commit([updateWrite(path,{payloadJson:JSON.stringify({...original,revision:2})})]);
-   if((await db.get(path))?.revision!==2)throw new ApiFault(409,'audit-update-failed');
-   results.push({id,create:true,read:true,update:true});
-  }finally{
-   if(created){
-    const tx=await db.transaction(),item=await db.get(path,tx);
-    if(item?.id!==id||item?.audit!==true)throw new ApiFault(409,'audit-marker-mismatch');
-    await db.commit([{delete:db.docName(path),currentDocument:{exists:true}}],tx);
-    if(await db.get(path))throw new ApiFault(409,'audit-delete-failed');
-    if(results.at(-1)?.id===id)results.at(-1).removed=true;
-   }
-  }
+ const {collection,id,operation,expected,value}=payload||{};
+ if(!['lessons','exercises'].includes(collection)||typeof id!=='string'||!/^[A-Za-z][A-Za-z0-9_-]{1,35}$/.test(id)||!['read','create','update','delete'].includes(operation))throw new ApiFault(400,'invalid-course-operation');
+ const path=collection+'/'+id;
+ if(operation==='read')return {value:await db.get(path)};
+ const tx=await db.transaction(),old=await db.get(path,tx);
+ if(operation==='create'&&old)throw new ApiFault(409,'already-exists');
+ if(operation!=='create'&&(!old||typeof expected!=='string'||JSON.stringify(old)!==expected))throw new ApiFault(409,'course-version-conflict');
+ if(operation==='delete'){
+  if(payload.confirm!==id)throw new ApiFault(400,'confirmation-required');
+  await db.commit([{delete:db.docName(path),currentDocument:{exists:true}}],tx);
+  if(await db.get(path))throw new ApiFault(409,'course-delete-failed');
+  return {absent:true};
  }
- return {results};
+ if(!value||value.id!==id||typeof value.title!=='string'||!value.title.trim()||value.title.length>200)throw new ApiFault(400,'invalid-course-document');
+ if(collection==='lessons'&&(!Array.isArray(value.blocks)||!value.help))throw new ApiFault(400,'invalid-lesson');
+ if(collection==='exercises'&&(!Array.isArray(value.questions)||!value.questions.length||value.questions.length>20||!['school','bonus','training','challenge'].includes(value.category)||value.questions.some(q=>!q||!['mc','text','free'].includes(q.type)||!q.q||q.right===undefined)))throw new ApiFault(400,'invalid-exercise');
+ const raw=JSON.stringify(value);
+ if(raw.length>500000)throw new ApiFault(400,'course-too-large');
+ const fields={id,title:value.title,payloadJson:raw};
+ await db.commit([operation==='create'?createWrite(path,fields):{...updateWrite(path,fields),currentDocument:{exists:true}}],tx);
+ const saved=await db.get(path);
+ if(JSON.stringify(saved)!==raw)throw new ApiFault(409,'course-verification-failed');
+ return {value:saved};
 }
 const ACTIONS={
- parentStorageAudit,
+ parentCourseDocument,
   getFirestoreReadDiagnostics:getFirestoreReadDiagnostics,
   correctMathNov12Question10:correctMathNov12Question10,
   reviseSaturday20261114:reviseSaturday20261114,
