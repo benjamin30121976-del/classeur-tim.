@@ -32,6 +32,7 @@ async function cloudflareReady(){
  }catch{return workerReady=false;}
 }
 async function protectedCall(name,data={}){
+ if(window.__TIM_READONLY_FALLBACK&&activeUser?.uid===TIM_UID&&!/^(get|familySpanishLegacyTask$)/.test(name))throw Error('Lecture seule : validation indisponible.');
  if(!await cloudflareReady())return httpsCallable(functionsApi,name)(data);
  if(!activeUser)throw Error('Compte Firebase non connecté.');
  const token=await activeUser.getIdToken();
@@ -625,6 +626,7 @@ async function startSession(user){
    const response=await cloudCallable('getTimCourseContent')({});
    content=decodeFromFirestore(response.data.content);
    serverAdditions=response.data.additions;
+   if(response.data.catalogueStale!==true){try{sessionStorage.setItem('tim-complete-catalogue-v1',JSON.stringify({content:response.data.content,additions:serverAdditions}));}catch(_){}}
    if(response.data.additionsIncomplete===true)
     throw Error('Réponse serveur avec compléments incomplets');
    window.__TIM_ADDONS_INCOMPLETE=false;
@@ -635,8 +637,10 @@ async function startSession(user){
    // Le quota Firestore n'est pas contournable par une copie incomplète.
    console.warn('Cours privés complets indisponibles ; aucune copie scolaire modifiée.',
     error?.code||error?.message);
-   showTimCourseUnavailable();
-   return;
+   let saved;try{saved=JSON.parse(sessionStorage.getItem('tim-complete-catalogue-v1')||'null');}catch(_){}
+   if(!Array.isArray(saved?.content?.lessons)||!Array.isArray(saved?.content?.exercises)||!Array.isArray(saved?.additions?.lessons)||!Array.isArray(saved?.additions?.exercises)){showTimCourseUnavailable();return;}
+   content=decodeFromFirestore(saved.content);serverAdditions=saved.additions;
+   window.__TIM_READONLY_FALLBACK=true;window.__TIM_ADDONS_INCOMPLETE=true;
   }
  }
  if(!Array.isArray(content.lessons)||!Array.isArray(content.exercises)){message('Le contenu du cours est incomplet.');return;}
@@ -772,8 +776,8 @@ async function startSession(user){
  try{await fetchAttempts(content);}catch(e){
   console.warn('Historique des tentatives indisponible, aucune tentative ne sera ouverte.',
    e?.code||e?.message);
-  if(!isParent){showTimCourseUnavailable();return;}
-  message('Impossible de lire les résultats Parent. Veuillez vérifier la disponibilité de Firestore.');return;
+  if(!isParent){window.__TIM_READONLY_FALLBACK=true;}
+  else{message('Impossible de lire les résultats Parent. Veuillez vérifier la disponibilité de Firestore.');return;}
  }
  window.__TIM_SPANISH_PROGRESS={status:'loading',attempts:[]};
  const trainingId=/^SP[QW]_L(?:0[1-9]|1[0-5])_0[1-5]$/;
@@ -1902,7 +1906,8 @@ async function startSession(user){
  }
  document.getElementById('login-form').hidden=false;
  access.hidden=true;document.body.classList.add('ready');
- document.getElementById('account-name').textContent=isParent?'Espace parent — compte connecté':'Espace Tim — compte connecté';
+ document.getElementById('account-name').textContent=isParent?'Espace parent — compte connecté':window.__TIM_READONLY_FALLBACK?'Espace Tim — lecture seule, résultats indisponibles':'Espace Tim — compte connecté';
+ if(window.__TIM_READONLY_FALLBACK){const notice=document.createElement('div');notice.setAttribute('role','alert');notice.textContent='Service temporairement indisponible : consultation des cours uniquement. Résultats non actualisés ; aucune validation possible.';notice.style.cssText='padding:12px;background:#ffe08e;color:#172638;text-align:center';document.body.prepend(notice);}
  document.querySelectorAll('[data-nav="parent"]').forEach(el=>el.hidden=!isParent);
  document.getElementById('logout-button').onclick=()=>signOut(auth);
  const sc=document.createElement('script');sc.src='./app.js?v=xp-barre-exception-16nov-hg-vocab-thales-18nov-v3-ent-lot-20261119-defis-libres-v2';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
