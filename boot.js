@@ -1155,8 +1155,7 @@ async function startSession(user){
   mathNov12Preview:async(id,answers)=>{
    if(activeUser?.uid!==PARENT_UID)throw Error('Essai réservé au Parent.');
    const ex=window.__TIM_DATA?.exercises?.find(x=>x.id===id);
-   const {mathNov12Score}=await import('./maths-12nov-training.mjs?v=thales-banque-compatible-20261114-v1');
-   const r=mathNov12Score(id,answers,ex);
+   const r=(await cloudCallable('familyLegacyGrade')({id,answers})).data;
    if(!r)throw Error('Dix réponses sont nécessaires.');
    return {...r,practice:true,saved:false,xp:0};
   },
@@ -1169,8 +1168,7 @@ async function startSession(user){
    if(!ex||ex.questions?.length!==10)throw Error('Exercice mathématique manquant dans Firebase.');
    // Charger le corrigé avant l'écriture définitive ; ne jamais envoyer la
    // même tentative une deuxième fois si l'accusé de réception est incertain.
-   const {mathNov12Score}=await import('./maths-12nov-training.mjs?v=thales-banque-compatible-20261114-v1');
-   const grade=mathNov12Score(id,answers,ex);
+   const grade=(await cloudCallable('familyLegacyGrade')({id,answers})).data;
    if(!grade)throw Error('Les dix réponses sont nécessaires.');
    const response=await cloudCallable('submitTimExercise')({id,answers});
    if(response.data?.submitted!==true||![0,0.5,1].includes(response.data?.xp))
@@ -1236,8 +1234,7 @@ async function startSession(user){
         (typeof v==='string'&&v.trim().length>0&&v.length<=200))))
     throw Error('Les dix réponses espagnoles sont nécessaires.');
    if(window.TIM_ES12_STUDY?.isId(id)){
-    const {nov12Evaluate}=await import('./espagnol-12nov-correction.mjs?v=espagnol-xp-7-5-0-v2');
-    const report=nov12Evaluate(id,answers,translationsUsed);
+    const report=(await cloudCallable('familyLegacyGrade')({id,answers,translationsUsed})).data;
     if(!report)throw Error('Les dix réponses sont nécessaires pour vérifier l’essai Parent.');
     return {...report,practice:true,saved:false,xp:0};
    }
@@ -1261,8 +1258,7 @@ async function startSession(user){
     if(exercise?.questions?.length!==10)throw Error('L’exercice du 12 novembre est absent de Firestore.');
     // Précharger la correction avant la soumission pour éviter un échec d'affichage
     // après une validation serveur déjà irréversible.
-    const {nov12Evaluate}=await import('./espagnol-12nov-correction.mjs?v=espagnol-xp-7-5-0-v2');
-    const localReport=nov12Evaluate(id,answers,translationsUsed);
+    const localReport=(await cloudCallable('familyLegacyGrade')({id,answers,translationsUsed})).data;
     if(!localReport)throw Error('Les dix réponses sont nécessaires.');
     const receipt=await cloudCallable('submitTimExercise')({id,answers,translationsUsed});
     if(receipt.data?.submitted!==true||![0,0.5,1].includes(receipt.data?.xp))
