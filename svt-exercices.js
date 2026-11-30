@@ -25,6 +25,31 @@ const st={
 function setStatus(slot,msg){
  slot.replaceChildren(E('p','',msg));
 }
+
+// Relevés limités aux valeurs explicitement décrites dans svt-pack.js,
+// séance du 03/11 et devoir ENT 10099~215318. Aucun point intermédiaire inventé.
+function referenceTable(id,prompt){
+ const p=String(prompt||'');
+ let caption,headers,rows,note;
+ if(/^SVQ_L06_/.test(id)&&/concentration de leucocytes chez l.individu malade|relevé des leucocytes du cours/i.test(p)){
+  caption='Relevé du cours du 3 novembre — leucocytes';
+  headers=['Individu','Concentration (G/L)'];rows=[['Non malade','10,96'],['Malade','23,72']];
+  note='G/L : milliards de cellules par litre.';
+ }else if(/^SVQ_L08_/.test(id)&&/jour|graphique décrit/.test(p)&&/lymphocytes B|lymphocytes T|quantité de B|combien de B|les B augmentent/i.test(p)){
+  caption='Valeurs relevées dans la description du devoir ENT du 17 novembre';
+  headers=['Jour','B (u.a.)','T (u.a.)'];rows=[['10','100','—'],['14','—','≈ 45'],['22','10','35']];
+  note='B : augmentation nette à partir du jour 6. — : valeur non indiquée dans la description disponible. u.a. : unités arbitraires.';
+ }else return null;
+ const section=E('section','svt-reference-data');
+ section.style.cssText='border:1px solid #a5b8ce;background:#f5f9ff;color:#20354a;border-radius:10px;margin:12px 0;padding:9px';
+ const table=E('table');table.style.cssText='width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed';
+ const cap=E('caption','',caption);cap.style.cssText='font-weight:700;text-align:left;padding:4px 0 9px';table.append(cap);
+ const head=E('thead'),tr=E('tr');
+ headers.forEach(h=>{const cell=E('th','',h);cell.scope='col';cell.style.cssText='border:1px solid #adc0d0;padding:7px;overflow-wrap:anywhere';tr.append(cell);});head.append(tr);table.append(head);
+ const body=E('tbody');for(const row of rows){const line=E('tr');for(const value of row){const cell=E('td','',value);cell.style.cssText='text-align:center;border:1px solid #adc0d0;padding:7px';line.append(cell);}body.append(line);}table.append(body);
+ section.append(table,E('p','',note));return section;
+}
+
 function showCorrection(slot,report){
  slot.replaceChildren();
  if(!report||!Array.isArray(report.items)||report.items.length!==10){
@@ -44,6 +69,7 @@ function showCorrection(slot,report){
   box.style.cssText=st.group+';border-left:4px solid '+(item.correct?'#397b56':'#bb664e');
   box.append(E('h4','', 'Question '+(i+1)+' — '+(item.correct?'Réussie':'À revoir')));
   box.append(E('p','',item.prompt));
+  const reference=referenceTable(report.id,item.prompt);if(reference)box.append(reference);
   box.append(E('p','', (parentPractice?'Votre réponse : ':'Réponse de Tim : ')+item.response));
   box.append(E('p','', 'Bonne réponse : '+item.expected));
   box.append(E('p','', 'Pourquoi : '+(item.explanation||item.feedback||'Relire la leçon.')));
@@ -121,6 +147,7 @@ async function mount(id,where){
   block.append(E('h4','', 'Question '+(page+1)));
   const stem=E('p','',q.prompt);stem.style.cssText='font-size:18px;line-height:1.55;font-weight:800;color:#1b3b61';
   block.append(stem);
+  const reference=referenceTable(id,q.prompt);if(reference)block.append(reference);
   if(q.kind==='qcm'){
    for(let index=0;index<4;index++){
     const row=E('label','pc-answer-choice');
@@ -208,5 +235,5 @@ async function renderProgress(where){
   }
  }catch(error){setStatus(where,'Impossible de charger les notes : '+(error.message||''));}
 }
-window.TIM_SVT_TRAINING={mount,renderProgress};
+window.TIM_SVT_TRAINING={mount,renderProgress,referenceTable};
 })();

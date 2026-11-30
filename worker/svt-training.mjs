@@ -56,7 +56,10 @@ export function gradeSvtTask(id,answers,bankVersion){
   const answer=answers[i];
   if(q.kind==='qcm'&&(!Number.isInteger(answer)||answer<0||answer>3))throw Error('invalid-qcm-answer');
   if(q.kind==='text'&&(typeof answer!=='string'||!answer.trim()||answer.length>120))throw Error('invalid-text-answer');
-  const correct=q.kind==='qcm'?answer===q.right:sameShortAnswer(answer,q.expected,q.accepted.slice(1));
+  // Giga (G) et gramme (g) ne sont pas la même unité.
+  const correct=q.kind==='qcm'?answer===q.right:q.expected==='G/L'?
+   /^(?:G\s*\/\s*[Ll]|10(?:\^9|⁹)\s*\/\s*[Ll]|milliards par litre)$/u.test(answer.trim()):
+   sameShortAnswer(answer,q.expected,q.accepted.slice(1));
   const response=q.kind==='qcm'?q.choices[answer]:answer;
   const explanation=correct?q.explanation:
    q.kind==='qcm'?'Tu as choisi « '+response+' ». La réponse attendue est « '+q.expected+' ». '+q.explanation:

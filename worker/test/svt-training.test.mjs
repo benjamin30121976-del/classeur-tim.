@@ -112,3 +112,18 @@ test('SVT : indices, accents et variantes courtes sans accepter une mauvaise ré
  answers[i]='CO2';
  assert.equal(gradeSvtTask(id,answers,SVT_BANK_VERSION).score,9);
 });
+
+test('SVT : réponses plausibles, unité giga par litre distincte du gramme',()=>{
+ const cases=[
+ ['SVQ_L01_02','produit laitier',['yaourt','un fromage','lait fermenté'],['sel','eau']],
+ ['SVQ_L01_02','exemple de microbe',['une bactérie','levure','un virus'],['hématie','globule rouge']],
+ ['SVQ_L06_02','milliards par litre',['G/L','10⁹/L','milliards par litre'],['g/L','mg/L','g/l']]
+ ];
+ for(const [id,part,good,bad] of cases){
+  const task=svtTask(id),i=task.questions.findIndex(q=>q.prompt.includes(part));
+  assert.ok(i>=0,id+' '+part);
+  const answers=task.questions.map(q=>q.kind==='qcm'?q.right:q.expected);
+  for(const v of good){answers[i]=v;assert.equal(gradeSvtTask(id,answers,SVT_BANK_VERSION).items[i].correct,true,v);}
+  for(const v of bad){answers[i]=v;assert.equal(gradeSvtTask(id,answers,SVT_BANK_VERSION).items[i].correct,false,v);}
+ }
+});
