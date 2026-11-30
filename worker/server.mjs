@@ -1445,6 +1445,10 @@ export async function handleRequest(request,env){
   if(!request.headers.get('Authorization')){
    const input=await request.json().catch(()=>null);
    if(input?.action==='guestCourseCatalog'){
+    const cache=globalThis.caches?.default;
+    const key=new Request(new URL('/__internal_guest_catalog_v9',request.url).href);
+    const cached=cache?await cache.match(key).catch(()=>undefined):undefined;
+    if(cached)return cached;
     const catalog=await courseContent(await firestore(env),TIM_UID);
     // Projection pédagogique uniquement : aucune métadonnée privée ni pièce jointe.
     const pick=(item,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
@@ -1453,7 +1457,9 @@ export async function handleRequest(request,env){
     const hidden=new Set(['right','also','why','expected','answer','answers','answerkey','answerkeys','solution','solutions','correction','corrections','explanation','rubric','email','uid','userid','studentid','token','attachment','attachments','downloadurl']);
     const scrub=v=>Array.isArray(v)?v.map(scrub):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>!hidden.has(k.toLowerCase())).map(([k,x])=>[k,scrub(x)])):v;
     const project=c=>scrub({lessons:c.lessons.map(cleanLesson),exercises:c.exercises.map(cleanExercise)});
-    return respond({data:{content:project(catalog.content),additions:project(catalog.additions)}});
+    const response=respond({data:{content:project(catalog.content),additions:project(catalog.additions)}});
+    if(cache){const copy=new Response(response.clone().body,response);copy.headers.set('Cache-Control','public, max-age=3600');await cache.put(key,copy).catch(()=>{});}
+    return response;
    }
    if(input?.action!=='guestLessonQuestions')throw new ApiFault(403,'forbidden');
    const id=input.payload?.id;
