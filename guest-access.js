@@ -13,12 +13,12 @@ go.addEventListener('click',async()=>{
  window.__TIM_DATA={...base,exercises:[...base.exercises,...plan.exercises]};window.__CLOUD_ATTEMPTS=[];
  // Catalogue commun : réutiliser les packs pédagogiques publics chargés par index.html.
  const lessons=new Map(window.__TIM_DATA.lessons.map(x=>[x.id,x]));
- for(const pack of [window.TIM_MATHS_BIS_PACK,window.TIM_PHYSIQUE_PACK,window.TIM_ANGLAIS_PACK,window.TIM_SVT_PACK,window.TIM_HG_PACK,window.TIM_FR_PACK]){
+ for(const pack of [window.TIM_MORE_PACK,window.TIM_MATHS_BIS_PACK,window.TIM_PHYSIQUE_PACK,window.TIM_ANGLAIS_PACK,window.TIM_SVT_PACK,window.TIM_HG_PACK,window.TIM_FR_PACK]){
   for(const item of pack?.lessons||[])if(item?.id&&!lessons.has(item.id))lessons.set(item.id,item);
  }
  const exercises=new Map(window.__TIM_DATA.exercises.map(x=>[x.id,x]));
  for(const pack of [window.__TIM_MORE_PACK,window.TIM_MATHS_BIS_PACK,window.TIM_PHYSIQUE_PACK,window.TIM_ANGLAIS_PACK,window.TIM_SVT_PACK,window.TIM_HG_PACK,window.TIM_FR_PACK]){
-  for(const item of pack?.exercises||[])if(item?.id&&Array.isArray(item.questions)&&!exercises.has(item.id))exercises.set(item.id,item);
+  for(const item of pack?.exercises||[])if(item?.id&&!exercises.has(item.id))exercises.set(item.id,item);
  }
  window.__TIM_DATA={...window.__TIM_DATA,lessons:[...lessons.values()],exercises:[...exercises.values()]};
  // Defense in depth: optional exercise packs must never expose answer keys to guests.
