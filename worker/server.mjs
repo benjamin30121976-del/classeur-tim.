@@ -1378,7 +1378,23 @@ async function correctThalesNov16Question9(db,uid,payload={}){
   xpBefore:1,xpAfter:1,historySaved:true,otherAnswersPreserved:true};
 }
 
+async function cleanupAudit20261130(db,uid){
+ permitted(uid,'parent');
+ const paths=['lessons/Audit1d426eb38b594bd78f0d0465','exercises/Auditf63f293eb86d489db68cbcd3'];
+ const tx=await db.transaction(),writes=[];
+ for(const path of paths){
+  const item=await db.get(path,tx);
+  if(!item)continue;
+  if(item.id!==path.split('/')[1]||item.audit!==true||item.title!=='Audit technique temporaire')throw new ApiFault(409,'audit-marker-mismatch');
+  writes.push({delete:db.docName(path),currentDocument:{exists:true}});
+ }
+ if(writes.length)await db.commit(writes,tx);
+ const remaining=await Promise.all(paths.map(path=>db.get(path)));
+ if(remaining.some(Boolean))throw new ApiFault(409,'audit-cleanup-incomplete');
+ return {removed:writes.length,absent:paths.length};
+}
 const ACTIONS={
+ cleanupAudit20261130,
   getFirestoreReadDiagnostics:getFirestoreReadDiagnostics,
   correctMathNov12Question10:correctMathNov12Question10,
   reviseSaturday20261114:reviseSaturday20261114,
