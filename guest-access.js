@@ -16,7 +16,7 @@ go.addEventListener('click',async()=>{
   for(const l of versions.filter(l=>l.replacesId).sort((a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||''))))lessons.set(l.replacesId,{...l,id:l.replacesId});
   for(const e of data.additions.exercises)exercises.set(e.id,e);
   source={...window.TIM_GUEST_DATA,lessons:[...lessons.values()],exercises:[...exercises.values()]};
- }catch(e){source=window.TIM_GUEST_DATA; window.__TIM_GUEST_CATALOG_INCOMPLETE=true;}
+ }catch(e){document.getElementById('access-status').textContent='Catalogue complet momentanément indisponible. Réessaie dans quelques instants.';return;}
 
  if(!source||!Array.isArray(source.lessons)||!source.lessons.length){document.getElementById('access-status').textContent='Le catalogue public est indisponible.';return;}
  window.__TIM_GUEST=true;window.__TIM_PARENT=false;
