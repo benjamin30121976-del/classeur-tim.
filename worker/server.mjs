@@ -1503,7 +1503,7 @@ export async function handleRequest(request,env){
   if(!request.headers.get('Authorization')){
    const input=await request.json().catch(()=>null);
    if(input?.action==='guestCourseCatalog'){
-    const catalog=await courseContent(await firestore(env),TIM_UID);
+    const catalog=await authenticatedTimCourse(TIM_UID,request,async()=>courseContent(await firestore(env),TIM_UID));
     // Projection pédagogique uniquement : aucune métadonnée privée ni pièce jointe.
     const pick=(item,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
     const cleanLesson=l=>pick(l,['id','title','subject','chapter','date','blocks','help','replacesId','savedAt','topic','summary','objectif','kind','timEntBatch','audioPhrases','entId','sourceKind']);
