@@ -43,14 +43,14 @@ jobs:
                 const {getAuth}=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js');
                 const {getFirestore,doc,getDocFromServer}=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js');
                 const token=await getAuth(getApp()).currentUser.getIdToken();
-                const response=await fetch('/api/tim',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'cleanupAudit20261130'})});
-                const body=await response.json();
-                if(!response.ok)return {http:response.status,error:body.error};
+                const call=async action=>{const response=await fetch('/api/tim',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action})});return {http:response.status,body:await response.json()};};
+                const retired=await call('cleanupAudit20261130');
+                const audit=await call('parentStorageAudit');
                 const db=getFirestore(getApp());
-                const absent=await Promise.all([['lessons','Audit1d426eb38b594bd78f0d0465'],['exercises','Auditf63f293eb86d489db68cbcd3']].map(async ([c,id])=>!(await getDocFromServer(doc(db,c,id))).exists()));
-                return {http:response.status,data:body.data,absent};
+                const absent=await Promise.all([['lessons','AuditStorage20261130Lesson'],['exercises','AuditStorage20261130Exercise']].map(async ([c,id])=>!(await getDocFromServer(doc(db,c,id))).exists()));
+                return {retired,audit,absent};
               });
-              console.log('CLEANUP '+JSON.stringify(result));assert(result.http===200&&result.absent.every(Boolean));
+              console.log('STORAGE AUDIT '+JSON.stringify(result));assert(result.retired.http===400&&result.audit.http===200&&result.audit.body.data.results.every(x=>x.create&&x.read&&x.update&&x.removed)&&result.absent.every(Boolean));
             }finally{await b.close();}
           })().catch(e=>{console.error(String(e.message).slice(0,180));process.exitCode=1});
           NODE
