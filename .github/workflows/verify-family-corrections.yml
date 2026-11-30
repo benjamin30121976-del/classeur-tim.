@@ -32,8 +32,12 @@ jobs:
             return (await r.json()).idToken;
           }
           async function call(token,action,payload){
-            const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action,payload})});
-            return {status:r.status,data:(await r.json()).data};
+            for(let i=0;i<5;i++){
+              const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action,payload})});
+              const body=await r.json();console.log(action,'HTTP',r.status);
+              if(r.status!==503||i===4)return {status:r.status,data:body.data};
+              await new Promise(resolve=>setTimeout(resolve,10000));
+            }
           }
           const p=await login(process.env.P_EMAIL,process.env.P_PASS),t=await login(process.env.T_EMAIL,process.env.T_PASS);
           const id='SPQ_L01_01',answers=Array(10).fill('0');
