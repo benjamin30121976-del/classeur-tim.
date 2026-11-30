@@ -1086,7 +1086,7 @@ function openExercise(id,options={}){const ex=exerciseBy(id);if(!ex)return;
  if(!completedChallenge)root.append(makeAttachmentPanel('exercise',ex.id,{hideIfEmpty:isHomeworkDetail}));
 if(!window.__TIM_GUEST&&!ex.kind&&!attemptFor(ex.id)){
  const mode=window.TIM_EXERCISE.mode(ex);
- const modeInfo=notice(mode==='school'?'Devoir scolaire · 0 XP · Correction après accord du parent.':mode==='bonus'?(isHomeworkDetail?'Bonus devoirs · 7–10/10 : +1 XP · 5–6/10 : +0,5 XP · 0–4/10 : 0 XP · Aucun plafond quotidien.':'Bonus · 10/10 : +2 XP · Dès 6/10 : +1 XP · Aucun plafond quotidien.'):'Cet exercice n’est pas encore disponible.');modeInfo.id='tim-exercise-mode-info';if(isHomeworkDetail)modeInfo.classList.add('homework-detail-mode-info');root.append(modeInfo);
+ const modeInfo=notice(mode==='school'?'Devoir scolaire · 0 XP · Note après validation · Corrigé à partir du lendemain de l’échéance (si correction automatique).':mode==='bonus'?(isHomeworkDetail?'Bonus devoirs · 7–10/10 : +1 XP · 5–6/10 : +0,5 XP · 0–4/10 : 0 XP · Aucun plafond quotidien.':'Bonus · 10/10 : +2 XP · Dès 6/10 : +1 XP · Aucun plafond quotidien.'):'Cet exercice n’est pas encore disponible.');modeInfo.id='tim-exercise-mode-info';if(isHomeworkDetail)modeInfo.classList.add('homework-detail-mode-info');root.append(modeInfo);
 }
 showTaskGuide(root); // Un seul rappel court au début du bonus, pas dix répétitions.
 if(window.__TIM_GUEST){root.append(notice('Visite en lecture seule : tu peux voir les questions, mais tu ne peux ni répondre ni valider.','guest-preview'));
