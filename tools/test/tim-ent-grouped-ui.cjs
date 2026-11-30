@@ -82,6 +82,16 @@ const attachment=part('function makeAttachmentPanel(','function makeAttachmentAd
    assert.match(activity.solution,/2x \+ 3 = 11/);
    const diagrams=await page.evaluate(()=>{const fig=timEntReactionDiagram();const atoms=[...fig.querySelectorAll('svg circle')];return [atoms.filter(a=>+a.getAttribute('cx')<150).length,atoms.filter(a=>+a.getAttribute('cx')>190).length];});
    assert.deepEqual(diagrams,[6,6]);
+   const audit=await page.evaluate(()=>{
+    const titles=['Correction de Chica Popular avec Plickers','Les neuf verbes irréguliers et le soin du cahier','Réciproque de Thalès et automatismes série 6','Mise en équation et correction de Thalès','Agrandissement, réduction et triangles semblables','Contrôle n°2 : acidité et équations de réaction','Protest songs – exposés des groupes 1 et 2','Reggae, mouvement rastafarien et vocabulaire','Rap : origines, lexique et phonétique','Le Front populaire et les accords de Matignon','La Métamorphose de Franz Kafka','Rhinocéros d’Ionesco et plus-que-parfait','Les Métamorphoses de Camille Brunel et phrase complexe','Argumenter par l’image et par le texte','Les mesures antisémites dans l’Allemagne nazie'];
+    const tasks=titles.map(title=>timEntWritingPanel({title}));
+    const fig=timEntReactionDiagram();
+    const atoms=[...fig.querySelectorAll('svg text')].filter(x=>['H','O'].includes(x.textContent));
+    return {workshops:tasks.filter(t=>t&&t.querySelector('textarea')&&!t.querySelector('details').open).length,
+      atoms:[['H',false],['O',false],['H',true],['O',true]].map(([letter,right])=>atoms.filter(a=>a.textContent===letter&&(+a.getAttribute('x')>190)===right).length)};
+   });
+   assert.deepEqual(audit,{workshops:15,atoms:[4,2,4,2]});
+   console.log('OK : 15 ateliers avec modèle fermé ; conservation vérifiée, 4 H et 2 O des deux côtés.');
    await page.close();
   }
   console.log('CHROMIUM_OK : 2 profils simulés, 5 rubriques, pas de doublon ENT/BIS, 2 pages PDF automatiques via moteur simulé, aucune écriture.');

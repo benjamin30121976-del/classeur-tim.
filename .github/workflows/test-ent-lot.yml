@@ -94,6 +94,7 @@ jobs:
       - name: Tester les corrections, sept matières, défis et barèmes sans copie réelle
         run: |
           node --test \
+            functions/test/grading.test.mjs \
             functions/test/xp.test.mjs \
             tools/test/xp-v18.test.mjs \
             worker/test/corrections-pedagogiques.test.mjs \

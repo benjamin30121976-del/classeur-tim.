@@ -48,3 +48,16 @@ test('une méthode non interprétée automatiquement ne doit pas être déclaré
  assert.equal(result.answers[0].reasoning,'2x+3+3');
  assert.throws(()=>grade(ex,key,['2x+6 ||| ']),/Reasoning missing/);
 });
+
+test('Lot ENT : virgule décimale, fraction et réponse équivalente sans confondre 0,5 avec 5',()=>{
+ const exercise={timEntBatch:true,subject:'Mathématiques',kind:'training',questions:[{q:'Une longueur de 12 cm devient 6 cm. Quel est le rapport ?',type:'text',subject:'Mathématiques'}]};
+ const key={questions:[{right:'0,5',why:'6/12 = 1/2 = 0,5'}]};
+ for(const value of ['0,5','0.5','1/2','6/12','0,50'])assert.equal(grade(exercise,key,[value]).score,1,value);
+ for(const value of ['05','5','0,05','0,5 cm','1/3','0,5 ou 5'])assert.equal(grade(exercise,key,[value]).score,0,value);
+});
+test('Lot ENT : une équation correcte peut porter x = sans pénaliser le résultat',()=>{
+ const exercise={timEntBatch:true,subject:'Mathématiques',kind:'training',questions:[{q:'Résous 2x+5=17. Donne la valeur de x, sans écrire x=.',type:'text'}]};
+ const key={questions:[{right:'6',why:'2x=12, x=6'}]};
+ for(const value of ['6','x=6','6,0','12/2'])assert.equal(grade(exercise,key,[value]).score,1,value);
+ for(const value of ['0,6','60','6 cm','6+1','x=7'])assert.equal(grade(exercise,key,[value]).score,0,value);
+});

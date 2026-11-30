@@ -52,7 +52,12 @@ export function grade(exercise, key, responses) {
   let correct=null;
   if(question.type==='mc')correct=String(secret.right)===response;
   else if(question.type==='text'){
-   correct=[secret.right,...(secret.also||[])].some(x=>isMathBonus?mathWrittenAnswerMatches(x,response,question):normalize(x)===normalize(response));
+   const importedMath=exercise.timEntBatch===true&&(question.subject||exercise.subject)==='Mathématiques';
+   // Ne pas utiliser normalize() sur un nombre : 0,5 et 05 sont distincts.
+   // Le résultat mathématiquement équivalent vaut un point, indépendamment
+   // de la virgule française, du point décimal ou de la fraction équivalente.
+   const mathResponse=importedMath&&/\brésous\b/i.test(question.q||'')?response.replace(/^\s*x\s*=\s*/i,''):response;
+   correct=[secret.right,...(secret.also||[])].some(x=>isMathBonus||importedMath?mathWrittenAnswerMatches(x,mathResponse,question):normalize(x)===normalize(response));
    if(isMathBonus&&!correct){const normalized=normalizeMath(response),expected=normalizeMath(secret.right);if(expected.startsWith('x=')&&normalized===expected.slice(2))correct=true;}
   }
   else if(question.type==='free')needsReview=true;

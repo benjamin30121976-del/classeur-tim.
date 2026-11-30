@@ -933,9 +933,9 @@ function timEntClarifiedPrompt(ex,q){
   'Completa: ¿___ eres?':'Completa: ¿___ eres? — Soy Ana, tu nueva compañera.',
   'Completa: ¿___ te llamas?':'Completa: ¿___ te llamas? — Me llamo Ana.',
   'Completa: ¿___ haces?':'Completa: ¿___ haces? — Leo un libro.',
-  'Completa: español ___ inglés.':'Completa con la conjunción que significa « et »: español ___ inglés.',
-  'Completa: español ___ francés.':'Completa con la conjunción que significa « et »: español ___ francés.',
-  'Complete: We looked ___ the meaning of a word.':'Complete with the phrasal verb meaning « rechercher dans un dictionnaire »: We looked ___ the meaning of a word.',
+  'Completa: español ___ inglés.':'Completa con una conjunción copulativa (une los dos idiomas): español ___ inglés.',
+  'Completa: español ___ francés.':'Completa con una conjunción copulativa (une los dos idiomas): español ___ francés.',
+  'Complete: We looked ___ the meaning of a word.':'Complete with the phrasal verb meaning ‘find information in a dictionary’: We looked ___ the meaning of a word.',
   'Avec AM=3, AB=6, AN=4 et AC=8, que vaut AN/AC ?':'Dans le triangle ABC, M est sur [AB] et N sur [AC]. AM = 3 cm, AB = 6 cm, AN = 4 cm et AC = 8 cm. Calcule AN/AC.',
   'Dans ce même type de configuration, AM=2, AB=6, AN=3, AC=9. Quels rapports obtient-on ?':'Dans le triangle ABC, M est sur [AB] et N sur [AC]. AM = 2 cm, AB = 6 cm, AN = 3 cm, AC = 9 cm. Calcule AM/AB et AN/AC.',
   'AM=3, AB=9, AN=4, AC=8. Quel constat faut-il faire ?':'Dans le triangle ABC, M est sur [AB] et N sur [AC]. AM = 3 cm, AB = 9 cm, AN = 4 cm et AC = 8 cm. Compare AM/AB et AN/AC.',
@@ -946,7 +946,7 @@ function timEntClarifiedPrompt(ex,q){
  return Object.hasOwn(fixes,p)?fixes[p]:p;
 }
 function timEntQuestionFigure(ex,q){
- if(ex.timEntBatch!==true||q.diagramSvg||(q.subject||ex.subject)!=='Mathématiques')return null;
+ if(ex.timEntBatch!==true||!q||q.diagramSvg||(q.subject||ex.subject)!=='Mathématiques')return null;
  const p=timEntClarifiedPrompt(ex,q);
  // Une figure n'est ajoutée que si les alignements et les longueurs sont connus.
  // Pas de triangle ABC inventé pour une question de définition ou d'agrandissement.
@@ -2189,7 +2189,7 @@ function timEntWritingActivity(lesson){
  [/rap.*(?:lexique|phonétique|origine)/, 'Traduis rhyme et rhythm. Trouve deux mots anglais qui riment et écris une phrase avec music.', 'Rhyme = rime ; rhythm = rythme. Exemple : night/light. I listen to music.'],
  [/front populaire.*matignon/, 'Explique en trois phrases le lien entre les élections de 1936, les grèves et les réformes sociales.', 'Le Front populaire gagne les élections de 1936 dans un contexte de crise. Les grèves et occupations d’usines entraînent des négociations entre syndicats et patronat. Les accords de Matignon et les lois sociales de 1936 améliorent les conditions de travail.'],
  [/kafka/, 'Dans cet exemple fictif : « Gregor ouvrit les yeux. Il se demanda ce qui lui arrivait. » Le narrateur participe-t-il à l’histoire ? Quel personnage perçoit la situation ?', 'Le narrateur raconte à la troisième personne et ne participe pas à l’histoire. On connaît la pensée de Gregor : la scène est présentée selon son point de vue.'],
- [/plus-que-parfait/, 'Réunis ces deux actions en une phrase au plus-que-parfait : elle termine son travail ; il arrive ensuite.', 'Elle avait terminé son travail avant qu’il arrive. Avait = auxiliaire avoir à l’imparfait ; terminé = participe passé.'],
+ [/plus-que-parfait/, 'Réunis ces deux actions en une phrase au plus-que-parfait : elle termine son travail ; il arrive ensuite.', 'Elle avait terminé son travail avant son arrivée. Avait = auxiliaire avoir à l’imparfait ; terminé = participe passé.'],
  [/phrase complexe/, 'Dans « Je reste parce qu’il pleut », relève les verbes conjugués et les propositions. Indique leur lien.', 'Verbes : reste, pleut. Principale : Je reste. Subordonnée : parce qu’il pleut. Le lien est la subordination.'],
  [/argumenter par/, 'Dans « Il faut réduire les déchets car ils polluent les rivières », indique le thème, la thèse et l’argument en trois phrases.', 'Thème : la réduction des déchets. Thèse : il faut réduire les déchets. Argument : ils polluent les rivières.'],
  [/mesures antisémites/, 'Classe chronologiquement les lois de Nuremberg, la Nuit de cristal et le boycott antisémite de 1933. Explique ce que montre cette progression.', '1933 : boycott antisémite ; 1935 : lois de Nuremberg ; 1938 : Nuit de cristal. La mise à l’écart et les persécutions s’aggravent dans l’Allemagne nazie.']
