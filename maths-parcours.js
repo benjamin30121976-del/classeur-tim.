@@ -447,7 +447,7 @@ function insertTrainingFigures(panels,questions,context){
  '<p class="math-quiz-brief">Lis la question, choisis ta réponse et avance. La note et les explications arrivent à la fin.</p>'+
  '<section class="spx-panel" id="math-quiz"><p>Chargement de l’exercice…</p></section>',()=>category(group));
  wire();
- if(window.__TIM_GUEST){const p=root.querySelector('#math-quiz');p.innerHTML='<p>Le questionnaire est réservé aux comptes Tim et Parent. La visite en invité reste en lecture seule.</p>';return;}
+ if(window.__TIM_GUEST){return window.TIM_GUEST_QUESTIONS(testId,root.querySelector('#math-quiz'));}
  const holder=root.querySelector('#math-quiz');
  try{
   const data=await options.task(testId);
