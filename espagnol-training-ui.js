@@ -94,7 +94,7 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
   slot.querySelectorAll('[data-training-id]').forEach(b=>b.onclick=()=>openExercise(b.dataset.trainingId));
  }
  async function openExercise(id){
-  if(window.__TIM_GUEST){currentId=id;slot.replaceChildren();const back=document.createElement('button');back.textContent='Retour aux exercices';back.onclick=drawList;const host=document.createElement('div');slot.append(back,host);return window.TIM_GUEST_QUESTIONS(id,host);}
+  if(window.__TIM_GUEST){currentId=id;slot.replaceChildren();const back=document.createElement('button');back.textContent='Retour aux exercices';back.onclick=drawList;const host=document.createElement('div');slot.append(back,host);const task=ENGINE.buildSpanishTasks(id,COURSE());if(!task||!Array.isArray(task.questions)){host.textContent='Questionnaire indisponible';return;}task.questions.forEach((q,i)=>{const block=document.createElement('section');const title=document.createElement('h4');title.textContent='Question '+(i+1);const prompt=document.createElement('p');prompt.textContent=q.prompt;block.append(title,prompt);if(Array.isArray(q.choices)){const list=document.createElement('ol');q.choices.forEach(c=>{const li=document.createElement('li');li.textContent=c;list.append(li);});block.append(list);}host.append(block);});return;}
   const task=ENGINE.buildSpanishTasks(id,COURSE());if(!task)return;
   currentId=id;
   const done=found(id);
