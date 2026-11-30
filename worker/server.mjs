@@ -1,3 +1,4 @@
+import {buildSpanishTasks,evaluateSpanishTask} from '../functions/spanish-training-engine.mjs';
 import {nov12Evaluate} from '../espagnol-12nov-correction.mjs';
 /* School backend for Cloudflare Pages + Firebase Spark.
    Every action verifies a signed Firebase ID token, then enforces the Tim/Parent role.
@@ -1415,7 +1416,12 @@ async function familyLegacyGrade(db,uid,payload){
  else if(/^ESE_L14_0[1-3]$/.test(id)&&Array.isArray(translationsUsed)&&translationsUsed.length===10)report=nov12Evaluate(id,answers,translationsUsed);
  if(!report)throw new ApiFault(400,'invalid-answers');return report;
 }
+async function familySpanishLegacyTask(db,uid,payload){
+ if(uid!==TIM_UID&&uid!==PARENT_UID)throw new ApiFault(403,'forbidden');
+ const task=buildSpanishTasks(payload.id,SPANISH_COURSE);if(!task)throw new ApiFault(404,'exercise-not-found');return task;
+}
 const ACTIONS={
+ familySpanishLegacyTask,
  familyLegacyGrade,
  parentCourseDocument,
   getFirestoreReadDiagnostics:getFirestoreReadDiagnostics,
@@ -1500,7 +1506,7 @@ export async function handleRequest(request,env){
    if(input?.action!=='guestLessonQuestions')throw new ApiFault(403,'forbidden');
    const id=input.payload?.id;
    if(!validId(id))throw new ApiFault(400,'invalid-exercise');
-   let task;
+   let task=buildSpanishTasks(id,SPANISH_COURSE);
    for(const [valid,read] of [[physicsTrainingId,physicsPublicTask],[englishTrainingId,englishPublicTask],[svtTrainingId,svtPublicTask],[hgTrainingId,hgPublicTask],[frTrainingId,frPublicTask],[spanishEntTrainingId,spanishEntPublicTask],[mathEntId,mathEntPublicTask],[physicsEntId,physicsEntPublicTask]]){
     if(valid(id)){task=read(id);break;}
    }
