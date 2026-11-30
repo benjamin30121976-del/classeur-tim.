@@ -1,0 +1,24 @@
+name: Vérifier le catalogue invité en production
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Vérifier le déploiement et le catalogue public
+        shell: bash
+        run: |
+          set -euo pipefail
+          url=https://classeur-tim-v16.pages.dev
+          for attempt in $(seq 1 18); do
+            if curl -fsS --max-time 15 "$url/guest-access.js" | grep -q guestCourseCatalog && curl -fsS --max-time 20 -H 'Content-Type: application/json' -d '{"action":"guestCourseCatalog"}' "$url/api/tim" -o /tmp/catalog.json; then
+              if python -c 'import json; d=json.load(open("/tmp/catalog.json"))["data"]; c=d["content"]; a=d["additions"]; assert len(c["lessons"])+len(a["lessons"])>0; assert len(c["exercises"])+len(a["exercises"])>0; print("Leçons:",len(c["lessons"]),"+",len(a["lessons"]),"Exercices:",len(c["exercises"]),"+",len(a["exercises"]))'; then exit 0; fi
+            fi
+            sleep 15
+          done
+          exit 1
