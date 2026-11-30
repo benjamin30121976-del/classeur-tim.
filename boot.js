@@ -1144,6 +1144,7 @@ async function startSession(user){
   /* 12 novembre, Thalès : même service submitTimExercise et mêmes collections
      attempts / privateAttempts que les exercices déjà publiés.
      Les réponses ne sont corrigées localement qu'après la validation serveur. */
+  familySpanishLegacyTask:async(id)=>(await cloudCallable('familySpanishLegacyTask')({id})).data,
   mathNov12Task:async(id)=>{
    if(!/^MTH12_0[1-3]$/.test(String(id||'')))throw Error('Exercice de maths inconnu.');
    const ex=window.__TIM_DATA?.exercises?.find(x=>x.id===id);
@@ -1816,7 +1817,7 @@ async function startSession(user){
        note('Les questions et les réponses de cette tentative ne sont pas conservées dans ce dossier.');
        loaded=true;return;
       }
-      const training=match?window.TIM_SPANISH_TRAINING_ENGINE?.buildSpanishTasks?.(item.id,window.TIM_SPANISH_EDU):null;
+      const training=match?(await cloudCallable('familySpanishLegacyTask')({id:item.id})).data:null;
       for(const [index,answer] of answers.entries()){
        const exerciseQuestion=ex?.questions?.[index];
        const taskQuestion=training?.questions?.[index];
