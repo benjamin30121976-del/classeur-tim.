@@ -11,24 +11,18 @@ go.addEventListener('click',async()=>{
  const plan=setupMissions(source,new Date(),window.TIM_SPANISH_EDU);window.__TIM_CHALLENGES=plan.meta;
  const base=window.TIM_APPLY_SPANISH_NOV05?.(source)||source;
  window.__TIM_DATA={...base,exercises:[...base.exercises,...plan.exercises]};window.__CLOUD_ATTEMPTS=[];
- if(Array.isArray(window.TIM_MATHS_BIS_PACK?.lessons)){
-  const existing=new Set(window.__TIM_DATA.lessons.map(x=>x.id));
-  window.__TIM_DATA={...window.__TIM_DATA,lessons:[...window.__TIM_DATA.lessons,...window.TIM_MATHS_BIS_PACK.lessons.filter(x=>!existing.has(x.id))]};
+ // Catalogue commun : réutiliser les packs pédagogiques publics chargés par index.html.
+ const lessons=new Map(window.__TIM_DATA.lessons.map(x=>[x.id,x]));
+ for(const pack of [window.TIM_MATHS_BIS_PACK,window.TIM_PHYSIQUE_PACK,window.TIM_ANGLAIS_PACK,window.TIM_SVT_PACK,window.TIM_HG_PACK,window.TIM_FR_PACK]){
+  for(const item of pack?.lessons||[])if(item?.id&&!lessons.has(item.id))lessons.set(item.id,item);
  }
- if(Array.isArray(window.TIM_PHYSIQUE_PACK?.lessons)){
-  const existing=new Set(window.__TIM_DATA.lessons.map(x=>x.id));
-  window.__TIM_DATA={...window.__TIM_DATA,lessons:[...window.__TIM_DATA.lessons,...window.TIM_PHYSIQUE_PACK.lessons.filter(x=>!existing.has(x.id))]};
- }
+ window.__TIM_DATA={...window.__TIM_DATA,lessons:[...lessons.values()]};
  // Defense in depth: optional exercise packs must never expose answer keys to guests.
  const hidden=new Set(['right','also','why','expected','answer','answers','answerKey','answerKeys','solution','solutions','correction','corrections','explanation','rubric']);
  const strip=value=>Array.isArray(value)?value.map(strip):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([key])=>!hidden.has(key)).map(([key,item])=>[key,strip(item)])):value;
  window.__TIM_DATA=strip(window.__TIM_DATA);
- // Le mode invité ne diffuse plus les anciennes leçons et exercices espagnols.
- if(window.TIM_SPANISH_ENT_EXACT){
-  const keep=x=>!String(x?.subject||'').toLowerCase().includes('espagnol');
-  window.__TIM_DATA={...window.__TIM_DATA,lessons:window.__TIM_DATA.lessons.filter(keep),exercises:window.__TIM_DATA.exercises.filter(keep)};
- }
-
+ // Conserver le catalogue espagnol public lorsque les originaux ENT privés
+ // ne sont pas accessibles à un visiteur. Aucun accès aux pièces privées.
  window.__TIM_BRIDGE={submit:async()=>{throw Error('Accès invité : aucune validation autorisée.');},refresh:async()=>[],notifyAlert:()=>{}};
  document.getElementById('access').hidden=true;document.body.classList.add('ready','guest-mode');
  document.getElementById('account-name').textContent='Mode invité · Lecture seule';
