@@ -213,7 +213,7 @@ async function parentReport(db,uid){
  const records=notes.map(x=>{
   const a=attemptById.get(x.id)||{},n=x.data||{};
   return {id:x.id,title:String(n.title||x.id),score:n.score??null,total:n.total??null,
-   needsReview:Boolean(n.needsReview),xp:a.xp??0,translationHelpCount:n.translationHelpCount??null,
+   submittedAt:a.submittedAt??n.submittedAt??null,needsReview:Boolean(n.needsReview),xp:a.xp??0,translationHelpCount:n.translationHelpCount??null,
    correctionStatus:a.correctionStatus==='released'?'released':'pending-parent',reviewChangeCount:n.reviewChangeCount??null};
  });
  return {attempts:records,pendingCorrections:records.filter(r=>r.correctionStatus!=='released').length};

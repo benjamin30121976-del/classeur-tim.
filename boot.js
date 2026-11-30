@@ -1608,7 +1608,7 @@ async function startSession(user){
    }
    // Le rapport du service ne renvoie pas la date de soumission : lire les
    // horodatages originaux, sans toucher aux tentatives ni aux notes.
-   if(releaseServiceAvailable){
+   if(releaseServiceAvailable&&attempts.some(item=>!item.submittedAt)){
     try{
      const savedAttempts=await getDocs(collection(db,'attempts'));
      const savedDates=new Map(savedAttempts.docs.map(d=>[d.id,d.data().submittedAt||null]));
