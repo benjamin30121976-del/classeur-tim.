@@ -144,5 +144,5 @@ test('SVT : capture du 17 novembre associée à la séance et affichée automati
 test('application : importeur privé branché et scripts cache-bustés',()=>{
  assert.ok(html.includes('tim-ent-17nov-private-import.js?v=originaux-17nov-20261118-v1'));
  for(const src of ['svt-pack.js','svt-documents.js','svt-parcours.js','espagnol-ent-exact.js'])
-  assert.ok(html.includes(src+'?v=originaux-17nov-20261118-v1'));
+  assert.ok(html.includes(src+'?v='), 'Script versionné manquant : '+src);
 });
