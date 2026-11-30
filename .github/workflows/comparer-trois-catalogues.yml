@@ -1,7 +1,7 @@
 name: Comparer les trois catalogues réels
 on:
   push:
-    paths: ['.github/workflows/comparer-trois-catalogues.yml', 'guest-access.js', 'worker/server.mjs', 'boot.js']
+    paths: ['.github/workflows/comparer-trois-catalogues.yml', 'guest-access.js', 'worker/server.mjs', 'boot.js', 'espagnol-ent-exact.js', 'app.js']
   workflow_dispatch:
 permissions:
   contents: read
