@@ -6,7 +6,7 @@ go.addEventListener('click',async()=>{
  if(window.__TIM_GUEST||document.body.classList.contains('ready'))return;
  let source;
  try{
-  const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(8000),body:JSON.stringify({action:'guestCourseCatalog'})});
+  const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(25000),body:JSON.stringify({action:'guestCourseCatalog'})});
   const {data}=await response.json();
   if(!response.ok||!Array.isArray(data?.content?.lessons)||!Array.isArray(data?.content?.exercises))throw Error('catalogue');
   const lessons=new Map(data.content.lessons.map(l=>[l.id,l]));
@@ -37,7 +37,7 @@ go.addEventListener('click',async()=>{
  // Defense in depth: optional exercise packs must never expose answer keys to guests.
  const hidden=new Set(['right','also','why','expected','answer','answers','answerKey','answerKeys','solution','solutions','correction','corrections','explanation','rubric']);
  const strip=value=>Array.isArray(value)?value.map(strip):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([key])=>!hidden.has(key)).map(([key,item])=>[key,strip(item)])):value;
- window.__TIM_DATA=strip(window.__TIM_DATA);
+ window.__TIM_DATA={...window.__TIM_DATA,exercises:strip(window.__TIM_DATA.exercises)};
  // Conserver le catalogue espagnol public lorsque les originaux ENT privés
  // ne sont pas accessibles à un visiteur. Aucun accès aux pièces privées.
  window.TIM_GUEST_QUESTIONS=async(id,host)=>{
