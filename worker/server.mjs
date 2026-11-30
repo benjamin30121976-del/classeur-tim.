@@ -315,7 +315,7 @@ async function courseContent(db,uid){
 }
 async function oldTrainingProgress(db,uid){
  if(uid!==TIM_UID&&uid!==PARENT_UID)throw new ApiFault(403,'forbidden');
- const list=await db.list('attempts',Number.MAX_SAFE_INTEGER);
+ const list=db.listIdRange?(await Promise.all([db.listIdRange('attempts','SPQ_L01_01','SPQ_L16'),db.listIdRange('attempts','SPW_L01_01','SPW_L16')])).flat():await db.list('attempts',Number.MAX_SAFE_INTEGER);
  const records=list.filter(x=>x.data?.authorUid===TIM_UID&&/^SP[QW]_L(?:0[1-9]|1[0-5])_0[1-5]$/.test(x.id));
  const attempts=await Promise.all(records.map(async x=>{
   const m=/^SP([QW])_(L\d\d)_0([1-5])$/.exec(x.id);

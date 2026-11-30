@@ -148,6 +148,16 @@ export async function firestore(env){
   }while(pageToken&&result.length<max);
   return result.slice(0,max);
  }
+ async function listIdRange(collectionName,start,end){
+  const field={fieldPath:'__name__'};
+  const filter=(op,id)=>({fieldFilter:{field,op,value:{referenceValue:docName(collectionName+'/'+id)}}});
+  const rows=await request('POST',':runQuery',{structuredQuery:{
+   from:[{collectionId:collectionName}],
+   where:{compositeFilter:{op:'AND',filters:[filter('GREATER_THAN_OR_EQUAL',start),filter('LESS_THAN',end)]}}
+  }});
+  if(!Array.isArray(rows))throw new ApiFault(502,'firestore-query-error');
+  return rows.filter(x=>x.document).map(x=>({id:x.document.name.split('/').pop(),data:fromDocument(x.document)}));
+ }
  async function transaction(){
   const res=await request('POST',':beginTransaction',{options:{readWrite:{}}});
   if(!res?.transaction)throw new ApiFault(502,'firestore-transaction-error');
@@ -158,7 +168,7 @@ export async function firestore(env){
   if(!res)throw new ApiFault(502,'firestore-commit-error');
   return res;
  }
- return {get,list,transaction,commit,docName,probe:()=>inspectFirestoreRead(token)};
+ return {get,list,listIdRange,transaction,commit,docName,probe:()=>inspectFirestoreRead(token)};
 }
 export function createWrite(path,data,transform=[]){
  return {update:asDocument(path,data),currentDocument:{exists:false},...(transform.length?{updateTransforms:transform}:{})};
