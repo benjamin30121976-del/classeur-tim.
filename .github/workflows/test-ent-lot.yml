@@ -125,6 +125,7 @@ jobs:
           NODE_PATH=/tmp/tim-ent-browser/node_modules node scripts/test-geometry-all-exercises-browser.cjs
           NODE_PATH=/tmp/tim-ent-browser/node_modules node tools/test/physics-graph-visual.cjs
           NODE_PATH=/tmp/tim-ent-browser/node_modules node tools/test/svt-reference-visual.cjs
+          NODE_PATH=/tmp/tim-ent-browser/node_modules node tools/test/fr-diagrams-visual.cjs
       - name: Bilan
         run: |
           echo 'Tests hors ligne : jamais de validation sur Tim, aucune modification de ses XP.' >> "$GITHUB_STEP_SUMMARY"

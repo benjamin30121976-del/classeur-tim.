@@ -21,6 +21,45 @@ function draw(type){
  const part=(tag,attr,text)=>{
   const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attr))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;svg.append(n);
  };
+ if(type==='participle'){
+  const label=(x,y,t,size=13,weight='normal')=>part('text',{x,y,'font-size':size,'font-weight':weight,'text-anchor':'middle',fill:'#254a62'},t);
+  const rect=(x,y,w,h,fill)=>part('rect',{x,y,width:w,height:h,rx:8,stroke:'#688da8','stroke-width':1.2,fill});
+  const link=(x1,y1,x2,y2)=>part('line',{x1,y1,x2,y2,stroke:'#688da8','stroke-width':1.6});
+  svg.setAttribute('viewBox','0 0 370 320');
+  svg.setAttribute('aria-label','Accord du participe passé : seul, avec être, ou avec avoir. Avec avoir, accord avec le COD avant le verbe, sinon invariable.');
+  rect(85,8,200,35,'#cae2ef');label(185,30,'Repère le participe passé',14,'bold');
+  link(185,43,185,56);link(64,56,306,56);
+  for(const [x,title,fill,lines] of [
+   [5,'Employé seul','#e0edce',['Accord avec','le nom qualifié']],
+   [126,'Avec être','#e0edce',['Accord avec','le sujet*']],
+   [247,'Avec avoir','#f4e1c8',['Cherche le COD','et sa position']]
+  ]){
+   link(x+59,56,x+59,69);rect(x,69,118,84,fill);label(x+59,91,title,13,'bold');
+   lines.forEach((t,i)=>label(x+59,113+i*18,t,12));
+  }
+  link(306,153,306,165);link(94,165,306,165);link(94,165,94,181);link(276,165,276,181);
+  rect(8,181,172,69,'#e0edce');rect(190,181,172,69,'#f4e1c8');
+  label(94,201,'COD avant',13,'bold');label(94,220,'Accord avec le COD',12);label(94,238,'La robe que tu as mise',11);
+  label(276,201,'COD après ou absent',13,'bold');label(276,220,'Pas d’accord',12);label(276,238,'Ils ont fini leurs devoirs',11);
+  label(185,278,'* Verbes non pronominaux.',12);label(185,297,'Les verbes pronominaux ont des règles particulières.',11);
+  p.append(svg);return p;
+ }
+ if(type==='times'){
+  svg.setAttribute('viewBox','0 0 370 220');
+  svg.setAttribute('aria-label','Deux chronologies : j’avais terminé avant il est arrivé ; tu auras fini avant tu pourras t’amuser.');
+  const text=(x,y,t,size=12,weight='normal')=>part('text',{x,y,'font-size':size,'font-weight':weight,'text-anchor':'middle',fill:'#254a62'},t);
+  function timeline(y,heading,first,firstT,second,secondT){
+   text(185,y,heading,14,'bold');
+   part('path',{d:'M25 '+(y+32)+' H345 M338 '+(y+26)+' L345 '+(y+32)+' L338 '+(y+38),stroke:'#416f84','stroke-width':2,fill:'none'});
+   for(const [x,a,t] of [[100,first,firstT],[270,second,secondT]]){
+    part('circle',{cx:x,cy:y+32,r:5,fill:'#416f84'});
+    text(x,y+54,a,12,'bold');text(x,y+70,t,11);
+   }
+  }
+  timeline(20,'Dans le passé','J’avais terminé','Plus-que-parfait','Il est arrivé','Passé composé');
+  timeline(128,'Dans le futur','Tu auras fini','Futur antérieur','Tu pourras t’amuser','Futur simple');
+  p.append(svg);return p;
+ }
  names.forEach((label,i)=>{
   const x=7+i*122;
   part('rect',{x,y:29,width:111,height:64,rx:11,stroke:'#688da8','stroke-width':1.2,fill:['#cae2ef','#deebcf','#f4e1c8'][i]});
