@@ -6,7 +6,7 @@ go.addEventListener('click',async()=>{
  if(window.__TIM_GUEST||document.body.classList.contains('ready'))return;
  let source;
  try{
-  const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action:'guestCourseCatalog'})});
+  const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(8000),body:JSON.stringify({action:'guestCourseCatalog'})});
   const {data}=await response.json();
   if(!response.ok||!Array.isArray(data?.content?.lessons)||!Array.isArray(data?.content?.exercises))throw Error('catalogue');
   const lessons=new Map(data.content.lessons.map(l=>[l.id,l]));
@@ -16,7 +16,7 @@ go.addEventListener('click',async()=>{
   for(const l of versions.filter(l=>l.replacesId).sort((a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||''))))lessons.set(l.replacesId,{...l,id:l.replacesId});
   for(const e of data.additions.exercises)exercises.set(e.id,e);
   source={...window.TIM_GUEST_DATA,lessons:[...lessons.values()],exercises:[...exercises.values()]};
- }catch(e){document.getElementById('access-status').textContent='Catalogue synchronisé indisponible. Réessaie plus tard.';return;}
+ }catch(e){source=window.TIM_GUEST_DATA; window.__TIM_GUEST_CATALOG_INCOMPLETE=true;}
 
  if(!source||!Array.isArray(source.lessons)||!source.lessons.length){document.getElementById('access-status').textContent='Le catalogue public est indisponible.';return;}
  window.__TIM_GUEST=true;window.__TIM_PARENT=false;
@@ -59,7 +59,7 @@ go.addEventListener('click',async()=>{
  };
  window.__TIM_BRIDGE={submit:async()=>{throw Error('Accès invité : aucune validation autorisée.');},refresh:async()=>[],notifyAlert:()=>{}};
  document.getElementById('access').hidden=true;document.body.classList.add('ready','guest-mode');
- document.getElementById('account-name').textContent='Mode invité · Lecture seule';
+ document.getElementById('account-name').textContent=window.__TIM_GUEST_CATALOG_INCOMPLETE?'Mode invité · Lecture seule · Catalogue hors synchronisation':'Mode invité · Lecture seule';
  document.querySelectorAll('[data-nav="parent"]').forEach(b=>b.hidden=true);
  document.getElementById('logout-button').textContent='Quitter la visite';
  document.getElementById('logout-button').onclick=()=>location.reload();
