@@ -1,0 +1,61 @@
+name: Comparer les trois catalogues réels
+on:
+  push:
+    paths: ['.github/workflows/comparer-trois-catalogues.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      P_EMAIL: ${{ secrets.TIM_PARENT_EMAIL }}
+      P_PASS: ${{ secrets.TIM_PARENT_PASSWORD }}
+      T_EMAIL: ${{ secrets.TIM_STUDENT_EMAIL }}
+      T_PASS: ${{ secrets.TIM_STUDENT_PASSWORD }}
+    steps:
+      - run: npm install playwright && npx playwright install --with-deps chromium
+      - name: Comparer les identifiants sans écriture
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            const results={};
+            try{
+              for(const [role,entry,email,pass] of [['invite','#guest-enter'],['parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS]]){
+                const ctx=await browser.newContext();
+                try{
+                  await ctx.route('**/*',async route=>{
+                    const req=route.request(),url=req.url(),method=req.method();
+                    if(method!=='GET'&&method!=='HEAD'){
+                      if(/firestore\.googleapis\.com/i.test(url)&&(/\/Write\/channel|documents:commit|documents:batchWrite/i.test(url)))return route.abort();
+                      if(/\/api\/tim(?:\?|$)/.test(url)){
+                        let action;try{action=JSON.parse(req.postData()).action}catch{}
+                        if(!/^(get[A-Z][a-zA-Z0-9]*|guestCourseCatalog|guestLessonQuestions)$/.test(action||''))return route.abort();
+                      }
+                    }
+                    return route.continue();
+                  });
+                  const page=await ctx.newPage();
+                  await page.goto('https://classeur-tim-v16.pages.dev/',{waitUntil:'domcontentloaded'});
+                  await page.locator(entry).click();
+                  if(email&&pass){await page.locator('#login-email').fill(email);await page.locator('#login-password').fill(pass);await page.locator('#login-button').click();}
+                  await page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,{},{timeout:90000});
+                  results[role]=await page.evaluate(()=>({lessons:window.__TIM_DATA.lessons.map(x=>({id:x.id,subject:x.subject||'Espagnol'})),exercises:window.__TIM_DATA.exercises.map(x=>({id:x.id,subject:x.subject||'Espagnol'}))}));
+                  console.log(role,results[role].lessons.length,'leçons',results[role].exercises.length,'exercices');
+                }catch(e){console.log(role,'catalogue inaccessible');}finally{await ctx.close();}
+              }
+              let ok=true;
+              for(const role of ['tim','invite'])for(const kind of ['lessons','exercises']){
+                if(!results.parent||!results[role]){ok=false;continue;}
+                const a=new Set(results.parent[kind].map(x=>x.id)),b=new Set(results[role][kind].map(x=>x.id));
+                const missing=[...a].filter(x=>!b.has(x)),extra=[...b].filter(x=>!a.has(x));
+                console.log(role,kind,'manquants',JSON.stringify(missing),'supplémentaires',JSON.stringify(extra));
+                if(missing.length||extra.length)ok=false;
+              }
+              if(!ok)process.exitCode=1;
+            }finally{await browser.close();}
+          })().catch(()=>{process.exitCode=1});
+          JS
