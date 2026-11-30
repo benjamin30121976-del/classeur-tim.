@@ -1,3 +1,4 @@
+import {nov12Evaluate} from '../espagnol-12nov-correction.mjs';
 /* School backend for Cloudflare Pages + Firebase Spark.
    Every action verifies a signed Firebase ID token, then enforces the Tim/Parent role.
    No answer key, credential or student grade is served to anonymous visitors. */
@@ -7,7 +8,7 @@ import {grade} from '../functions/grading.mjs';
 import {isSchoolHomework,schoolCorrectionNotBefore,schoolCorrectionIsOpen} from './school-homework-policy.mjs';
 import {authenticatedTimCourse} from './tim-course-cache.mjs';
 import {retrySchoolHomework,schoolHomeworkRetakeStatus} from './school-homework-retry.mjs';
-import {mathNov12ForParentImport} from '../maths-12nov-training.mjs';
+import {mathNov12ForParentImport,mathNov12Score} from '../maths-12nov-training.mjs';
 import {rawPoints,cappedPoints} from '../functions/xp.mjs';
 import {xpPeriodStart} from '../functions/xp-week-exception.mjs';
 import {buildMission,isMissionId,isMissionOpen} from '../functions/missions-v18.mjs';
@@ -1405,7 +1406,17 @@ async function parentCourseDocument(db,uid,payload){
  if(JSON.stringify(saved)!==raw)throw new ApiFault(409,'course-verification-failed');
  return {value:saved};
 }
+async function familyLegacyGrade(db,uid,payload){
+ if(uid!==PARENT_UID&&uid!==TIM_UID)throw new ApiFault(403,'forbidden');
+ const {id,answers,translationsUsed}=payload||{};
+ if(!Array.isArray(answers)||answers.length!==10)throw new ApiFault(400,'invalid-answers');
+ let report;
+ if(/^MTH12_0[1-3]$/.test(id)){const c=await courseContent(db,TIM_UID);const ex=[...c.additions.exercises,...c.content.exercises].find(x=>x.id===id);report=mathNov12Score(id,answers,ex);}
+ else if(/^ESE_L14_0[1-3]$/.test(id)&&Array.isArray(translationsUsed)&&translationsUsed.length===10)report=nov12Evaluate(id,answers,translationsUsed);
+ if(!report)throw new ApiFault(400,'invalid-answers');return report;
+}
 const ACTIONS={
+ familyLegacyGrade,
  parentCourseDocument,
   getFirestoreReadDiagnostics:getFirestoreReadDiagnostics,
   correctMathNov12Question10:correctMathNov12Question10,
