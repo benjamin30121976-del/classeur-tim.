@@ -240,7 +240,7 @@ async function releaseCorrection(db,uid,payload){
    Les devoirs nécessitant une correction humaine restent protégés. */
 async function releasedCorrections(db,uid){
  permitted(uid,'tim');
- const [attempts,releases]=await Promise.all([db.list('attempts',1000),db.list('releasedCorrections',1000)]);
+ const [attempts,releases]=await Promise.all([db.listEqual?db.listEqual('attempts','authorUid',uid):db.list('attempts',1000),db.listEqual?db.listEqual('releasedCorrections','released',true):db.list('releasedCorrections',1000)]);
  const allowed=new Set(releases.filter(x=>x.data?.released===true).map(x=>x.id));
  const today=parisDate(new Date());
  // Une ancienne autorisation « released » ne contourne jamais la date du devoir.

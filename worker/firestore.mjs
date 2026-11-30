@@ -148,6 +148,14 @@ export async function firestore(env){
   }while(pageToken&&result.length<max);
   return result.slice(0,max);
  }
+ async function listEqual(collectionName,fieldPath,value){
+  const rows=await request('POST',':runQuery',{structuredQuery:{
+   from:[{collectionId:collectionName}],
+   where:{fieldFilter:{field:{fieldPath},op:'EQUAL',value:toValue(value)}}
+  }});
+  if(!Array.isArray(rows))throw new ApiFault(502,'firestore-query-error');
+  return rows.filter(x=>x.document).map(x=>({id:x.document.name.split('/').pop(),data:fromDocument(x.document)}));
+ }
  async function listIdRange(collectionName,start,end){
   const field={fieldPath:'__name__'};
   const filter=(op,id)=>({fieldFilter:{field,op,value:{referenceValue:docName(collectionName+'/'+id)}}});
@@ -168,7 +176,7 @@ export async function firestore(env){
   if(!res)throw new ApiFault(502,'firestore-commit-error');
   return res;
  }
- return {get,list,listIdRange,transaction,commit,docName,probe:()=>inspectFirestoreRead(token)};
+ return {get,list,listEqual,listIdRange,transaction,commit,docName,probe:()=>inspectFirestoreRead(token)};
 }
 export function createWrite(path,data,transform=[]){
  return {update:asDocument(path,data),currentDocument:{exists:false},...(transform.length?{updateTransforms:transform}:{})};
