@@ -1,7 +1,7 @@
 name: Comparer les trois catalogues réels
 on:
   push:
-    paths: ['.github/workflows/comparer-trois-catalogues.yml']
+    paths: ['.github/workflows/comparer-trois-catalogues.yml', 'guest-access.js', 'worker/server.mjs', 'boot.js']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +16,7 @@ jobs:
       T_PASS: ${{ secrets.TIM_STUDENT_PASSWORD }}
     steps:
       - run: npm install playwright && npx playwright install --with-deps chromium
+      - run: sleep 60
       - name: Comparer les identifiants sans écriture
         run: |
           node <<'JS'
