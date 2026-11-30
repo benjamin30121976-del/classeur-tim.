@@ -16,7 +16,11 @@ go.addEventListener('click',async()=>{
  for(const pack of [window.TIM_MATHS_BIS_PACK,window.TIM_PHYSIQUE_PACK,window.TIM_ANGLAIS_PACK,window.TIM_SVT_PACK,window.TIM_HG_PACK,window.TIM_FR_PACK]){
   for(const item of pack?.lessons||[])if(item?.id&&!lessons.has(item.id))lessons.set(item.id,item);
  }
- window.__TIM_DATA={...window.__TIM_DATA,lessons:[...lessons.values()]};
+ const exercises=new Map(window.__TIM_DATA.exercises.map(x=>[x.id,x]));
+ for(const pack of [window.__TIM_MORE_PACK,window.TIM_MATHS_BIS_PACK,window.TIM_PHYSIQUE_PACK,window.TIM_ANGLAIS_PACK,window.TIM_SVT_PACK,window.TIM_HG_PACK,window.TIM_FR_PACK]){
+  for(const item of pack?.exercises||[])if(item?.id&&Array.isArray(item.questions)&&!exercises.has(item.id))exercises.set(item.id,item);
+ }
+ window.__TIM_DATA={...window.__TIM_DATA,lessons:[...lessons.values()],exercises:[...exercises.values()]};
  // Defense in depth: optional exercise packs must never expose answer keys to guests.
  const hidden=new Set(['right','also','why','expected','answer','answers','answerKey','answerKeys','solution','solutions','correction','corrections','explanation','rubric']);
  const strip=value=>Array.isArray(value)?value.map(strip):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([key])=>!hidden.has(key)).map(([key,item])=>[key,strip(item)])):value;
@@ -33,9 +37,9 @@ go.addEventListener('click',async()=>{
    host.replaceChildren(make('h3',task.title||'Questionnaire'),make('p',task.questions.length+' questions · consultation sans note ni XP'));
    task.questions.forEach((q,i)=>{
     const block=make('section','');block.className='panel';
-    block.append(make('h4','Question '+(i+1)),make('p',q.prompt||q.q||q.question||q.text||''));
+    block.append(make('h4','Question '+(i+1)),make('p',q.prompt||q.q||q.question||q.text||q.statement||q.enonce||''));
     const choices=q.choices||q.options;
-    if(Array.isArray(choices)){const list=make('ol','');choices.forEach(c=>list.append(make('li',c)));block.append(list);}
+    if(Array.isArray(choices)){const list=make('ol','');choices.forEach(c=>list.append(make('li',typeof c==='object'&&c!==null?(c.label??c.text??c.value??''):c)));block.append(list);}
     host.append(block);
    });
   }catch(e){host.textContent='Impossible de charger le questionnaire. Réessaie plus tard.';}
