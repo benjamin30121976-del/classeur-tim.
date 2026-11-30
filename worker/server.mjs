@@ -1420,7 +1420,7 @@ async function familyLegacyGrade(db,uid,payload){
 }
 async function familySpanishLegacyTask(db,uid,payload){
  if(uid!==TIM_UID&&uid!==PARENT_UID)throw new ApiFault(403,'forbidden');
- const task=buildSpanishTasks(payload.id,SPANISH_COURSE);if(!task)throw new ApiFault(404,'exercise-not-found');return {...task,questions:task.questions.map(({type,prompt,choices,source})=>({type,prompt,choices,source}))};
+ const task=buildSpanishTasks(payload.id,SPANISH_COURSE);if(!task)throw new ApiFault(404,'exercise-not-found');return uid===PARENT_UID?task:{...task,questions:task.questions.map(({type,prompt,choices})=>({type,prompt,choices}))};
 }
 async function familySpanishLegacyReview(db,uid,payload){
  if(uid!==TIM_UID&&uid!==PARENT_UID)throw new ApiFault(403,'forbidden');
