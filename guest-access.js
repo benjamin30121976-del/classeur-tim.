@@ -11,11 +11,11 @@ go.addEventListener('click',async()=>{
   if(!response.ok||!Array.isArray(data?.content?.lessons)||!Array.isArray(data?.content?.exercises))throw Error('catalogue');
   const lessons=new Map(data.content.lessons.map(l=>[l.id,l]));
   const exercises=new Map(data.content.exercises.map(e=>[e.id,e]));
-  const versions=data.additions.lessons;
+  const versions=data.additions.lessons.filter(l=>l?.id&&Array.isArray(l.blocks));
   for(const l of versions.filter(l=>!l.replacesId))lessons.set(l.id,l);
-  for(const l of versions.filter(l=>l.replacesId).sort((a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||''))))lessons.set(l.replacesId,{...l,id:l.replacesId});
-  for(const e of data.additions.exercises)exercises.set(e.id,e);
-  source={...window.TIM_GUEST_DATA,lessons:[...lessons.values()],exercises:[...exercises.values()]};
+  for(const l of versions.filter(l=>l.replacesId).sort((a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||'')))){if(/^[A-Za-z][A-Za-z0-9_-]{1,35}$/.test(l.replacesId))lessons.set(l.replacesId,{...l,id:l.replacesId,revisionId:l.id});}
+  for(const e of data.additions.exercises)if(e?.id&&Array.isArray(e.questions))exercises.set(e.id,e);
+  source={lessons:[...lessons.values()],exercises:[...exercises.values()]};
  }catch(e){document.getElementById('access-status').textContent='Catalogue complet momentanément indisponible. Réessaie dans quelques instants.';return;}
 
  if(!source||!Array.isArray(source.lessons)||!source.lessons.length){document.getElementById('access-status').textContent='Le catalogue public est indisponible.';return;}
