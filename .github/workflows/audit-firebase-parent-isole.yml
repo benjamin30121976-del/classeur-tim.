@@ -49,24 +49,36 @@ jobs:
                 counts.parentUid=getAuth(getApp()).currentUser?.uid==='BPEuNAhHVyX8ewQ2I54s56m11vj1';
                 for(const name of ['content','lessons','exercises']) {try{counts[name]=name==='content'?(await getDocFromServer(doc(db,'content','main'))).exists():(await getDocsFromServer(collection(db,name))).size;}catch(e){counts[name]=e.code;}}
                 console.log('READ CHECK '+JSON.stringify(counts));
-                const id='__audit_parent_'+crypto.randomUUID(),ref=doc(db,'lessons',id);
-                try{if((await getDocFromServer(ref)).exists())throw Error('collision');}catch(e){throw Error('PRECHECK lessons: '+e.code); }
-                let written=false,read=false,removed=false;
-                try {
-                  await setDoc(ref,{audit:true,nonce:id,id,title:'Audit temporaire',subject:'Audit',kind:'audit'});written=true;
-                  read=(await getDocFromServer(ref)).data()?.nonce===id;
-                } finally {
-                  if(written){await deleteDoc(ref);removed=!(await getDocFromServer(ref)).exists();}
+                const {runTransaction,updateDoc}=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js');
+                const results={};
+                for(const name of ['lessons','exercises']){
+                  const id='Audit'+crypto.randomUUID().replaceAll('-','').slice(0,24);
+                  const ref=doc(db,name,id);
+                  const title='Audit technique temporaire';
+                  const payload={id,title,audit:true,publishedAt:new Date().toISOString()};
+                  const out={id};results[name]=out;
+                  let stage='precheck',written=false;
+                  try{
+                    if((await getDocFromServer(ref)).exists())throw Error('collision');
+                    stage='create';
+                    await runTransaction(db,async tx=>{if((await tx.get(ref)).exists())throw Error('collision');tx.set(ref,{id,title,payloadJson:JSON.stringify(payload)});});
+                    written=true;out.create=true;
+                    stage='read';out.read=JSON.parse((await getDocFromServer(ref)).data().payloadJson).id===id;
+                    stage='update';await updateDoc(ref,{payloadJson:JSON.stringify({...payload,revision:2})});out.update=JSON.parse((await getDocFromServer(ref)).data().payloadJson).revision===2;
+                  }catch(e){out.error=stage+': '+(e.code||e.message);}
+                  finally{if(written){try{await deleteDoc(ref);out.removed=!(await getDocFromServer(ref)).exists();}catch(e){out.cleanup=e.code||e.message;}}}
+                  console.log('READ CHECK '+JSON.stringify({name,...out}));
                 }
-                return {counts,written,read,removed};
+                return {counts,results};
               });
-              console.log(JSON.stringify(result));assert(result.written&&result.read&&result.removed);
+              console.log(JSON.stringify(result));const passed=Object.values(result.results).every(x=>x.create&&x.read&&x.update&&x.removed);
               for(const [entry,role] of [['#tim-enter','STUDENT'],['#guest-enter','GUEST']]){
                 const q=await b.newPage();await q.goto('https://classeur-tim-v16.pages.dev/',{waitUntil:'domcontentloaded'});await q.locator(entry).click();
                 if(role==='STUDENT'){await q.locator('#login-email').fill(process.env.TIM_STUDENT_EMAIL);await q.locator('#login-password').fill(process.env.TIM_STUDENT_PASSWORD);await q.locator('#login-button').click();}
                 await q.waitForFunction(r=>document.body.classList.contains('ready')&&!!window.__TIM_DATA?.lessons?.length&&(r==='GUEST'?window.__TIM_GUEST===true:window.__TIM_GUEST!==true&&window.__TIM_PARENT===false&&window.__TIM_READONLY_FALLBACK!==true),role,{timeout:60000});
                 console.log(role+' OK');await q.close();
               }
+            assert(passed,'CRUD incomplete');
             }finally{await b.close();}
           })().catch(e=>{console.error(String(e.message).slice(0,180));process.exitCode=1});
           NODE
