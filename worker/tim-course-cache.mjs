@@ -1,6 +1,6 @@
 /* Cache éphémère du catalogue COMPLET de Tim, uniquement APRÈS vérification
- * du jeton Firebase par le serveur. Ce cache ne contient ni copie, ni note,
- * ni corrigé, ni XP. Aucun catalogue Invité ne peut le remplir.
+ * du jeton Firebase ou via la projection publique du catalogue. Ce cache ne contient ni copie, ni note,
+ * ni corrigé, ni XP. Seul le chargeur serveur peut le remplir.
  *
  * Durée de fraîcheur : 15 minutes, afin de réduire les lectures Firestore répétitives.
  * L'absence de cache + quota épuisé reste une indisponibilité explicite :
@@ -12,6 +12,7 @@ export const TIM_COURSE_CACHE_SECONDS=900;
 // Cache en mémoire de l'instance du Worker, jamais le cache CDN partagé.
 // Les cours privés n'ont ainsi aucun point d'accès HTTP caché ni clé publique.
 const entries=new Map();
+const inFlight=new Map();
 const privateMemoryCache={
  async match(key){const item=entries.get(key.url);return item?new Response(item):null;},
  async put(key,response){
@@ -50,7 +51,10 @@ export async function authenticatedTimCourse(uid,request,loader,options={}){
    }
   }catch{ /* Aucun échec de cache ne devient une erreur de connexion. */ }
  }
- // N'accéder à Firestore que si aucune copie complète récente n'existe.
+ // Mutualiser les chargements simultanés sur une même instance.
+ const flightKey=cache===privateMemoryCache?key.url:null;
+ if(flightKey&&inFlight.has(flightKey))return inFlight.get(flightKey);
+ const load=async()=>{
  let value;
  try{value=await loader();}catch(error){
   if(cache&&key&&error?.status===503){
@@ -70,4 +74,9 @@ export async function authenticatedTimCourse(uid,request,loader,options={}){
   }catch{ /* La réponse complète reste utilisable sans cache. */ }
  }
  return value;
+ };
+ if(!flightKey)return load();
+ const pending=load();
+ inFlight.set(flightKey,pending);
+ try{return await pending;}finally{if(inFlight.get(flightKey)===pending)inFlight.delete(flightKey);}
 }
