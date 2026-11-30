@@ -1441,6 +1441,20 @@ export async function handleRequest(request,env){
   if(request.method!=='POST')throw new ApiFault(405,'method-not-allowed');
   checkOrigin(request);
   if(Number(request.headers.get('Content-Length')||0)>70000)throw new ApiFault(413,'too-large');
+  // Lecture publique strictement limitée aux énoncés des banques pédagogiques.
+  if(!request.headers.get('Authorization')){
+   const input=await request.json().catch(()=>null);
+   if(input?.action!=='guestLessonQuestions')throw new ApiFault(403,'forbidden');
+   const id=input.payload?.id;
+   if(!validId(id))throw new ApiFault(400,'invalid-exercise');
+   let task;
+   for(const [valid,read] of [[physicsTrainingId,physicsPublicTask],[englishTrainingId,englishPublicTask],[svtTrainingId,svtPublicTask],[hgTrainingId,hgPublicTask],[frTrainingId,frPublicTask],[spanishEntTrainingId,spanishEntPublicTask],[mathEntId,mathEntPublicTask],[physicsEntId,physicsEntPublicTask]]){
+    if(valid(id)){task=read(id);break;}
+   }
+   if(!task&&mathId(id))task=await mathPublicTaskPrivate(env,id,await firestore(env));
+   if(!task||!Array.isArray(task.questions))throw new ApiFault(404,'exercise-not-found');
+   return respond({data:{task:sanitize(task)}});
+  }
   const uid=await verifyFirebaseToken(request.headers.get('Authorization'));
   let data;
   try{data=await request.json();}catch{throw new ApiFault(400,'invalid-json');}
