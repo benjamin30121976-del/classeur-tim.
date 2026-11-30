@@ -1418,7 +1418,7 @@ async function familyLegacyGrade(db,uid,payload){
  if(uid===TIM_UID){const attempt=await db.get('attempts/'+id);if(!attempt||attempt.authorUid!==uid||!schoolCorrectionIsOpen(attempt,parisDate(new Date())))throw new ApiFault(403,'correction-locked');}
  if(!Array.isArray(answers)||answers.length!==10)throw new ApiFault(400,'invalid-answers');
  let report;
- if(/^MTH12_0[1-3]$/.test(id)){const c=await courseContent(db,TIM_UID);const ex=[...c.additions.exercises,...c.content.exercises].find(x=>x.id===id);report=mathNov12Score(id,answers,ex);}
+ if(/^MTH12_0[1-3]$/.test(id)){let ex=await db.get('exercises/'+id);if(!ex){const main=await db.get('content/main');ex=main?.exercises?.find(x=>x.id===id);}report=mathNov12Score(id,answers,ex);}
  else if(/^ESE_L14_0[1-3]$/.test(id)&&Array.isArray(translationsUsed)&&translationsUsed.length===10)report=nov12Evaluate(id,answers,translationsUsed);
  if(!report)throw new ApiFault(400,'invalid-answers');return report;
 }
