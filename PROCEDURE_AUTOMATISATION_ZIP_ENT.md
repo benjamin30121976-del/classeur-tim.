@@ -250,3 +250,9 @@ La règle précédente « tentative unique » ne s'applique plus aux **devoirs s
 - Branche de travail, révision c9c3c1a0bb95b107bfe4317eebe52e85ff573df6, pipeline 46326578206 réussi : 138 tests de correction/barème, ateliers de rédaction libres associés aux 15 titres de BIS testés sur téléphone et ordinateur, schéma de réaction contrôlé (4 H et 2 O de chaque côté). La comparaison des nombres du lot ENT conserve les décimales : 0,5, 0.5, 1/2 sont équivalents ; 05 et 5 ne le sont pas. Aucun recalcul d'ancienne copie.
 - Les reformulations d’énoncés utilisent des correspondances exactes, sans déplacement des choix. Les ateliers ne sont pas notés, ne stockent pas les réponses et ne génèrent pas d’XP. Les tests des titres simulés ne prouvent pas le rattachement exhaustif des ateliers dans le compte réel après publication.
 - Ne pas confondre validation automatisée avec relecture exhaustive des 161 leçons et des banques historiques. Corrections complémentaires non publiées à cette date.
+
+## Relecture historique — 30 novembre 2026
+
+- Géométrie : révision `daba9ebfdc4bace9a1edfe853bf53cf9b846c696` transférée sur main ; pipeline de branche 46331038053 et pipeline main 46331378385 réussis. Triangles rectangles non nommés, longueurs, diagonales et segments inversés testés sur mobile et bureau. L'inspection authentifiée de cette révision n'est pas attestée (contrôle de code seulement).
+- Anglais : révision `665c651a9399660a85f975e836846383063284a5`, pipeline 46331435914 réussi, 140 tests dont le contrôle des 120 questions historiques et des variantes grammaticales. Les choix et indices de QCM restent inchangés ; aucune ancienne copie n'est recalculée. Nouvelle révision encore sur branche de travail.
+- La relecture sémantique exhaustive de toutes les banques et l'écoute audio physique ne sont pas démontrées par ces tests.

@@ -209,13 +209,19 @@ function thales(i,mode){
 }
 const METHODS=[
  ['Un triangle est rectangle et deux côtés sont connus. Quel outil calcule le troisième ?','Théorème de Pythagore'],
- ['Trois côtés sont connus mais aucun angle droit n’est indiqué. Quel outil permet de tester si le triangle est rectangle ?','Réciproque de Pythagore'],
+ ['Les carrés des longueurs vérifient l’égalité de Pythagore, mais aucun angle droit n’est indiqué. Quel outil permet de prouver que le triangle est rectangle ?','Réciproque de Pythagore'],
  ['Dans deux triangles, des points sont alignés et les segments correspondants sont parallèles. Quel outil permet de calculer les longueurs ?','Théorème de Thalès'],
  ['Les trois côtés d’un triangle ne vérifient pas l’égalité de Pythagore. Quelle méthode prouve qu’il n’est pas rectangle ?','Contraposée de Pythagore']
 ];
 function method(i){
  const [prompt,good]=METHODS[i%4],all=METHODS.map(x=>x[1]),others=all.filter(x=>x!==good);
- return Q(prompt,good,others,'On choisit « '+good+' » car ses conditions correspondent aux données de l’énoncé.');
+ const explanations=[
+  'Le triangle est déjà rectangle et deux longueurs sont connues. Le théorème direct de Pythagore relie les carrés des trois côtés : hypoténuse² = côté₁² + côté₂². Il permet de calculer la longueur manquante.',
+  'L’égalité est vérifiée pour le carré du plus grand côté et la somme des carrés des deux autres. La réciproque de Pythagore prouve donc que le triangle est rectangle. La contraposée est réservée au cas où ces valeurs diffèrent.',
+  'Les alignements et le parallélisme sont donnés : le théorème de Thalès permet d’écrire les rapports égaux des côtés correspondants, puis de calculer la longueur inconnue.',
+  'Le carré du plus grand côté est différent de la somme des carrés des deux autres. D’après la contraposée du théorème de Pythagore, le triangle n’est pas rectangle.'
+ ];
+ return Q(prompt,good,others,explanations[i%4]);
 }
 function area(i){
  const a=4+i,b=6+i,k=a*b/2;
