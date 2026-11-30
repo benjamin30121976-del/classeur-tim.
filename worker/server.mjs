@@ -1410,6 +1410,8 @@ async function parentCourseDocument(db,uid,payload){
 async function familyLegacyGrade(db,uid,payload){
  if(uid!==PARENT_UID&&uid!==TIM_UID)throw new ApiFault(403,'forbidden');
  const {id,answers,translationsUsed}=payload||{};
+ if(!validId(id))throw new ApiFault(400,'invalid-exercise');
+ if(uid===TIM_UID){const attempt=await db.get('attempts/'+id);if(!attempt||attempt.authorUid!==uid||!schoolCorrectionIsOpen(attempt,parisDate(new Date())))throw new ApiFault(403,'correction-locked');}
  if(!Array.isArray(answers)||answers.length!==10)throw new ApiFault(400,'invalid-answers');
  let report;
  if(/^MTH12_0[1-3]$/.test(id)){const c=await courseContent(db,TIM_UID);const ex=[...c.additions.exercises,...c.content.exercises].find(x=>x.id===id);report=mathNov12Score(id,answers,ex);}
@@ -1418,10 +1420,17 @@ async function familyLegacyGrade(db,uid,payload){
 }
 async function familySpanishLegacyTask(db,uid,payload){
  if(uid!==TIM_UID&&uid!==PARENT_UID)throw new ApiFault(403,'forbidden');
- const task=buildSpanishTasks(payload.id,SPANISH_COURSE);if(!task)throw new ApiFault(404,'exercise-not-found');return task;
+ const task=buildSpanishTasks(payload.id,SPANISH_COURSE);if(!task)throw new ApiFault(404,'exercise-not-found');return {...task,questions:task.questions.map(({type,prompt,choices,source})=>({type,prompt,choices,source}))};
+}
+async function familySpanishLegacyReview(db,uid,payload){
+ if(uid!==TIM_UID&&uid!==PARENT_UID)throw new ApiFault(403,'forbidden');
+ const task=buildSpanishTasks(payload.id,SPANISH_COURSE);if(!task)throw new ApiFault(404,'exercise-not-found');
+ if(uid===TIM_UID){const a=await db.get('attempts/'+payload.id);if(!a||a.authorUid!==uid||!schoolCorrectionIsOpen(a,parisDate(new Date())))throw new ApiFault(403,'correction-locked');}
+ return evaluateSpanishTask(task,payload.answers);
 }
 const ACTIONS={
  familySpanishLegacyTask,
+ familySpanishLegacyReview,
  familyLegacyGrade,
  parentCourseDocument,
   getFirestoreReadDiagnostics:getFirestoreReadDiagnostics,
