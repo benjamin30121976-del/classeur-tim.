@@ -106,9 +106,14 @@ export async function isFirestoreQuotaResponse(response){
  }catch{return false;}
 }
 
+let quotaBlockedUntil=0;
+function checkQuotaCooldown(){if(Date.now()<quotaBlockedUntil)throw new ApiFault(503,'firestore-limit-429');}
+function quotaFailure(code){quotaBlockedUntil=Date.now()+60000;throw new ApiFault(503,code);}
 export async function firestore(env){
+ checkQuotaCooldown();
  const token=await getFirestoreAccessToken(env);
  async function request(method,endpoint,body,transaction){
+  checkQuotaCooldown();
   const url=new URL(dbRoot+endpoint);
   if(transaction)url.searchParams.set('transaction',transaction);
   const response=await fetch(url,{method,headers:{
@@ -116,8 +121,8 @@ export async function firestore(env){
   },...(body?{body:JSON.stringify(body)}:{})});
   if(response.status===404)return null;
   if(!response.ok){
-   if(response.status===429)throw new ApiFault(503,'firestore-limit-429');
-   if(await isFirestoreQuotaResponse(response))throw new ApiFault(503,'firestore-quota-exceeded');
+   if(response.status===429)quotaFailure('firestore-limit-429');
+   if(await isFirestoreQuotaResponse(response))quotaFailure('firestore-quota-exceeded');
     if(response.status===409)throw new ApiFault(409,'already-exists');
    if(response.status===403)throw new ApiFault(503,'firestore-service-permission');
    throw new ApiFault(502,'firestore-service-error');
@@ -134,10 +139,11 @@ export async function firestore(env){
    const url=new URL(dbRoot+'/'+collectionName);
    url.searchParams.set('pageSize',String(limit));
    if(pageToken)url.searchParams.set('pageToken',pageToken);
+   checkQuotaCooldown();
    const resp=await fetch(url,{headers:{Authorization:'Bearer '+token}});
    if(!resp.ok){
-     if(resp.status===429)throw new ApiFault(503,'firestore-limit-429');
-     if(await isFirestoreQuotaResponse(resp))throw new ApiFault(503,'firestore-quota-exceeded');
+     if(resp.status===429)quotaFailure('firestore-limit-429');
+     if(await isFirestoreQuotaResponse(resp))quotaFailure('firestore-quota-exceeded');
      throw new ApiFault(502,'firestore-list-error');
     }
    const data=await resp.json();
