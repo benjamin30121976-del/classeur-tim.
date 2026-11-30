@@ -34,7 +34,7 @@ jobs:
           async function call(token,action,payload){
             for(let i=0;i<5;i++){
               const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action,payload})});
-              const body=await r.json();console.log(action,'HTTP',r.status);
+              const body=await r.json();console.log(action,'HTTP',r.status,body.error||'');
               if(r.status!==503||i===4)return {status:r.status,data:body.data};
               await new Promise(resolve=>setTimeout(resolve,10000));
             }
@@ -47,6 +47,7 @@ jobs:
           assert.equal(tim.status,200);assert.equal(tim.data.questions.length,10);assert.ok(tim.data.questions.every(q=>!('answer' in q)&&!('correctIndex' in q)));
           const review=await call(p,'familySpanishLegacyReview',{id,answers});
           assert.equal(review.status,200);assert.equal(review.data.items.length,10);
+          const diagnostic=await call(p,'getFirestoreReadDiagnostics',{});console.log('Diagnostic lecture',JSON.stringify(diagnostic.data));
           const progress=await call(t,'getSpanishTrainingProgress',{});
           assert.equal(progress.status,200);
           const used=new Set((progress.data.attempts||[]).map(a=>a.id));
