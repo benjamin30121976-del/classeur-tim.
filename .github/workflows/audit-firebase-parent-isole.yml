@@ -43,14 +43,26 @@ jobs:
                 const {getAuth}=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js');
                 const {getFirestore,doc,getDocFromServer}=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js');
                 const token=await getAuth(getApp()).currentUser.getIdToken();
-                const call=async action=>{const response=await fetch('/api/tim',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action})});return {http:response.status,body:await response.json()};};
-                const retired=await call('cleanupAudit20261130');
-                const audit=await call('parentStorageAudit');
-                const db=getFirestore(getApp());
-                const absent=await Promise.all([['lessons','AuditStorage20261130Lesson'],['exercises','AuditStorage20261130Exercise']].map(async ([c,id])=>!(await getDocFromServer(doc(db,c,id))).exists()));
-                return {retired,audit,absent};
+                const call=async payload=>{const response=await fetch('/api/tim',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'parentCourseDocument',payload})});const body=await response.json();if(!response.ok)throw Error(payload.operation+': '+body.error);return body.data;};
+                const results=[];
+                for(const collection of ['lessons','exercises']){
+                  const id='AuditPermanent'+crypto.randomUUID().replaceAll('-','').slice(0,16);
+                  const value={id,title:'Audit temporaire',audit:true,...(collection==='lessons'?{blocks:[],help:'Audit'}:{category:'training',questions:[{type:'text',q:'Audit',right:'Audit'}]})};
+                  const base={collection,id};let current;
+                  try{
+                    current=(await call({...base,operation:'create',value})).value;
+                    const read=(await call({...base,operation:'read'})).value;
+                    if(JSON.stringify(read)!==JSON.stringify(current))throw Error('read mismatch');
+                    current=(await call({...base,operation:'update',expected:JSON.stringify(current),value:{...value,title:'Audit modifié'}})).value;
+                    if(current.title!=='Audit modifié')throw Error('update mismatch');
+                    results.push({collection,create:true,read:true,update:true});
+                  }finally{
+                    if(current){await call({...base,operation:'delete',expected:JSON.stringify(current),confirm:id});const db=getFirestore(getApp());if((await getDocFromServer(doc(db,collection,id))).exists())throw Error('delete mismatch');if(results.at(-1)?.collection===collection)results.at(-1).removed=true;}
+                  }
+                }
+                return results;
               });
-              console.log('STORAGE AUDIT '+JSON.stringify(result));assert(result.retired.http===400&&result.audit.http===200&&result.audit.body.data.results.every(x=>x.create&&x.read&&x.update&&x.removed)&&result.absent.every(Boolean));
+              console.log('PERMANENT CRUD '+JSON.stringify(result));assert(result.length===2&&result.every(x=>x.create&&x.read&&x.update&&x.removed));
             }finally{await b.close();}
           })().catch(e=>{console.error(String(e.message).slice(0,180));process.exitCode=1});
           NODE
