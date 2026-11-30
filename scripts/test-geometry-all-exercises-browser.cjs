@@ -107,6 +107,24 @@ const pyth={id:'M26PYT1001',kind:'school',subject:'Mathématiques',title:'Archiv
    });
    assert.deepEqual(crossed,{opposite:true,aligned:true,parallel:true});
    console.log('OK '+device+' : Thalès croisé, alignement exact, A entre les points, parallélisme cohérent.');
+   const exact=await page.evaluate(()=>{
+    const render=(q,h='Pythagore')=>window.TIM_GEOMETRY_DIAGRAMS.renderPrompt(q,h);
+    const read=(q)=>{const f=render(q),svg=f.querySelector('svg');return {kind:f.dataset.diagramKind,labels:[...svg.querySelectorAll('text')].map(n=>n.textContent),right:!!svg.querySelector('path'),caption:f.querySelector('figcaption').textContent,diagonal:[...svg.querySelectorAll('line')].some(n=>n.getAttribute('stroke')==='#b96427')};};
+    return [
+     read('Dans un triangle rectangle, les deux côtés de l’angle droit mesurent 6 cm et 8 cm. Quelle est la longueur de l’hypoténuse ?'),
+     read('Dans un triangle rectangle, l’hypoténuse vaut 10 cm et un côté de l’angle droit 6 cm. Calcule l’autre côté.'),
+     read('Un rectangle mesure 5 m sur 12 m. Combien mesure sa diagonale ?'),
+     read('Un triangle a pour côtés 6, 7 et 8 cm. Est-il rectangle ?'),
+     read('Dans le triangle XYZ rectangle en Z, ZY = 6 cm et ZX = 8 cm. Calcule XY.')
+    ];
+   });
+   assert(exact[0].right&&exact[0].labels.includes('AB : 6 cm')&&exact[0].labels.includes('BC : 8 cm'));
+   assert(exact[1].right&&exact[1].labels.includes('AC : 10 cm')&&exact[1].labels.includes('AB : 6 cm'));
+   assert(exact[2].kind==='rectangle'&&exact[2].diagonal&&exact[2].labels.includes('5 m')&&exact[2].labels.includes('12 m'));
+   assert(!exact[3].right&&exact[3].labels.includes('AB : 6 cm')&&exact[3].labels.includes('BC : 7 cm')&&exact[3].labels.includes('AC : 8 cm'));
+   assert(exact[4].right&&exact[4].labels.includes('YZ : 6 cm')&&exact[4].labels.includes('XZ : 8 cm'));
+   console.log('OK '+device+' : triangles rectangles non nommés, mesures, diagonale de rectangle, absence de codage à démontrer et segments inversés.');
+
    const inventory=await page.evaluate(tasks=>tasks.map(t=>{
     const figures=t.questions.map(q=>!!window.TIM_GEOMETRY_DIAGRAMS.renderPrompt(q.prompt,t.hint));
     return {id:t.id,withFigure:figures.filter(Boolean).length,total:t.questions.length,

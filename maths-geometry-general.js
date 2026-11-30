@@ -42,7 +42,7 @@
  }
  function lengths(prompt){
   const found={},source=String(prompt||'');
-  const re=/\b(AM|AB|AN|AC|MN|BC|AD|AE|DE|DF|EF|CG|CD|DG|GH|HI|GI|IJ|IK|JK|JL|KL|MP|NP)\s*=\s*([0-9]+(?:[,.][0-9]+)?)\s*(cm|m)?/gi;
+  const re=/\b([A-Z]{2})\s*=\s*([0-9]+(?:[,.][0-9]+)?)(?:\s*(cm|m)\b)?/g;
   for(const m of source.matchAll(re)){
    // AM/AB=2/5 exprime un rapport, jamais une longueur AB=2.
    if(/^\s*\/\s*\d/.test(source.slice(m.index+m[0].length)))continue;
@@ -127,10 +127,27 @@
  }
  function triangle(prompt,context){
   const normalized=clean(prompt);
-  const letters=(/\btriangle\s+([A-Z]{3})\b/.exec(prompt)||/\b([A-Z]{3})\s+est\s+(?:un\s+)?triangle\b/.exec(prompt)||[])[1]||'ABC';
+  const named=(/\btriangle\s+([A-Z]{3})\b/.exec(prompt)||/\b([A-Z]{3})\s+est\s+(?:un\s+)?triangle\b/.exec(prompt)||[])[1];
+  const letters=named||'ABC';
   const [a,b,c]=letters.split('');
-  const right=(/rectangle\s+en\s+([A-Z])\b/i.exec(prompt)||[])[1]||'';
+  const explicit=(/rectangle\s+en\s+([A-Z])\b/i.exec(prompt)||[])[1]||'';
+  const right=[a,b,c].includes(explicit)?explicit:(!named&&/\btriangle\s+rectangle\b/i.test(prompt)?b:'');
   const data=lengths(prompt);
+  // Les segments AB et BA désignent la même longueur.
+  const reversed={};
+  for(const [k,v] of Object.entries(data))reversed[k[1]+k[0]]=v;
+  for(const [k,v] of Object.entries(reversed))if(!data[k])data[k]=v;
+  // Pour un triangle sans noms de sommets, les lettres sont des repères
+  // de dessin, et les nombres restent ceux de l'énoncé.
+  const number='([0-9]+(?:[,.][0-9]+)?)',unit='(cm|m)';
+  const pair=new RegExp('deux côtés (?:de l[’\\x27]angle droit|perpendiculaires)(?: de| mesurent)? '+number+'\\s*'+unit+'\\s+et\\s+'+number+'\\s*'+unit,'i').exec(prompt);
+  const hyp=new RegExp('hypoténuse (?:vaut|mesure) '+number+'\\s*'+unit+'\\s+et un côté de l[’\\x27]angle droit(?: mesure)? '+number+'\\s*'+unit,'i').exec(prompt);
+  const triple=new RegExp('(?:a pour côtés|de côtés|côtés (?:d[’\\x27]un triangle )?mesurent) '+number+'\\s*(?:cm|m)?\\s*,\\s*'+number+'\\s*(?:cm|m)?\\s+et\\s+'+number+'\\s*(cm|m)?','i').exec(prompt);
+  const set=(k,value,unit)=>{if(!data[k])data[k]={value,unit:unit||'',number:Number(value.replace(',','.'))};};
+  if(!named&&right===b&&pair){set(a+b,pair[1],pair[2]);set(b+c,pair[3],pair[4]);}
+  if(!named&&right===b&&hyp){set(a+c,hyp[1],hyp[2]);set(a+b,hyp[3],hyp[4]);}
+  if(!named&&triple){set(a+b,triple[1],triple[4]);set(b+c,triple[2],triple[4]);set(a+c,triple[3],triple[4]);}
+
   let p;
   if(right===a)p={ [a]:[74,250],[b]:[74,55],[c]:[334,250] };
   else if(right===b)p={ [a]:[74,55],[b]:[74,250],[c]:[334,250] };
@@ -149,7 +166,7 @@
     paint(svg,'path',{d:'M'+q[0]+','+(q[1]+dy*h)+' L'+(q[0]+dx*h)+','+(q[1]+dy*h)+' L'+(q[0]+dx*h)+','+q[1],
      fill:'none',stroke:'#bd6427','stroke-width':2.8});
    }
-   caption.textContent='L’angle droit en '+right+' est donné dans l’énoncé. Schéma non à l’échelle.';
+   caption.textContent=explicit?'L’angle droit en '+right+' est donné dans l’énoncé. Schéma non à l’échelle.':'Le triangle est rectangle d’après l’énoncé. Les lettres sont des repères ajoutés au dessin. Schéma non à l’échelle.';
   }else{
    caption.textContent='Aucun angle droit marqué : il faut vérifier les longueurs avant de conclure. Schéma non à l’échelle.';
   }
@@ -162,10 +179,12 @@
   const values=[...String(prompt||'').matchAll(/([0-9]+(?:[,.][0-9]+)?)\s*(cm|m)\b/gi)].slice(0,2);
   const {fig,svg,caption}=base('rectangle','Rectangle, longueur et largeur indiquées lorsqu’elles sont fournies');
   paint(svg,'rect',{x:67,y:67,width:256,height:174,rx:1,fill:'#e4f2fd',stroke:'#225c8e','stroke-width':4});
+  const diagonal=/\bdiagonale\b/i.test(prompt);
+  if(diagonal){segment(svg,[67,241],[323,67],'#b96427',3);}
   if(values.length===2){
    measure(svg,195,49,values[0][1]+' '+values[0][2]);
    measure(svg,351,149,values[1][1]+' '+values[1][2]);
-   caption.textContent='Les deux mesures reprises sont données dans l’énoncé. Ne confonds pas aire et périmètre.';
+   caption.textContent=diagonal?'La diagonale relie deux sommets opposés. Les côtés perpendiculaires sont donnés. Schéma non à l’échelle.':'Les deux mesures reprises sont données dans l’énoncé. Ne confonds pas aire et périmètre.';
   }else caption.textContent='Repère les quatre côtés du rectangle : deux longueurs et deux largeurs. Schéma non à l’échelle.';
   return fig;
  }
@@ -177,6 +196,7 @@
     (/thales|thal[eè]s/.test(h)&&/triangle|rapport|reciproque|segment|angles?|droites?|align|parallele|position|configuration|egalit|conclu|redaction|\babc\b|\bad\s*=|\bae\s*=|\bam\s*=|\ban\s*=/i.test(c))){
    return 'thales';
   }
+  if(/\brectangle\b/.test(c)&&/\bdiagonale\b/.test(c)&&!(/triangle rectangle/.test(c)))return 'rectangle';
   if(/pythagore|hypotenuse|triangle (?:[A-Z]{3} )?rectangle|nature du triangle|triangle .*cotes|triangle .*angles|diagonale/i.test(c)||
     (/pythagore|triangle rectangle|contraposee/.test(h)&&/triangle|longueur|perimetre|aire|rectangle|cotes?|hypotenuse|calcul|nature|carre du cote/i.test(c))){
    return 'triangle';
