@@ -4,12 +4,14 @@ const go=document.getElementById('guest-enter');
 if(!go)return;
 go.addEventListener('click',async()=>{
  if(window.__TIM_GUEST||document.body.classList.contains('ready'))return;
- let source;
+ let source,missionSource;
  try{
   const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(25000),body:JSON.stringify({action:'guestCourseCatalog'})});
   const {data}=await response.json();
   if(!response.ok||!Array.isArray(data?.content?.lessons)||!Array.isArray(data?.content?.exercises))throw Error('catalogue');
+  missionSource=data.content;
   const lessons=new Map(data.content.lessons.map(l=>[l.id,l]));
+  for(const l of window.TIM_MATHS_BIS_PACK?.lessons||[])if(!lessons.has(l.id))lessons.set(l.id,l);
   const exercises=new Map(data.content.exercises.map(e=>[e.id,e]));
   const versions=data.additions.lessons.filter(l=>l?.id&&Array.isArray(l.blocks));
   for(const l of versions.filter(l=>!l.replacesId))lessons.set(l.id,l);
@@ -21,19 +23,21 @@ go.addEventListener('click',async()=>{
  if(!source||!Array.isArray(source.lessons)||!source.lessons.length){document.getElementById('access-status').textContent='Le catalogue public est indisponible.';return;}
  window.__TIM_GUEST=true;window.__TIM_PARENT=false;
  const {setupMissions}=await import('./missions-v18.mjs');
- const plan=setupMissions(source,new Date(),window.TIM_SPANISH_EDU);window.__TIM_CHALLENGES=plan.meta;
- const base=window.TIM_APPLY_SPANISH_NOV05?.(source)||source;
- window.__TIM_DATA={...base,exercises:[...base.exercises,...plan.exercises]};window.__CLOUD_ATTEMPTS=[];
- // Catalogue commun : réutiliser les packs pédagogiques publics chargés par index.html.
- const lessons=new Map(window.__TIM_DATA.lessons.map(x=>[x.id,x]));
- for(const pack of [window.TIM_MORE_PACK,window.TIM_MATHS_BIS_PACK,window.TIM_PHYSIQUE_PACK,window.TIM_ANGLAIS_PACK,window.TIM_SVT_PACK,window.TIM_HG_PACK,window.TIM_FR_PACK]){
+ const missionInput=window.TIM_SPANISH_ENT_EXACT?{...missionSource,exercises:missionSource.exercises.filter(e=>!String(e.subject||'').toLowerCase().includes('espagnol'))}:missionSource;
+ const plan=setupMissions(missionInput,new Date(),window.TIM_SPANISH_EDU);window.__TIM_CHALLENGES=plan.meta;
+ let base=window.TIM_APPLY_SPANISH_NOV05?.(source)||source;
+ const retained=base.exercises.filter(x=>!/^DAY_20\d{6}(?:_\d{2})?$/.test(String(x.id||'')));
+ const ids=new Set(retained.map(x=>x.id));
+ base={...base,exercises:[...retained,...plan.exercises.filter(x=>!ids.has(x.id))]};
+ if(window.TIM_SPANISH_ENT_EXACT){
+  const notSpanish=x=>!String(x?.subject||'').toLowerCase().includes('espagnol');
+  base={...base,lessons:base.lessons.filter(x=>notSpanish(x)||x.id==='L14'||x.timEntBatch===true),
+   exercises:base.exercises.filter(x=>notSpanish(x)||/^ESE_L14_0[1-3]$/.test(String(x?.id||''))||x.timEntBatch===true)};
+ }
+ const lessons=new Map(base.lessons.map(x=>[x.id,x]));
+ for(const pack of [window.TIM_PHYSIQUE_PACK,window.TIM_ANGLAIS_PACK])
   for(const item of pack?.lessons||[])if(item?.id&&!lessons.has(item.id))lessons.set(item.id,item);
- }
- const exercises=new Map(window.__TIM_DATA.exercises.map(x=>[x.id,x]));
- for(const pack of [window.__TIM_MORE_PACK,window.TIM_MATHS_BIS_PACK,window.TIM_PHYSIQUE_PACK,window.TIM_ANGLAIS_PACK,window.TIM_SVT_PACK,window.TIM_HG_PACK,window.TIM_FR_PACK]){
-  for(const item of pack?.exercises||[])if(item?.id&&!exercises.has(item.id))exercises.set(item.id,item);
- }
- window.__TIM_DATA={...window.__TIM_DATA,lessons:[...lessons.values()],exercises:[...exercises.values()]};
+ window.__TIM_DATA={...base,lessons:[...lessons.values()]};window.__CLOUD_ATTEMPTS=[];
  // Defense in depth: optional exercise packs must never expose answer keys to guests.
  const hidden=new Set(['right','also','why','expected','answer','answers','answerKey','answerKeys','solution','solutions','correction','corrections','explanation','rubric']);
  const strip=value=>Array.isArray(value)?value.map(strip):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([key])=>!hidden.has(key)).map(([key,item])=>[key,strip(item)])):value;
