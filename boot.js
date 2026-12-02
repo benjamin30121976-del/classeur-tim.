@@ -4,6 +4,7 @@ import {getFirestore,doc,getDoc,setDoc,deleteDoc,collection,getDocs,query,where,
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-functions.js';
 import {initializeAppCheck,ReCaptchaV3Provider} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-app-check.js';
 import {makeAttachmentBridge} from './attachments.js';
+import {assembleCourse,browserCourseOptions} from './course-catalog.mjs?v=catalogue-commun-v1';
 import {setupMissions,isMissionId} from './missions-v18.mjs?v=defi-du-jour-20261110';
 
 // Only the two existing Firebase Authentication users are authorized.
@@ -158,22 +159,16 @@ function result(ex,values,submittedAt,policyVersion){
  return {id:ex.id,date:submittedAt?.toDate?.().toISOString()||new Date().toISOString(),title:ex.title,lesson:ex.lesson,
    score:graded.reduce((n,x)=>n+(typeof x.points==='number'?x.points:(x.correct?1:0)),0),total:graded.reduce((n,x)=>n+(typeof x.maxPoints==='number'?x.maxPoints:1),0),needsReview:graded.length===0,answers,policyVersion:policyVersion||0};
 }
-async function loadCourseAdditions(content){
- const [extraLessons,extraExercises]=await Promise.all([getDocs(collection(db,'lessons')),getDocs(collection(db,'exercises'))]);
- const syntheticId=id=>/^(TLM|TQM)(0[1-9]|1[0-7])$/.test(String(id));
- const lessons=new Map(content.lessons.filter(l=>!syntheticId(l.id)).map(l=>[l.id,l]));
- const exercises=new Map(content.exercises.filter(e=>!syntheticId(e.id)).map(e=>[e.id,e]));
- // Les révisions sont de nouveaux documents immuables : la règle CREATE existante suffit.
- // Le lecteur ne présente que la version la plus récente, sous l'identifiant de cours initial.
- const versions=[];
- extraLessons.forEach(d=>{if(syntheticId(d.id))return;const raw=d.data();const v=raw.payloadJson?JSON.parse(raw.payloadJson):decodeFromFirestore(raw);if(v.id===d.id && typeof v.title==='string' && Array.isArray(v.blocks))versions.push(v);});
- versions.filter(v=>!v.replacesId).forEach(v=>lessons.set(v.id,v));
- versions.filter(v=>v.replacesId).sort((a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||''))).forEach(v=>{
-  if(!/^[A-Za-z][A-Za-z0-9_-]{1,35}$/.test(v.replacesId))return;
-  lessons.set(v.replacesId,{...v,id:v.replacesId,revisionId:v.id});
+async function loadCourseAdditions(){
+ const [lessons,exercises]=await Promise.all([getDocs(collection(db,'lessons')),getDocs(collection(db,'exercises'))]);
+ const read=snapshot=>snapshot.docs.flatMap(d=>{
+  const raw=d.data();
+  try{
+   const item=raw.payloadJson?JSON.parse(raw.payloadJson):decodeFromFirestore(raw);
+   return item?.id===d.id?[item]:[];
+  }catch{return [];}
  });
- extraExercises.forEach(d=>{if(syntheticId(d.id))return;const raw=d.data();const v=raw.payloadJson?JSON.parse(raw.payloadJson):decodeFromFirestore(raw);if(v.id===d.id && typeof v.title==='string' && Array.isArray(v.questions))exercises.set(d.id,v);});
- return {...content,lessons:[...lessons.values()],exercises:[...exercises.values()]};
+ return {lessons:read(lessons),exercises:read(exercises)};
 }
 async function publishCoursePack(pack){
  if(activeUser?.uid!==PARENT_UID)throw Error('Réservé au parent.');
@@ -644,14 +639,10 @@ async function startSession(user){
   }
  }
  if(!Array.isArray(content.lessons)||!Array.isArray(content.exercises)){message('Le contenu du cours est incomplet.');return;}
- const missionSource=content; // référentiel identique à celui du serveur
- // V16 Cloudflare : 23 leçons BIS déjà disponibles, sans import manuel ni écrasement Firebase.
- const builtInBis=window.TIM_MATHS_BIS_PACK?.lessons||[];
- const knownLessonIds=new Set(content.lessons.map(l=>l.id));
- content={...content,lessons:[...content.lessons,...builtInBis.filter(l=>!knownLessonIds.has(l.id))]};
- if(isParent){try{content=await loadCourseAdditions(content);}catch(e){console.warn('Extensions indisponibles :',e);}}
- else if(serverAdditions){const l=new Map(content.lessons.map(x=>[x.id,x]));const e=new Map(content.exercises.map(x=>[x.id,x]));const versions=(serverAdditions.lessons||[]).filter(item=>item?.id&&Array.isArray(item.blocks));for(const item of versions.filter(x=>!x.replacesId))l.set(item.id,item);for(const item of versions.filter(x=>x.replacesId).sort((a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||'')))){if(/^[A-Za-z][A-Za-z0-9_-]{1,35}$/.test(item.replacesId))l.set(item.replacesId,{...item,id:item.replacesId,revisionId:item.id});}for(const item of serverAdditions.exercises||[])if(item?.id&&Array.isArray(item.questions))e.set(item.id,item);content={...content,lessons:[...l.values()],exercises:[...e.values()]};}
- content=window.TIM_APPLY_SPANISH_NOV05?.(content)||content;
+ if(isParent){
+  try{serverAdditions=await loadCourseAdditions();}
+  catch(e){message('Les cours et exercices complets ne peuvent pas être chargés. Réessaie dans quelques instants.');return;}
+ }
  const missionInput=window.TIM_SPANISH_ENT_EXACT?{...missionSource,exercises:missionSource.exercises.filter(e=>!String(e.subject||'').toLowerCase().includes('espagnol'))}:missionSource;
  const missionPlan=setupMissions(missionInput,new Date(),window.TIM_SPANISH_EDU);
  // Défis : cinq matières dès le 16 novembre, six avec histoire-géographie dès le 23, sept avec français dès le 30 sans modifier les défis précédents.
@@ -670,7 +661,7 @@ async function startSession(user){
         ex.questions?.length!==(ex.kind==='daily'?10:20)||
         ex.questions.some(q=>['right','also','why','answer','parts'].some(k=>Object.prototype.hasOwnProperty.call(q,k)))))
     throw Error('Défis mélangés incomplets.');
-   mixedChallengePlan=data.exercises;
+   mixedChallengePlan=data;
   }catch(error){console.warn('Défis mélangés indisponibles ; anciennes missions conservées :',error.message||error);}
  }
  // Conserver les défis espagnols en secours tant que la nouvelle banque n'est pas disponible.
@@ -692,59 +683,10 @@ async function startSession(user){
    mixedDaily=data.exercises;
   }catch(error){console.warn('Défis espagnols indisponibles ; anciens défis conservés :',error.message||error);}
  }
- // Défis rédigés à partir des nouveaux cours ENT, sans toucher aux anciens IDs.
- // La substitution ne se fait qu'avec un lot COMPLET et daté, jamais partiel.
- const publishedBeforeParisDay=(value,period)=>{
-   const when=new Date(value||'');
-   if(!Number.isFinite(when.getTime()))return false;
-   const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',
-      year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(when);
-   const take=x=>parts.find(p=>p.type===x)?.value;
-   return (take('year')+'-'+take('month')+'-'+take('day'))<period;
- };
- const batchFor=(kind,period)=>content.exercises.filter(e=>e.timEntBatch===true&&
-    e.kind===kind&&e.category==='challenge'&&e.period===period&&
-    e.questions?.length===(kind==='daily'?10:20)&&
-    publishedBeforeParisDay(e.publishedAt,period));
- const todayBatch=batchFor('daily',missionPlan.meta.today);
- const completeDaily=todayBatch.length===3&&new Set(todayBatch.map(e=>e.id)).size===3&&
-    missionPlan.meta.today>='2026-11-23';
- const saturdayDate=(()=>{const d=new Date(missionPlan.meta.today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+(6-d.getUTCDay()+7)%7);return d.toISOString().slice(0,10);})();
- // Dimanche doit désigner AUJOURD'HUI lorsque nous sommes dimanche,
- // et non le dimanche suivant (ancien calcul : samedi suivant + 1).
- const sundayDate=(()=>{const d=new Date(missionPlan.meta.today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+(7-d.getUTCDay())%7);return d.toISOString().slice(0,10);})();
- const freshWeekly=batchFor('weekly',saturdayDate)[0];
- const freshSunday=batchFor('sunday',sundayDate)[0];
- const effectiveDailyIds=mixedChallengePlan?
-   mixedChallengePlan.filter(ex=>ex.kind==='daily').map(ex=>ex.id):
-   missionPlan.meta.dailyIds;
- // Utiliser la carte du dimanche déjà prévue, avec son questionnaire réel côté serveur.
- const effectiveSunday=freshSunday?.id||mixedChallengePlan?.find(ex=>ex.kind==='sunday'&&ex.questions?.length===20)?.id||missionPlan.meta.sunday;
- window.__TIM_CHALLENGES={...missionPlan.meta,
-  sunday:effectiveSunday,weekly:freshWeekly?.id||missionPlan.meta.weekly,
-  dailyIds:completeDaily?todayBatch.map(e=>e.id).sort():effectiveDailyIds,daily:completeDaily?todayBatch.map(e=>e.id).sort()[0]:(effectiveDailyIds[0]||null),
-  dailyBankStatus:completeDaily?'ent-course':mixedChallengePlan?(mixedChallengePlan.some(x=>x.questions?.some(q=>q.subject==='Français'))?'seven-subjects':mixedChallengePlan.some(x=>x.questions?.some(q=>q.subject==='Histoire-géographie'))?'six-subjects':mixedChallengePlan.some(x=>x.questions?.some(q=>q.subject==='SVT'))?'five-subjects':mixedChallengePlan.some(x=>x.questions?.some(q=>q.subject==='Anglais'))?'four-subjects':'three-subjects'):mixedDaily?'mixed':'classic'};
- window.__TIM_NEXT_DAILY=window.__TIM_CHALLENGES.dailyIds[0]||null;
- const mixedIds=new Set((mixedChallengePlan||[]).map(ex=>ex.id));
- const retainedExercises=content.exercises.filter(x=>
-  !/^DAY_20\d{6}(?:_\d{2})?$/.test(String(x.id||''))&&!mixedIds.has(x.id));
- const plannedById=new Map(missionPlan.exercises.filter(ex=>!mixedChallengePlan||ex.kind!=='daily').map(ex=>[ex.id,ex]));
- for(const ex of mixedDaily||[])plannedById.set(ex.id,ex);
- for(const ex of mixedChallengePlan||[])plannedById.set(ex.id,ex);
- const existingMissionIds=new Set(retainedExercises.map(x=>x.id));
- content={...content,exercises:[...retainedExercises,
-  ...[...plannedById.values()].filter(x=>!existingMissionIds.has(x.id))]};
- // Dans la matière espagnole, seuls les documents ENT exacts sont désormais visibles.
- // Les anciennes notes restent archivées dans Firestore pour le parent.
- if(window.TIM_SPANISH_ENT_EXACT){
-   const notSpanish=x=>!String(x?.subject||'').toLowerCase().includes('espagnol');
-   // Conserver les trois exercices de la séance du 12 novembre, importés
-   // via le compte Parent. Le reste de l'espagnol garde son parcours ENT V16.
-   const nov12=x=>/^ESE_L14_0[1-3]$/.test(String(x?.id||''));
-   content={...content,
-     lessons:content.lessons.filter(x=>notSpanish(x)||x.id==='L14'||x.timEntBatch===true),
-     exercises:content.exercises.filter(x=>notSpanish(x)||nov12(x)||x.timEntBatch===true)};
- }
+ const assembled=assembleCourse(content,serverAdditions,{...browserCourseOptions(window),mixedPlan:mixedChallengePlan,mixedDaily});
+ content=assembled.content;
+ window.__TIM_CHALLENGES=assembled.challenges;
+ window.__TIM_NEXT_DAILY=assembled.challenges.dailyIds[0]||null;
  // Défi bonus personnalisé : indépendant des trois anciens bonus automatiques.
  window.__TIM_BONUS_PARENT=null;
  try{
@@ -761,15 +703,6 @@ async function startSession(user){
  if(!isParent){
   const hiddenFields=new Set(['right','also','why','expected','answer','answers','answerKey','answerKeys','solution','solutions','correction','corrections','explanation','rubric']);
   content={...content,exercises:content.exercises.map(ex=>({...ex,questions:(ex.questions||[]).map(q=>Object.fromEntries(Object.entries(q).filter(([key])=>!hiddenFields.has(key))))}))};
- }
- // Physique-chimie : cours non notés, ajout sans altérer notes ou évaluations.
- if(Array.isArray(window.TIM_PHYSIQUE_PACK?.lessons)){
-  const present=new Set(content.lessons.map(x=>x.id));
-  content={...content,lessons:[...content.lessons,...window.TIM_PHYSIQUE_PACK.lessons.filter(x=>!present.has(x.id))]};
- }
- if(Array.isArray(window.TIM_ANGLAIS_PACK?.lessons)){
-  const present=new Set(content.lessons.map(x=>x.id));
-  content={...content,lessons:[...content.lessons,...window.TIM_ANGLAIS_PACK.lessons.filter(x=>!present.has(x.id))]};
  }
  window.__TIM_DATA=content;window.__TIM_PARENT=isParent;
  window.__CLOUD_ATTEMPTS=[];window.__TIM_SPANISH_PROGRESS={status:'loading',attempts:[]};
@@ -1910,7 +1843,7 @@ async function startSession(user){
  if(window.__TIM_READONLY_FALLBACK){const notice=document.createElement('div');notice.setAttribute('role','alert');notice.textContent='Service temporairement indisponible : consultation des cours uniquement. Résultats non actualisés ; aucune validation possible.';notice.style.cssText='padding:12px;background:#ffe08e;color:#172638;text-align:center';document.body.prepend(notice);}
  document.querySelectorAll('[data-nav="parent"]').forEach(el=>el.hidden=!isParent);
  document.getElementById('logout-button').onclick=()=>signOut(auth);
- const sc=document.createElement('script');sc.src='./app.js?v=xp-barre-exception-16nov-hg-vocab-thales-18nov-v3-ent-lot-20261119-defis-libres-v2';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
+ const sc=document.createElement('script');sc.src='./app.js?v=catalogue-commun-v1';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
  sc.addEventListener('load',()=>{try{if(document.querySelector('.mission-hero'))window.TIM_INTRO_SHOW?.();}catch(e){console.warn('Animation d’ouverture indisponible :',e);}});
  document.body.append(sc);appLoaded=true;
 }

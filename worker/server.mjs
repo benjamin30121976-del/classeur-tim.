@@ -1507,8 +1507,8 @@ export async function handleRequest(request,env){
     // Projection pédagogique uniquement : aucune métadonnée privée ni pièce jointe.
     const pick=(item,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
     const cleanLesson=l=>pick(l,['id','title','subject','chapter','date','blocks','help','replacesId','savedAt','topic','summary','objectif','kind','timEntBatch','audioPhrases','entId','sourceKind']);
-    const cleanExercise=e=>({...pick(e,['id','title','subject','lesson','category','kind','period','enabled','description','instructions','level','due','homeworkDue','homeworkBonus','realLessons','timEntBatch','publishedAt','questionBank']),questions:(e.questions||[]).map(q=>pick(q,['q','prompt','question','text','statement','enonce','type','options','choices','figure','svg','subject']))});
-    const hidden=new Set(['right','also','why','expected','answer','answers','answerkey','answerkeys','solution','solutions','correction','corrections','explanation','rubric','email','uid','userid','studentid','token','attachment','attachments','downloadurl','correct','iscorrect','correctanswer','correctindex','feedback']);
+    const cleanExercise=e=>({...pick(e,['id','title','subject','lesson','category','kind','period','enabled','description','instructions','level','due','homeworkDue','homeworkBonus','realLessons','timEntBatch','publishedAt','questionBank']),questions:(e.questions||[]).map(q=>pick(q,['q','prompt','question','text','statement','enonce','type','options','choices','figure','svg','diagramSvg','diagramAlt','subject']))});
+    const hidden=new Set(['right','also','why','expected','answer','answers','answerkey','answerkeys','solution','solutions','correction','corrections','explanation','rubric','email','uid','userid','studentid','token','attachment','attachments','downloadurl','correct','iscorrect','correctanswer','correctindex','feedback','accepted','parts','answerparts']);
     const scrub=v=>Array.isArray(v)?v.map(scrub):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>!hidden.has(k.toLowerCase())).map(([k,x])=>[k,scrub(x)])):v;
     const project=c=>scrub({lessons:c.lessons.map(cleanLesson),exercises:c.exercises.map(cleanExercise)});
     const plan=mixedPlan(new Date());
@@ -1525,8 +1525,8 @@ export async function handleRequest(request,env){
    }
    if(!task&&mathId(id))task=await mathPublicTaskPrivate(env,id,await firestore(env));
    if(!task||!Array.isArray(task.questions))throw new ApiFault(404,'exercise-not-found');
-   const allowed=['q','prompt','question','text','statement','enonce','type','options','choices','figure','svg','subject'];
-   const hidden=/^(right|also|why|expected|answer|answers|answerkeys?|solution|solutions|correction|corrections|explanation|rubric|correct|iscorrect|correctanswer|correctindex|feedback)$/i;
+   const allowed=['q','prompt','question','text','statement','enonce','type','options','choices','figure','svg','diagramSvg','diagramAlt','subject'];
+   const hidden=/^(right|also|why|expected|answer|answers|answerkeys?|solution|solutions|correction|corrections|explanation|rubric|correct|iscorrect|correctanswer|correctindex|feedback|accepted|parts|answerparts)$/i;
    const strip=v=>Array.isArray(v)?v.map(strip):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>!hidden.test(k)).map(([k,x])=>[k,strip(x)])):v;
    return respond({data:{task:strip({id:task.id,title:task.title,questions:task.questions.map(q=>Object.fromEntries(allowed.filter(k=>Object.hasOwn(q,k)).map(k=>[k,q[k]])))})}});
   }
