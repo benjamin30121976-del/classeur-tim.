@@ -1647,6 +1647,13 @@ function xpInfo(done=attempts()){
   done:base.done+unique.size};
 }
 function makeXPPanel(){
+ if(window.__TIM_PARENT&&window.__TIM_PARENT_HISTORY&&window.__TIM_PARENT_HISTORY!=='ready'){
+  const placeholder=notice('XP non chargés. Aucun total affiché.');
+  document.addEventListener('tim-parent-history',()=>{
+   if(placeholder.isConnected&&window.__TIM_PARENT_HISTORY==='ready')placeholder.replaceWith(makeXPPanel());
+  },{once:true});
+  return placeholder;
+ }
  const st=xpInfo(),week=Math.max(0,Number(st.week)||0);
  const cap=Math.min(75,week),value=week.toLocaleString('fr-FR');
  const carry=window.TIM_XP.xpCarryActive(parisDay(new Date()));
@@ -1686,8 +1693,9 @@ function makeXPPanel(){
  wrapper.append(E('p','xp-level-caption','Niveau '+st.level+' · '+st.total.toLocaleString('fr-FR')+' XP cumulés · '+(notice?'exception unique : prochaine remise à zéro le lundi 23 novembre.':'remise à zéro du compteur hebdomadaire chaque lundi.')));
  return wrapper;
 }
-function refreshXPHeader(){const el=document.getElementById('xp-header');if(!el||window.__TIM_GUEST)return;const s=xpInfo();el.innerHTML='<span>⭐ '+s.total.toLocaleString('fr-FR')+' XP</span><small>Niveau '+s.level+'</small>';}
+function refreshXPHeader(){const el=document.getElementById('xp-header');if(!el||window.__TIM_GUEST)return;if(window.__TIM_PARENT&&window.__TIM_PARENT_HISTORY&&window.__TIM_PARENT_HISTORY!=='ready'){el.textContent='XP non chargés';return;}const s=xpInfo();el.innerHTML='<span>⭐ '+s.total.toLocaleString('fr-FR')+' XP</span><small>Niveau '+s.level+'</small>';}
 document.addEventListener('tim-spanish-ent-xp-progress',()=>refreshXPHeader());
+document.addEventListener('tim-parent-history',()=>refreshXPHeader());
 function makeRewardsTile(){
  const b=E('button','reward-open');b.type='button';
  const label=E('span');

@@ -159,6 +159,14 @@ function result(ex,values,submittedAt,policyVersion){
  return {id:ex.id,date:submittedAt?.toDate?.().toISOString()||new Date().toISOString(),title:ex.title,lesson:ex.lesson,
    score:graded.reduce((n,x)=>n+(typeof x.points==='number'?x.points:(x.correct?1:0)),0),total:graded.reduce((n,x)=>n+(typeof x.maxPoints==='number'?x.maxPoints:1),0),needsReview:graded.length===0,answers,policyVersion:policyVersion||0};
 }
+async function parentOpenStep(name, read, limit=12000){
+ let timer;
+ try{
+  return await Promise.race([Promise.resolve().then(read),new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(new Error(name+' : le serveur ne répond pas.')),limit);
+  })]);
+ }finally{clearTimeout(timer);}
+}
 async function loadCourseAdditions(){
  const [lessons,exercises]=await Promise.all([getDocs(collection(db,'lessons')),getDocs(collection(db,'exercises'))]);
  const read=snapshot=>snapshot.docs.flatMap(d=>{
@@ -514,7 +522,7 @@ function timDayAfter(date){
  d.setUTCDate(d.getUTCDate()+1);
  return d.toISOString().slice(0,10);
 }
-async function fetchAttempts(content){
+async function fetchAttempts(content,{requirePrivate=false}={}){
  const docs=await getDocs(activeUser?.uid===TIM_UID?
    query(collection(db,'attempts'),where('authorUid','==',TIM_UID)):
    collection(db,'attempts'));
@@ -528,7 +536,7 @@ async function fetchAttempts(content){
    const privateDocs=await getDocs(collection(db,'privateAttempts'));
    privateSnapshot=privateDocs.docs;
    grades=new Map(privateDocs.docs.map(doc=>[doc.id,doc.data()]));
-  }catch(error){console.warn('Notes détaillées Parent indisponibles :',error.code||error.message);}
+  }catch(error){if(requirePrivate)throw error;console.warn('Notes détaillées Parent indisponibles :',error.code||error.message);}
  }
  docs.forEach(d=>{
   const record=d.data(),ex=map.get(d.id);if(!ex&&!isMissionId(d.id))return;
@@ -613,7 +621,8 @@ async function startSession(user){
  message('Ouverture des cours privés…',true);
  let content,serverAdditions=null;
  if(isParent){
-  let snapshot;try{snapshot=await getDoc(doc(db,'content','main'));}catch(e){message('Lecture des cours parent impossible : '+(e.message||'Firestore'));return;}
+  message('Chargement du catalogue Parent…',true);
+  let snapshot;try{snapshot=await parentOpenStep('Catalogue Parent',()=>getDoc(doc(db,'content','main')));}catch(e){message('Impossible de charger le catalogue Parent. '+(e.message||''));return;}
   if(!snapshot.exists()){showImport();return;}
   content=decodeFromFirestore(snapshot.data());
  }else{
@@ -640,7 +649,8 @@ async function startSession(user){
  }
  if(!Array.isArray(content.lessons)||!Array.isArray(content.exercises)){message('Le contenu du cours est incomplet.');return;}
  if(isParent){
-  try{serverAdditions=await loadCourseAdditions();}
+  message('Chargement des leçons et exercices ajoutés…',true);
+  try{serverAdditions=await parentOpenStep('Leçons et exercices ajoutés',loadCourseAdditions);}
   catch(e){message('Les cours et exercices complets ne peuvent pas être chargés. Réessaie dans quelques instants.');return;}
  }
  const missionInput=window.TIM_SPANISH_ENT_EXACT?{...missionSource,exercises:missionSource.exercises.filter(e=>!String(e.subject||'').toLowerCase().includes('espagnol'))}:missionSource;
@@ -650,7 +660,8 @@ async function startSession(user){
  let mixedDaily=null,mixedChallengePlan=null;
  if(missionPlan.meta.today>='2026-11-13'){
   try{
-   const response=await cloudCallable('getMixedChallengePlan')({});
+   const read=()=>cloudCallable('getMixedChallengePlan')({});
+   const response=await (isParent?parentOpenStep('Défis mixtes',read,5000):read());
    const data=response?.data||{};
    if(data.day!==missionPlan.meta.today||!Array.isArray(data.exercises)||
       !Array.isArray(data.dailyIds)||
@@ -690,7 +701,8 @@ async function startSession(user){
  // Défi bonus personnalisé : indépendant des trois anciens bonus automatiques.
  window.__TIM_BONUS_PARENT=null;
  try{
-  const response=await cloudCallable('getParentBonus')({});
+  const read=()=>cloudCallable('getParentBonus')({});
+  const response=await (isParent?parentOpenStep('Bonus Parent',read,4000):read());
   const assigned=response.data?.exercise;
   if(assigned?.kind==='bonus-parent'&&Array.isArray(assigned.questions)){
    window.__TIM_BONUS_PARENT=assigned;
@@ -706,11 +718,22 @@ async function startSession(user){
  }
  window.__TIM_DATA=content;window.__TIM_PARENT=isParent;
  window.__CLOUD_ATTEMPTS=[];window.__TIM_SPANISH_PROGRESS={status:'loading',attempts:[]};
- try{await fetchAttempts(content);}catch(e){
-  console.warn('Historique des tentatives indisponible, aucune tentative ne sera ouverte.',
-   e?.code||e?.message);
-  if(!isParent){window.__TIM_READONLY_FALLBACK=true;}
-  else{message('Impossible de lire les résultats Parent. Veuillez vérifier la disponibilité de Firestore.');return;}
+ if(isParent){
+  // Le catalogue authentifié est prêt. L’historique ne bloque pas son affichage.
+  window.__TIM_PARENT_HISTORY='loading';
+  const updateHistory=value=>{
+   if(activeUser?.uid!==user.uid)return;
+   window.__TIM_PARENT_HISTORY=value;
+   const banner=document.getElementById('parent-history-state');
+   if(banner){banner.hidden=value==='ready';banner.textContent=value==='ready'?'':'Résultats de Tim indisponibles pour le moment. Les cours et exercices restent consultables.';}
+   document.dispatchEvent(new Event('tim-parent-history'));
+  };
+  parentOpenStep('Résultats de Tim',()=>fetchAttempts(content,{requirePrivate:true})).then(()=>updateHistory('ready'),()=>updateHistory('unavailable'));
+ }else{
+  try{await fetchAttempts(content);}catch(e){
+   console.warn('Historique des tentatives indisponible, aucune tentative ne sera ouverte.',e?.code||e?.message);
+   window.__TIM_READONLY_FALLBACK=true;
+  }
  }
  window.__TIM_SPANISH_PROGRESS={status:'loading',attempts:[]};
  const trainingId=/^SP[QW]_L(?:0[1-9]|1[0-5])_0[1-5]$/;
@@ -1841,9 +1864,15 @@ async function startSession(user){
  access.hidden=true;document.body.classList.add('ready');
  document.getElementById('account-name').textContent=isParent?'Espace parent — compte connecté':window.__TIM_READONLY_FALLBACK?'Espace Tim — lecture seule, résultats indisponibles':'Espace Tim — compte connecté';
  if(window.__TIM_READONLY_FALLBACK){const notice=document.createElement('div');notice.setAttribute('role','alert');notice.textContent='Service temporairement indisponible : consultation des cours uniquement. Résultats non actualisés ; aucune validation possible.';notice.style.cssText='padding:12px;background:#ffe08e;color:#172638;text-align:center';document.body.prepend(notice);}
+ if(isParent&&window.__TIM_PARENT_HISTORY!=='ready'){
+  const banner=document.createElement('p');banner.id='parent-history-state';banner.setAttribute('role','status');
+  banner.textContent=window.__TIM_PARENT_HISTORY==='loading'?'Chargement des résultats de Tim. Les cours et exercices sont déjà ouverts.':'Résultats de Tim indisponibles pour le moment. Les cours et exercices restent consultables.';
+  banner.style.cssText='padding:10px;text-align:center;background:#ffe08e;color:#172638';
+  document.getElementById('account-strip').after(banner);
+ }
  document.querySelectorAll('[data-nav="parent"]').forEach(el=>el.hidden=!isParent);
  document.getElementById('logout-button').onclick=()=>signOut(auth);
- const sc=document.createElement('script');sc.src='./app.js?v=catalogue-commun-v1';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
+ const sc=document.createElement('script');sc.src='./app.js?v=parent-cours-independants-v1';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
  sc.addEventListener('load',()=>{try{if(document.querySelector('.mission-hero'))window.TIM_INTRO_SHOW?.();}catch(e){console.warn('Animation d’ouverture indisponible :',e);}});
  document.body.append(sc);appLoaded=true;
 }
