@@ -155,7 +155,9 @@ function inlineLesson(holder,entId,renderL01,showExercises){
   originalSlot.replaceChildren(el('p','Chargement du document original…'));
   try{
    if(window.__TIM_GUEST){
-    originalSlot.textContent='Les documents originaux sont réservés aux comptes Tim et Parent.';
+    originalSlot.replaceChildren();
+    if(section==='course'&&ENT_WHAT_WAS_DONE[entId])originalSlot.append(el('h4','Contenu de la séance'),el('p',ENT_WHAT_WAS_DONE[entId]));
+    originalSlot.append(el('p','Les documents originaux sont réservés aux comptes Tim et Parent.'));
    }else if(typeof window.TIM_SPANISH_ENT_EXACT?.renderLessonOriginal==='function'){
     await window.TIM_SPANISH_ENT_EXACT.renderLessonOriginal(originalSlot,entId,section);
    }else originalSlot.textContent='Le document original est indisponible pour le moment.';
@@ -601,17 +603,22 @@ async function render(root,opts={},helpers={}){
   exerciseSection.append(exerciseHeading);
   const exerciseBody=el('div');
   const trainer=css(el('h3','Mes 3 exercices'),ST.h);exerciseBody.append(trainer);
-  p(exerciseBody,'Une seule validation par exercice. Note et correction après l’envoi.');
+  p(exerciseBody,window.__TIM_GUEST?'Les trois exercices sont consultables sans validation, corrigé ni XP.':'Une seule validation par exercice. Note et correction après l’envoi.');
   const rows=el('div');rows.style.cssText='display:grid;grid-template-columns:minmax(0,1fr);gap:8px';
   const work=el('div');work.style.cssText='margin-top:13px';
   for(let i=1;i<=3;i++){
    const id=taskId(index,i);
-   const b=button('Exercice '+i+' — '+titles[i-1]+' · À faire');
+   const b=button('Exercice '+i+' — '+titles[i-1]+(window.__TIM_GUEST?' · Voir les questions':' · À faire'));
    b.style.cssText=ST.button+';width:100%;justify-content:flex-start';
    b.dataset.esTrainingId=id;
    b.dataset.esTitle='Exercice '+i+' — '+titles[i-1];
    b.onclick=async()=>{
     card.open=true;work.replaceChildren();
+    if(window.__TIM_GUEST){
+     await window.TIM_GUEST_QUESTIONS(id,work);
+     work.scrollIntoView?.({block:'start'});
+     return;
+    }
     const wait=p(work,'Ouverture de l’exercice…');
     if(!loaded){await refresh();if(!loaded&&!isParent()){wait.textContent='Connexion au suivi impossible. Aucune validation ne peut être enregistrée pour le moment.';return;}}
     const previous=attempts.find(a=>a.id===id);
