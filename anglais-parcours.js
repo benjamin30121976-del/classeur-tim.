@@ -192,7 +192,7 @@ function render(root,opts={}){
   }
   if(!opts.openLessonId&&chapter==='Actions passées et simultanéité'){
    container.open=true;
-   const last=list.lastElementChild;if(last){last.open=true;}
+   // Le chapitre s'ouvre, jamais une leçon sans choix de l'utilisateur.
   }
   root.append(container);
  }
