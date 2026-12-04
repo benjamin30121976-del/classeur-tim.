@@ -2252,7 +2252,7 @@ function openTimEntGroupedLesson(l){
   E('h2','',group.title),E('p','meta',group.chapter+' · '+(group.date||'Date non précisée')));
  const nav=E('div','lesson-tabs');nav.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin:14px 0';
  const panel=E('section','tim-ent-unified-panel');dest.append(nav,panel);
- const labels=['Leçon ENT','Leçon BIS','Je n’ai pas compris','Exercices ENT','Entraînement'];
+ const labels=['Leçon ENT','Leçon BIS','Je n’ai pas compris','Entraînement / Exercices'];
  const buttons=[];
  const related=DATA.exercises.filter(e=>group.rows.some(x=>x.id===e.lesson));
  function appendDocuments(){
@@ -2263,7 +2263,7 @@ function openTimEntGroupedLesson(l){
     fileFilter:file=>timEntMatchesFile(entry,file),seenHashes}));
   }
  }
- function show(i){
+ function show(i,sub='menu'){
   window.speechSynthesis?.cancel();clear(panel);buttons.forEach((b,j)=>{b.setAttribute('aria-pressed',String(i===j));b.classList.toggle('selected',i===j);b.style.border=j===i?'2px solid #23699e':'';});
   panel.append(E('h3','',labels[i]));
   const ent=group.ent,bis=group.bis;
@@ -2285,7 +2285,6 @@ function openTimEntGroupedLesson(l){
     const examples=[...new Set([...(bis.examples||[]),...(bis.help?.example?[bis.help.example]:[])])];
     if(examples.length){const section=E('section','panel');section.append(E('h3','','Exemples guidés'));for(const e of examples)section.append(E('p','v16-prewrap',e));panel.append(section);}
    }else panel.append(notice('Aucune leçon BIS disponible pour cette entrée.'));
-   appendDocuments();
   }else if(i===2){
    if(!bis){panel.append(notice('Aucune explication complémentaire disponible pour cette entrée.'));return;}
    const help=bis.help||{};
@@ -2296,21 +2295,30 @@ function openTimEntGroupedLesson(l){
    const steps=E('ol');for(const step of guide.steps)steps.append(E('li','',step));panel.append(steps);
    const examples=[...new Set([...(bis.examples||[]),...(typeof help.example==='string'?[help.example]:[])])];
    for(const example of examples)panel.append(E('p','v16-prewrap',example));
-  }else if(i===3){
+  }else{
+   const subnav=E('div','lesson-tabs');subnav.style.cssText='display:grid;gap:8px;margin:12px 0';
+   for(const [key,label] of [['school','Exercices du professeur'],['evaluation','Évaluation de la leçon'],['free','Entraînement libre']]){
+    const b=button(label,()=>show(3,key),'plain');b.setAttribute('aria-pressed',String(sub===key));subnav.append(b);
+   }
+   panel.append(subnav);
+   if(sub==='menu')return;
+   if(sub==='school'){
    const school=related.filter(e=>e.kind==='school'&&e.category==='school'&&e.entHomeworkOriginal===true);
    if(!school.length)panel.append(E('p','','Les consignes et fiches originales disponibles sont ci-dessous. Aucun questionnaire officiel supplémentaire n’a été inventé.'));
    if(ent&&ent.teacherOriginal!==false)for(const b of ent.blocks||[])panel.append(buildBlock(b));
    for(const e of school)panel.append(cardAction(e.title,'Devoir ENT · 0 XP',null,()=>openExercise(e.id),attemptFor(e.id)?'Terminé':'À faire'));
    appendDocuments();
-  }else{
-   const workshop=bis&&timEntWritingPanel(bis);if(workshop)panel.append(workshop);
-   const exs=related.filter(e=>e.kind==='training'||e.homeworkBonus===true||e.kind==='homework-bonus');
+   }else if(sub==='free'){
+   const workshop=bis&&timEntWritingPanel(bis);if(workshop)panel.append(workshop);else panel.append(E('p','','Aucun entraînement libre distinct disponible pour cette leçon.'));
+   }else if(sub==='evaluation'){
+   const exs=related.filter(e=>e.kind==='training'&&e.homeworkBonus!==true&&e.category!=='bonus'&&e.category!=='challenge');
    if(!exs.length)panel.append(E('p','','Aucun entraînement associé à cette entrée.'));
    for(const e of exs)panel.append(cardAction(e.title,'Entraînement · '+quizLabel(e),null,()=>openExercise(e.id),attemptFor(e.id)?'Terminé':'À faire'));
+   }
   }
  }
  labels.forEach((label,i)=>{const b=button(label,()=>show(i),'plain');b.style.minHeight='44px';b.style.whiteSpace='normal';buttons.push(b);nav.append(b);});
- show(l.kind==='bis'?1:0);
+ show(0);
 }
 
 function renderTimEntBatchLessons(root,subject){
