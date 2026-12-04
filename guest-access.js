@@ -40,13 +40,22 @@ go.addEventListener('click',async()=>{
    });
   }catch(e){host.textContent='Impossible de charger le questionnaire. Réessaie plus tard.';}
  };
- window.__TIM_BRIDGE={submit:async()=>{throw Error('Accès invité : aucune validation autorisée.');},refresh:async()=>[],notifyAlert:()=>{}};
+ const guestPdf=async(action,payload)=>{
+  const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action,payload})});
+  if(!response.ok)throw Error('Document indisponible.');
+  return response;
+ };
+ const attachments={
+  list:async(kind,id)=>(await (await guestPdf('guestPdfList',{kind,id})).json()).data,
+  read:async({id})=>(await guestPdf('guestPdfRead',{id})).blob()
+ };
+ window.__TIM_BRIDGE={attachments,submit:async()=>{throw Error('Accès invité : aucune validation autorisée.');},refresh:async()=>[],notifyAlert:()=>{}};
  document.getElementById('access').hidden=true;document.body.classList.add('ready','guest-mode');
  document.getElementById('account-name').textContent=window.__TIM_GUEST_CATALOG_INCOMPLETE?'Mode invité · Lecture seule · Catalogue hors synchronisation':'Mode invité · Lecture seule';
  document.querySelectorAll('[data-nav="parent"]').forEach(b=>b.hidden=true);
  document.getElementById('logout-button').textContent='Quitter la visite';
  document.getElementById('logout-button').onclick=()=>location.reload();
- const script=document.createElement('script');script.src='./app.js?v=catalogue-commun-v1';script.onerror=()=>{document.body.classList.remove('ready');document.getElementById('access').hidden=false;document.getElementById('access-status').textContent='Impossible de charger la visite.';};
+ const script=document.createElement('script');script.src='./app.js?v=pdf-invites-v1';script.onerror=()=>{document.body.classList.remove('ready');document.getElementById('access').hidden=false;document.getElementById('access-status').textContent='Impossible de charger la visite.';};
  script.onload=()=>window.TIM_INTRO_SHOW?.();document.body.append(script);
 });
 })();

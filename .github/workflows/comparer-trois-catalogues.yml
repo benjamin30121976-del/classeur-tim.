@@ -32,7 +32,7 @@ jobs:
                       if(/firestore\.googleapis\.com/i.test(url)&&(/\/Write\/channel|documents:commit|documents:batchWrite/i.test(url)))return route.abort();
                       if(/\/api\/tim(?:\?|$)/.test(url)){
                         let action;try{action=JSON.parse(req.postData()).action}catch{}
-                        if(!/^(get[A-Z][a-zA-Z0-9]*|guestCourseCatalog|guestLessonQuestions)$/.test(action||''))return route.abort();
+                        if(!/^(get[A-Z][a-zA-Z0-9]*|guestCourseCatalog|guestLessonQuestions|guestPdfList|guestPdfRead)$/.test(action||''))return route.abort();
                       }
                     }
                     return route.continue();

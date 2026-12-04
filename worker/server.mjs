@@ -7,6 +7,7 @@ import {PROJECT,TIM_UID,PARENT_UID,ApiFault,verifyFirebaseToken} from './auth.mj
 import {firestore,createWrite,upsertWrite,updateWrite,NOW} from './firestore.mjs';
 import {grade} from '../functions/grading.mjs';
 import {isSchoolHomework,schoolCorrectionNotBefore,schoolCorrectionIsOpen} from './school-homework-policy.mjs';
+import {listGuestPdfs,readGuestPdf} from './guest-pdf.mjs';
 import {authenticatedTimCourse} from './tim-course-cache.mjs';
 import {retrySchoolHomework,schoolHomeworkRetakeStatus} from './school-homework-retry.mjs';
 import {mathNov12ForParentImport,mathNov12Score} from '../maths-12nov-training.mjs';
@@ -1502,6 +1503,8 @@ export async function handleRequest(request,env){
   // Lecture publique strictement limitée aux énoncés des banques pédagogiques.
   if(!request.headers.get('Authorization')){
    const input=await request.json().catch(()=>null);
+   if(input?.action==='guestPdfList')return respond({data:await listGuestPdfs(await firestore(env),input.payload??{})});
+   if(input?.action==='guestPdfRead')return await readGuestPdf(await firestore(env),input.payload??{});
    if(input?.action==='guestCourseCatalog'){
     const catalog=await authenticatedTimCourse(TIM_UID,request,async()=>courseContent(await firestore(env),TIM_UID));
     // Projection pédagogique uniquement : aucune métadonnée privée ni pièce jointe.

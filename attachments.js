@@ -1,6 +1,6 @@
 // V15 — Pièces jointes privées. Aucun hébergement Firebase Storage ou Netlify Function requis.
 // Les fichiers sont découpés en documents Firestore, lus seulement à l'ouverture.
-import {collection, query, where, getDocs, getDoc, setDoc, deleteDoc, doc, serverTimestamp, Bytes} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js';
+import {collection, query, where, getDocs, getDoc, setDoc, updateDoc, deleteDoc, doc, serverTimestamp, Bytes} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js';
 
 export const ATTACHMENT_MAX_BYTES = 4 * 1024 * 1024;
 export const ATTACHMENT_CHUNK_BYTES = 300 * 1024;
@@ -110,5 +110,10 @@ export function makeAttachmentBridge(db,getUser,parentUid,timUid){
    if(results.some(r=>r.status==='rejected'))throw Error('Pièce jointe retirée de la liste, mais nettoyage partiel.');
   }catch(e){throw Error(errorMessage(e));}
  }
- return {list,upload,read,remove,MAX_BYTES:ATTACHMENT_MAX_BYTES};
+ async function setGuestVisibility(meta,guestVisible){
+  owner();
+  if(meta?.mime!=='application/pdf'||!(/^[A-Za-z0-9]{20}$/).test(meta.id))throw Error('PDF invalide.');
+  await updateDoc(doc(db,'attachments',meta.id),{guestVisible:guestVisible===true});
+ }
+ return {list,upload,read,remove,setGuestVisibility,MAX_BYTES:ATTACHMENT_MAX_BYTES};
 }

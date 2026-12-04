@@ -5,6 +5,7 @@ const dbRoot='https://firestore.googleapis.com/v1/projects/'+PROJECT+'/databases
 const docName=path=>'projects/'+PROJECT+'/databases/(default)/documents/'+path;
 export function fromValue(v){
  if(!v)return null;
+ if('bytesValue'in v)return v.bytesValue;
  if('stringValue'in v)return v.stringValue;
  if('integerValue'in v)return Number(v.integerValue);
  if('doubleValue'in v)return Number(v.doubleValue);
