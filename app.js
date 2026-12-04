@@ -2356,6 +2356,7 @@ function renderMatiere(name,openLessonId=null,openEntId=null){
   window.TIM_MATH_PATH.render(root,{
    lessons:DATA.lessons.filter(l=>l.timEntBatch!==true),exercises:DATA.exercises.filter(e=>e.timEntBatch!==true),openLessonId,openEntId,
    back:renderMatieres,original:openLesson,exercise:openExercise,
+   renderBlock:buildBlock,mountAttachments:id=>makeAttachmentPanel('lesson',id,{inlineRequired:true}),renderFigures:loadInlineLessonFigures,
    task:id=>window.__TIM_BRIDGE.mathTrainingTask(id),
    submit:(id,answers,bankVersion)=>window.__TIM_BRIDGE.mathTrainingSubmit(id,answers,bankVersion),
    progress:()=>window.__TIM_BRIDGE.mathTrainingProgress()
