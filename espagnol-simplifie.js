@@ -249,7 +249,15 @@ function inlineLesson(holder,entId,renderL01,showExercises){
  };
  const sub=el('div',undefined,'spx-quick-links');sub.style.cssText='display:grid;gap:8px;margin:12px 0';
  const free=el('section',undefined,'panel');
- free.append(el('p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche.'));
+ const freeRef=LESSON_HELP_IDS[i],reinforcement=window.TIM_SPANISH_REINFORCEMENT;
+ const freeTasks=reinforcement?.DATA?.[freeRef]?.tasks||[];
+ if(freeTasks.length){
+  if(window.__TIM_GUEST){
+   free.append(el('h3','Entraînement libre — questions'));
+   for(const task of freeTasks)free.append(el('p',task[1]));
+   free.append(el('p','Consultation sans validation ni corrigé.'));
+  }else if(reinforcement?.practice)free.innerHTML=reinforcement.practice(freeRef);
+ }else free.append(el('p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche.'));
  const items=[['Leçon ENT','ent'],['Leçon BIS','bis'],['Je n’ai pas compris','help'],['Entraînement / Exercices','exercises']];
  const subItems=[['Exercices du professeur','school'],['Évaluation de la leçon','evaluation'],['Entraînement libre','free']];
  for(const [label,key] of items)addChoice(label,()=>select(key));
