@@ -199,7 +199,7 @@ function render(root,opts={}){
     box.open=true;item.details.open=true;item.openTab(chosen?'bis':'ent');
    }
   }
-  if(!opts.openLessonId&&chapter==='Phagocytose'){box.open=true;list.lastElementChild?.setAttribute('open','');}
+  if(!opts.openLessonId&&chapter==='Phagocytose'){box.open=true;}
   root.append(box);
  }
  const docs=E('details',undefined,'panel');docs.append(E('summary','Documents mentionnés mais non récupérés dans l’ENT'));
