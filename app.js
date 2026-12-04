@@ -1609,28 +1609,23 @@ function xpBarV5(a){if(a.needsReview||!a.total)return 0;const p=Math.max(0,Math.
 function coreXpInfo(done=attempts()){
  if(done.every(a=>typeof a.xp==='number')){
   const ordered=[...done].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
-  let total=0,peak=0;const week=window.TIM_XP.xpPeriodStart(parisDay(new Date()));let weekly=0;
-  for(const a of ordered){total=Math.max(0,total+Number(a.xp||0));peak=Math.max(peak,total);if(parisDay(a.date)&&window.TIM_XP.xpPeriodStart(parisDay(a.date))===week)weekly=Math.max(0,weekly+Number(a.xp||0));}
-  const level=Math.floor(peak/100)+1;
-  return {total,perfect:done.filter(a=>a.correctionStatus==='released'&&a.total>0&&a.score===a.total).length,peak,level,inLevel:Math.max(0,Math.min(100,total-(level-1)*100)),done:done.length,week:weekly,rawWeek:weekly,reward:window.TIM_XP.reward(Math.max(0,weekly)),legacy:0,weeklyPass:false};
+  const week=window.TIM_XP.xpPeriodStart(parisDay(new Date()));let weekly=0;
+  for(const a of ordered){if(parisDay(a.date)&&window.TIM_XP.xpPeriodStart(parisDay(a.date))===week)weekly=Math.max(0,weekly+Number(a.xp||0));}
+  return {week:weekly,rawWeek:weekly,reward:window.TIM_XP.reward(weekly)};
  }
- const daily=new Map();let legacy=0,perfect=0;
- for(const a of done){if(a.total>0&&a.score===a.total&&(a.correctionStatus==='released'&&Array.isArray(a.answers)&&a.answers.length>0))perfect++;
-  if(!a.date||a.date<XP_V5_START){legacy+=a.needsReview?5:(Math.max(0,Number(a.score)||0)*10+(a.total>0&&a.score===a.total?20:0));continue;}
+ const daily=new Map();
+ for(const a of done){
+  if(!a.date||a.date<XP_V5_START)continue;
   const day=parisDay(a.date);if(!day)continue;
   const value=a.date<XP_START?xpBarV5(a):a.date<XP_V10_START?xpBarV9(a):a.policyVersion>=12?xpBar(a):xpBarV10(a),old=daily.get(day)||{plus:0,bonus:0,minus:0};
   const isNewBonus=a.date>=XP_V10_START&&!window.TIM_EXERCISE.challenge(exerciseBy(a.id))&&(a.policyVersion>=12?window.TIM_XP.isBonus(exerciseBy(a.id),a.date):!exerciseBy(a.id)?.publishedAt||parisDay(exerciseBy(a.id)?.publishedAt)!==day);
   if(value>=0){if(isNewBonus)old.bonus+=value;else old.plus+=value;}else old.minus+=value;daily.set(day,old);
  }
- const weeks=new Map();const today=parisDay(new Date());const current=weekMonday(today);
- for(const [day,v] of daily){const key=weekMonday(day);weeks.set(key,(weeks.get(key)||0)+Math.min(10,v.plus+Math.min(3,v.bonus))+Math.max(-5,v.minus));}
- let total=legacy,peak=legacy;for(const key of [...weeks.keys()].sort()){total=Math.max(0,total+Math.max(-50,Math.min(50,weeks.get(key))));peak=Math.max(peak,total);}
- const thisWeek=Math.max(0,weeks.get(current)||0);
- const currentWeekly=window.__TIM_CHALLENGES?.weekly;
- const weeklyPass=done.some(a=>a.id===currentWeekly&&a.total>0&&a.score/a.total>=.8&&weekMonday(parisDay(a.date))===current);
- const reward=window.TIM_XP.reward(thisWeek);
- const level=Math.floor(peak/100)+1;
- return {total,perfect,peak,level,inLevel:Math.max(0,Math.min(100,total-(level-1)*100)),done:done.length,week:thisWeek,rawWeek:weeks.get(current)||0,reward,legacy,weeklyPass};
+ const current=weekMonday(parisDay(new Date()));
+ let rawWeek=0;
+ for(const [day,v] of daily)if(weekMonday(day)===current)rawWeek+=Math.min(10,v.plus+Math.min(3,v.bonus))+Math.max(-5,v.minus);
+ const week=Math.max(0,rawWeek);
+ return {week,rawWeek,reward:window.TIM_XP.reward(week)};
 }
 /* Les XP d'entraînement Espagnol sont enregistrés dans une collection dédiée.
    Leur ajout à l'affichage ne recalcule pas ni ne remplace les XP historiques. */
@@ -1643,22 +1638,17 @@ function xpInfo(done=attempts()){
   if(![0,0.5,1].includes(a.xp))continue;
   unique.set(a.id,a);
  }
- let spanishTotal=0,spanishWeek=0;
+ let spanishWeek=0;
  const current=window.TIM_XP.xpPeriodStart(parisDay(new Date()));
  for(const a of unique.values()){
   const date=parisDay(a.submittedAt);
   // Seules les tentatives effectivement datées et enregistrées sont
-  // incluses au total comme dans le compteur du service Cloudflare.
+  // incluses dans la semaine de leur validation.
   if(!date)continue;
-  spanishTotal+=a.xp;
   if(window.TIM_XP.xpPeriodStart(date)===current)spanishWeek+=a.xp;
  }
- const total=base.total+spanishTotal,week=base.week+spanishWeek;
- const peak=Math.max(base.peak,total),level=Math.floor(peak/100)+1;
- return {...base,total,week,rawWeek:base.rawWeek+spanishWeek,
-  reward:window.TIM_XP.reward(Math.max(0,week)),peak,level,
-  inLevel:Math.max(0,Math.min(100,total-(level-1)*100)),
-  done:base.done+unique.size};
+ const week=base.week+spanishWeek;
+ return {week,rawWeek:base.rawWeek+spanishWeek,reward:window.TIM_XP.reward(week)};
 }
 function makeXPPanel(){
  if(window.__TIM_PARENT&&window.__TIM_PARENT_HISTORY&&window.__TIM_PARENT_HISTORY!=='ready'){
@@ -1704,12 +1694,29 @@ function makeXPPanel(){
  wrapper.append(E('p','xp-explainer',next===null?
   'Objectif de 75 XP atteint. Récompense de 10 € à valider par le parent.':
   'Encore '+(next-week).toLocaleString('fr-FR')+' XP pour atteindre le palier de '+(next===19?'2 €':next===38?'5 €':'10 €')+'.'));
- wrapper.append(E('p','xp-level-caption','Niveau '+st.level+' · '+st.total.toLocaleString('fr-FR')+' XP cumulés · '+(notice?'exception unique : prochaine remise à zéro le lundi 23 novembre.':'remise à zéro du compteur hebdomadaire chaque lundi.')));
+ wrapper.append(E('p','xp-level-caption','Remise à zéro chaque lundi à 0 h, heure de Paris. Aucun report des XP sur la semaine suivante.'));
  return wrapper;
 }
-function refreshXPHeader(){const el=document.getElementById('xp-header');if(!el||window.__TIM_GUEST)return;if(window.__TIM_PARENT&&window.__TIM_PARENT_HISTORY&&window.__TIM_PARENT_HISTORY!=='ready'){el.textContent='XP non chargés';return;}const s=xpInfo();el.innerHTML='<span>⭐ '+s.total.toLocaleString('fr-FR')+' XP</span><small>Niveau '+s.level+'</small>';}
-document.addEventListener('tim-spanish-ent-xp-progress',()=>refreshXPHeader());
-document.addEventListener('tim-parent-history',()=>refreshXPHeader());
+function refreshXPHeader(){const el=document.getElementById('xp-header');if(!el||window.__TIM_GUEST)return;if(window.__TIM_PARENT&&window.__TIM_PARENT_HISTORY&&window.__TIM_PARENT_HISTORY!=='ready'){el.textContent='XP non chargés';return;}const s=xpInfo();el.innerHTML='<span>⭐ '+s.week.toLocaleString('fr-FR')+' XP</span><small>Cette semaine</small>';}
+let displayedXPPeriod=weekMonday(parisDay(new Date()));
+function refreshWeeklyXPDisplay(){
+ if(window.__TIM_GUEST)return;
+ refreshXPHeader();
+ for(const panel of document.querySelectorAll('.xp-showcase'))panel.replaceWith(makeXPPanel());
+}
+function checkXPWeekChange(){
+ const current=weekMonday(parisDay(new Date()));
+ if(current===displayedXPPeriod)return;
+ displayedXPPeriod=current;
+ refreshWeeklyXPDisplay();
+ const dialog=document.getElementById('rewards-dialog');
+ if(dialog?.open){if(dialog.close)dialog.close();else dialog.removeAttribute('open');}
+}
+document.addEventListener('tim-spanish-ent-xp-progress',refreshWeeklyXPDisplay);
+document.addEventListener('tim-parent-history',refreshWeeklyXPDisplay);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkXPWeekChange();});
+window.addEventListener('focus',checkXPWeekChange);
+setInterval(checkXPWeekChange,15000);
 function makeRewardsTile(){
  const b=E('button','reward-open');b.type='button';
  const label=E('span');
@@ -1727,7 +1734,7 @@ function makeRewardsTile(){
    const status=E('section','rewards-status');
    const main=E('div','rewards-status-main');
    const xp=E('div');
-   xp.append(E('small','','XP de la période'),E('strong','',week.toLocaleString('fr-FR')+' XP'));
+   xp.append(E('small','','XP de la semaine'),E('strong','',week.toLocaleString('fr-FR')+' XP'));
    const cash=E('div','rewards-status-cash');
    cash.append(E('small','','Récompense à valider'),E('strong','',reward+' €'));
    main.append(xp,cash);status.append(main);
@@ -1783,7 +1790,7 @@ function makeRewardsTile(){
    ['Entraînement de leçon : 0–4/10','0 XP']
   ],'Bonus devoirs : même barème XP que les entraînements dans les leçons, sans plafond quotidien. Les autres bonus et les défis ont des barèmes distincts.');
   addDetails('Validation et conservation des résultats',null,
-   'Une seule validation par défi. Les notes, les copies, les trophées et les XP cumulés restent enregistrés. En principe, seul le compteur de récompense repart à zéro le lundi ; une exception est indiquée ci-dessus lorsqu’elle s’applique.');
+   'Une seule validation par défi. Les notes, les copies et les trophées restent consultables. Seuls les XP de la semaine en cours comptent pour la récompense. Chaque lundi à 0 h, heure de Paris, le compteur repart à zéro. Aucun XP n’est reporté.');
   dialog.setAttribute('tabindex','-1');
   if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
   dialog.scrollTop=0;dialog.focus({preventScroll:true});
