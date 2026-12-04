@@ -37,7 +37,8 @@ jobs:
           const safe=value=>!value||typeof value!=='object'||Object.entries(value).every(([key,v])=>!badKey.test(key)&&safe(v));
           (async()=>{
             const browser=await chromium.launch();
-            const results={};
+            const results={},pdfs={};
+            const {listGuestPdfs,readGuestPdf}=await import('./worker/guest-pdf.mjs');
             try{
               for(const [role,button,email,pass] of roles){
                 if(role!=='invite'&&!(email&&pass)){console.log(role,'connexion de test non configurée');continue;}
@@ -85,6 +86,42 @@ jobs:
                   }
                   results[role]=result;
                   console.log(role,result.lessons.length,'leçons',result.exercises.length,'exercices');
+                  if(role!=='invite'){
+                    try{
+                      pdfs[role]=await page.evaluate(async()=>{
+                        const sdk=await import('https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js');
+                        const db=sdk.getFirestore();
+                        const snap=await sdk.getDocs(sdk.collection(db,'attachments'));
+                        const files=snap.docs.map(d=>{
+                          const {ready,mime,size,chunkCount,sha256,targetKind,targetId,guestVisible}=d.data();
+                          return {id:d.id,ready,mime,size,chunkCount,sha256,targetKind,targetId,guestVisible};
+                        }).filter(d=>d.ready===true&&d.mime==='application/pdf');
+                        const api=window.__TIM_BRIDGE.attachments;
+                        const targets=[...new Map(files.map(f=>[f.targetKind+'/'+f.targetId,f])).values()].slice(0,3);
+                        const sample=[];
+                        for(const target of targets){
+                          const linked=await api.list(target.targetKind,target.targetId);
+                          const meta=linked.find(f=>f.id===target.id);
+                          if(!meta)throw Error('Document absent du lecteur');
+                          const blob=await api.read(meta);
+                          const data=new Uint8Array(await blob.arrayBuffer());
+                          const task=window.pdfjsLib.getDocument({data:data.slice(),isEvalSupported:false});
+                          const pdf=await task.promise;
+                          const pages=pdf.numPages;
+                          await task.destroy();
+                          const chunks=[];
+                          if(!window.__TIM_PARENT){sample.push({id:meta.id,pages});continue;}
+                          for(let index=0;index<meta.chunkCount;index++){
+                            const chunk=(await sdk.getDoc(sdk.doc(db,'attachment_chunks',meta.id+'_'+index))).data();
+                            chunks.push({attachmentId:chunk.attachmentId,index:chunk.index,bytes:chunk.bytes.toBase64()});
+                          }
+                          sample.push({id:meta.id,pages,chunks});
+                        }
+                        return {files,sample};
+                      });
+                      console.log(role,'PDF enregistrés',pdfs[role].files.length,'PDF ouverts',pdfs[role].sample.length);
+                    }catch{console.log(role,'contrôle PDF incomplet');}
+                  }
                 }catch{
                   console.log(role,'catalogue inaccessible', 'HTTP connexion',authStatus,'HTTP catalogue Tim',courseStatus);
                 }finally{await ctx.close();}
@@ -97,6 +134,30 @@ jobs:
                 console.log(role,kind,'manquants',missing,'supplémentaires',extra);
                 if(missing||extra)ok=false;
               }
+              if(pdfs.parent&&pdfs.tim){
+                const identity=({id,sha256,targetKind,targetId})=>JSON.stringify([id,sha256,targetKind,targetId]);
+                const a=new Set(pdfs.parent.files.map(identity)),b=new Set(pdfs.tim.files.map(identity));
+                const familyDiff=[...a].filter(x=>!b.has(x)).length+[...b].filter(x=>!a.has(x)).length;
+                const docs=new Map(pdfs.parent.files.map(({id,...data})=>['attachments/'+id,data]));
+                for(const {id,chunks} of pdfs.parent.sample)for(const chunk of chunks)
+                  docs.set('attachment_chunks/'+id+'_'+chunk.index,chunk);
+                const db={get:async path=>docs.get(path),listEqual:async(_,__,id)=>pdfs.parent.files.filter(f=>f.targetId===id).map(({id,...data})=>({id,data}))};
+                const targets=new Set(pdfs.parent.files.map(f=>f.targetKind+'/'+f.targetId));
+                const invited=[];
+                for(const target of targets){
+                  const [kind,id]=target.split('/');
+                  for(const file of await listGuestPdfs(db,{kind,id}))invited.push(identity({...file,targetKind:kind,targetId:id}));
+                }
+                const visit=new Set(invited);
+                const guestDiff=[...a].filter(x=>!visit.has(x)).length+[...visit].filter(x=>!a.has(x)).length;
+                let verified=0;
+                for(const {id} of pdfs.parent.sample){
+                  const response=await readGuestPdf(db,{id});
+                  if(response.headers.get('Content-Type')==='application/pdf'&&(await response.arrayBuffer()).byteLength===docs.get('attachments/'+id).size)verified++;
+                }
+                console.log('PDF écarts Tim/Parent',familyDiff,'écarts Invité simulé/Parent',guestDiff,'PDF réels reconstruits pour Invité',verified);
+                if(!a.size||familyDiff||guestDiff||!verified||verified!==pdfs.parent.sample.length)ok=false;
+              }else ok=false;
               if(!ok)process.exitCode=1;
             }finally{await browser.close();}
           })().catch(()=>{console.error('Impossible de terminer la vérification des catalogues.');process.exitCode=1;});
