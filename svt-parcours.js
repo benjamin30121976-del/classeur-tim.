@@ -106,7 +106,16 @@ function courseTabs(course,bis,pack){
  let selected=null;
  function openTab(tab){
   selected=tab;content.replaceChildren();
-  for(const t of tabs.children){const active=t.dataset.tab===tab;t.style.background=active?'#d8fc67':'#34415e';t.style.color=active?'#152039':'#fff';}
+  for(const t of tabs.children){const active=t.dataset.tab===(['exercises','entex','train','free'].includes(tab)?'exercises':tab);t.style.background=active?'#d8fc67':'#34415e';t.style.color=active?'#152039':'#fff';}
+  if(['exercises','entex','train','free'].includes(tab)){
+   const sub=E('div');sub.style.cssText='display:grid;gap:8px;margin:0 0 16px';
+   for(const [key,label] of [['entex','Exercices du professeur'],['train','Évaluation de la leçon'],['free','Entraînement libre']]){
+    const b=button(label,()=>openTab(key));b.setAttribute('aria-pressed',String(tab===key));sub.append(b);
+   }
+   content.append(sub);
+   if(tab==='exercises')return;
+   if(tab==='free'){add(content,'p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche. Les évaluations conservent leurs règles.');return;}
+  }
   if(tab==='ent'&&course.synthetic){
    add(content,'h3','1 · Repères ENT — aucune séance consacrée exclusivement à cette fiche');
    add(content,'p','La leçon BIS « '+course.title+' » est une fiche pédagogique de révision. Le cours du 14 septembre est classé dans « Barrières et contamination ». Aucun cours original du professeur n’est inventé ici.');
@@ -154,10 +163,10 @@ function courseTabs(course,bis,pack){
    }
   }
  }
- for(const [tab,label] of [['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['entex','Exercices ENT'],['train','Entraînement']]){
+ for(const [tab,label] of [['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']]){
   const b=button(label,()=>openTab(tab));b.dataset.tab=tab;tabs.append(b);
  }
- details.addEventListener('toggle',()=>{if(details.open&&!selected)openTab(course.synthetic?'bis':'ent');});
+ details.addEventListener('toggle',()=>{if(details.open&&!selected)openTab('ent');});
  return {details,openTab};
 }
 function render(root,opts={}){
