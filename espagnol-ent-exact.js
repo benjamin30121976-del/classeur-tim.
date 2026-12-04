@@ -638,7 +638,7 @@ function createSpanishSession(item,label){
  card.append(heading);
  const body=$('div');body.style.cssText='padding:4px 13px 18px;color:#26344b';
  card.append(body);
- const tabs=$('div');tabs.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0';
+ const tabs=$('div','tim-lesson-tabs');tabs.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0';
  const area=$('section');body.append(tabs,area);
  let active=null;
  const items=[['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']];
@@ -706,7 +706,7 @@ function spanishNov17Panel(includeDocuments=true){
  card.append(heading);
  const body=$('div');body.style.cssText='padding:6px 15px 16px;color:#263448';
  card.append(body);
- const tabs=$('div');tabs.style.cssText='display:flex;gap:5px;flex-wrap:wrap;margin:9px 0';
+ const tabs=$('div','tim-lesson-tabs');tabs.style.cssText='display:flex;gap:5px;flex-wrap:wrap;margin:9px 0';
  const area=$('section');body.append(tabs,area);
  const t=(tag,content)=>{const el=$(tag,'',content);area.append(el);return el;};
  const panes={
