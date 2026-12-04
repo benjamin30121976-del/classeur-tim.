@@ -262,8 +262,8 @@ function wire(){
  root.querySelectorAll('[data-math-programs]').forEach(b=>b.onclick=()=>viewProgramsOriginal());
  root.querySelectorAll('[data-math-train]').forEach(b=>b.onclick=()=>viewTraining(b.dataset.mathTrain));
  root.querySelectorAll('[data-math-open-original]').forEach(b=>b.onclick=()=>TIM_ENT_NEW.some(x=>x.id===b.dataset.mathOpenOriginal)?viewTimEnt(b.dataset.mathOpenOriginal):options.original(b.dataset.mathOpenOriginal));
- root.querySelectorAll('[data-math-factor]').forEach(b=>b.onclick=()=>viewTimFactorisation());
- root.querySelectorAll('[data-math-reciproque]').forEach(b=>b.onclick=()=>viewTimReciproqueThales());
+ root.querySelectorAll('[data-math-factor]').forEach(b=>b.onclick=()=>openStudy('TIM_FACTORISATION_BIS','bis'));
+ root.querySelectorAll('[data-math-reciproque]').forEach(b=>b.onclick=()=>openStudy('TIM_RECIPROQUE_THALES_BIS','bis'));
  root.querySelectorAll('[data-math-nov12-ex]').forEach(b=>b.onclick=()=>viewTimMathNov12Exercise(b.dataset.mathNov12Ex));
  root.querySelectorAll('[data-math-open-exercise]').forEach(b=>b.onclick=()=>options.exercise(b.dataset.mathOpenExercise));
 }
@@ -331,18 +331,13 @@ function listPage(id,title,rows,kind){
  wire();
 }
 function viewEnt(id){
- const g=groupOfId(id);
- listPage(id,'Leçons ENT — '+g.name,entFor(g),'original');
- if(window.TIM_INLINE_ENT_DOCUMENTS?.mount){
-  const panel=document.createElement('section');panel.className='math-inline-ent-list';
-  panel.style.cssText='padding:12px;margin:12px 0;border-radius:12px;border:1px solid #c1d2e5;background:#eef5fd;color:#25415e';
-  const host=root.querySelector('.spx.math-path');
-  if(host)host.insertBefore(panel,host.children[2]||null);
-  window.TIM_INLINE_ENT_DOCUMENTS.mount(panel,entFor(g).map(e=>e.id),{
-   title:'PDF et schémas originaux — toutes les pages dans le cours',limit:30,auto:true
-  }).catch(e=>{panel.textContent='Document privé indisponible : '+String(e.message||e);});
- }
+ const g=studyGroup(id);
+ selected=id;group=g;
+ draw(header('Séances ENT du chapitre — '+g.name,'Liste des séances disponibles, sans association précise imposée à cette fiche.')+back('Retour à la leçon')+
+ '<section class="spx-panel">'+entFor(g).map(x=>'<button class="spx-row" type="button" data-math-open-original="'+esc(x.id)+'"><span class="spx-chip">▤</span><span><strong>'+esc(x.title)+'</strong><small>'+esc(x.date||x.summary||'Document du professeur')+'</small></span></button>').join('')+'</section>',()=>openStudy(id));
+ wire();studyNav(id,'ent');
 }
+
 function viewEntExercises(id){
  const g=groupOfId(id);
  listPage(id,'Exercices ENT du chapitre — '+g.name,exFor(g),'exercise');
