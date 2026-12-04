@@ -241,7 +241,7 @@ function inlineLesson(holder,entId,renderL01,showExercises){
  extra.append(body);holder.append(extra);
 
  /* Reprise du menu ENT / BIS / aide / exercices des mathématiques. */
- const menu=el('nav',undefined,'spx-quick-links tim-es-quick-links');
+ const menu=el('nav',undefined,'spx-quick-links tim-es-quick-links tim-lesson-tabs');
  menu.setAttribute('aria-label','Cours et exercices de cette leçon');
  const addChoice=(label,action)=>{
   const b=el('button',label,'spx-quick-link tim-es-quick-link');
