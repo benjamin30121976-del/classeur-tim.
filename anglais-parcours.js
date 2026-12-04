@@ -72,14 +72,16 @@ function bisContent(slot,bis){
  else if(bis.id==='EN_BIS02')add(slot,'p','Question : Turn happy into a noun. Réponse : Happiness. Je remplace y par i puis j’ajoute -ness.');
  else add(slot,'p','Question : Where did the first jazz bands appear? Réponse : The first jazz bands appeared in New Orleans. Je reformule en phrase complète.');
 }
-function tabbedCourse(course,bis,pack){
+function tabbedCourse(course,allBis,pack,preferredBis=null){
  const details=E('details',undefined,'tim-es-lesson');details.style.cssText='background:#18243c;border:1px solid #5b6983;border-radius:13px;margin:11px 0;padding:12px';
  const summary=E('summary',short(course.date)+' — '+course.originalTitle);summary.style.cssText='cursor:pointer;font-size:17px;font-weight:800';details.append(summary);
  const tabs=E('div',undefined,'lesson-tabs');tabs.classList.add('tim-lesson-tabs');tabs.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin:10px 0';
  const body=E('section',undefined,'panel');body.style.cssText='margin-top:8px';
  details.append(tabs,body);
  let selected='';
+ let bisId=allBis.find(b=>b.id===preferredBis)?.id||(allBis.length===1?allBis[0].id:(allBis.filter(b=>b.date===course.date).length===1?allBis.find(b=>b.date===course.date).id:''));
  function openTab(tab){
+  const bis=allBis.filter(b=>b.id===bisId);
   selected=tab;body.replaceChildren();
   for(const b of tabs.children){const on=b.dataset.tab===(['exercises','entex','train','free'].includes(tab)?'exercises':tab);b.setAttribute('aria-pressed',String(on));b.style.background=on?'#d8fc67':'#34415e';b.style.color=on?'#152039':'#fff';}
   if(['exercises','entex','train','free'].includes(tab)){
@@ -90,6 +92,13 @@ function tabbedCourse(course,bis,pack){
    body.append(sub);
    if(tab==='exercises')return;
    if(tab==='free'){add(body,'p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche. Les évaluations conservent leurs règles.');return;}
+  }
+  if(['bis','help','train'].includes(tab)&&allBis.length>1){
+   const label=E('label','Notion à travailler');const select=E('select');select.style.cssText='display:block;width:100%;margin:7px 0 14px;padding:10px';
+   const empty=E('option','Choisir une notion');empty.value='';select.append(empty);
+   for(const b of allBis){const opt=E('option',b.title.replace(/^Leçon BIS\s*[—·:]\s*/,''));opt.value=b.id;select.append(opt);}
+   select.value=bisId;select.onchange=()=>{bisId=select.value;openTab(tab);};label.append(select);body.append(label);
+   if(!bis.length){add(body,'p','Choisis une notion pour afficher uniquement sa fiche.');return;}
   }
   if(tab==='ent'){
    add(body,'h3','1 · Leçon ENT du professeur');
@@ -184,7 +193,7 @@ function render(root,opts={}){
   const list=E('div',undefined,'chapter-body');
   container.append(list);
   for(const course of rows){
-   const c=tabbedCourse(course,chapterBis,pack);
+   const c=tabbedCourse(course,chapterBis,pack,chosenEnt?.id===course.id?chosenBis?.id:null);
    list.append(c.details);
    if(opts.openLessonId===course.id||opts.openLessonId===course.entId||Boolean(chosenBis&&chosenEnt?.id===course.id)){
     container.open=true;c.details.open=true;c.openTab(opts.openLessonId?.startsWith('EN_BIS')?'bis':'ent');
