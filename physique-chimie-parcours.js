@@ -108,7 +108,7 @@ function originalPanel(slot,id,mode){
  const docs=entOf(id),work=dueOf(id);
  if(mode==='course'){
   slot.append(E('h3','','Le PDF original du professeur'));
-  slot.append(E('p','', 'Les pages utiles du PDF figurent désormais directement dans la leçon BIS. Le document complet peut aussi être affiché ci-dessous, sans changer d’onglet. Pour répondre, utilise les exercices interactifs, pas le PDF.'));
+  slot.append(E('p','', 'Les documents originaux associés à la leçon sont affichés ici. La leçon BIS et les exercices disposent de leurs propres onglets.'));
  }else{
   slot.append(E('h3','','Exercices du professeur (ENT)'));
   slot.append(E('p','', 'Les exercices ENT fidèlement recopiés à partir des PDF sont réalisables directement ci-dessous. Le document original reste visible pour vérifier l’énoncé.'));
@@ -241,12 +241,12 @@ function buildLesson(id){
  section(sheet,'À quoi sert cette leçon ?',t.why);
  const fig=drawing(id);if(fig)sheet.append(fig);
  section(sheet,'Comprendre la règle',t.rule);
- if(window.TIM_PHYSICS_INLINE_PDF)window.TIM_PHYSICS_INLINE_PDF.insertLesson(id,'afterRule',sheet);
+
  sheet.append(E('h3','','Comment faire'));
  const steps=E('ol','tim-es-course-steps');
  for(const step of t.steps||[])steps.append(E('li','',step.replace(/^\d+\.\s*/,'')));
  sheet.append(steps);
- if(window.TIM_PHYSICS_INLINE_PDF)window.TIM_PHYSICS_INLINE_PDF.insertLesson(id,'beforeWorked',sheet);
+
  sheet.append(E('h3','','Un exemple corrigé, pas à pas'));
  const worked=E('div','tim-es-worked');
  for(const [index,line] of (t.worked||[]).entries())
@@ -257,7 +257,7 @@ function buildLesson(id){
   const p=E('p','tim-es-course-example');
   p.append(E('strong','',title),E('span','',explanation));sheet.append(p);
  }
- if(window.TIM_PHYSICS_INLINE_PDF)window.TIM_PHYSICS_INLINE_PDF.insertLesson(id,'afterExamples',sheet);
+
  const take=E('p','tim-es-course-remember');
  take.append(E('strong','','À retenir : '),document.createTextNode(t.remember));sheet.append(take);
  layout.append(sheet);
@@ -304,14 +304,14 @@ function buildLesson(id){
  exerciseBody.append(options,work);exerciseSection.append(exerciseBody);
  const showExercises=()=>{exerciseSection.open=true;exerciseSection.scrollIntoView?.({block:'start'});};
  const actions=[
-  ['1 · Leçon ENT',()=>openOriginal('course')],
-  ['2 · Leçon BIS',()=>{original.open=false;original.hidden=true;help.open=false;help.hidden=true;sheet.scrollIntoView?.({block:'start'});}],
-  ['3 · Je n’ai pas compris',()=>{original.open=false;original.hidden=true;help.hidden=false;help.open=true;help.scrollIntoView?.({block:'start'});}],
-  ['Exercices ENT · remplir la fiche du professeur',()=>openOriginal('exercises')],
-  ['Exercices BIS interactifs · 3 séries de 10',showExercises]
+  ['Leçon ENT',()=>select('ent')],
+  ['Leçon BIS',()=>select('bis')],
+  ['Je n’ai pas compris',()=>select('help')],
+  ['Entraînement / Exercices',()=>select('exercises')]
  ];
  for(const [label,fn] of actions)menu.append(button(label,fn,'spx-quick-link tim-es-quick-link'));
  layout.append(menu,original,help);
+
  const extra=E('details','tim-es-course-extra');
  extra.append(E('summary','','Approfondir : vocabulaire et autres explications'));
  const body=E('div');
@@ -320,7 +320,27 @@ function buildLesson(id){
   terms.append(E('dt','',word),E('dd','',definition));
  }
  body.append(terms);
- extra.append(body);layout.append(extra,exerciseSection);
+ extra.append(body);
+ const sub=E('div','spx-quick-links');sub.style.cssText='display:grid;gap:8px;margin:12px 0';
+ const free=E('p','','Aucun entraînement libre distinct disponible dans cette fiche.');
+ const subChoices=[['Exercices du professeur','school'],['Évaluation de la leçon','evaluation'],['Entraînement libre','free']];
+ for(const [label,key] of subChoices)sub.append(button(label,()=>select('exercises',key),'spx-quick-link tim-es-quick-link'));
+ layout.replaceChildren(back,menu,sub,original,sheet,help,extra,exerciseSection,free);
+ function select(tab,kind='menu'){
+  const isOriginal=tab==='ent'||(tab==='exercises'&&kind==='school');
+  sheet.hidden=extra.hidden=tab!=='bis';
+  help.hidden=tab!=='help';help.open=tab==='help';
+  sub.hidden=tab!=='exercises';
+  exerciseSection.hidden=tab!=='exercises'||kind!=='evaluation';
+  if(!exerciseSection.hidden)exerciseSection.open=true;
+  free.hidden=tab!=='exercises'||kind!=='free';
+  original.hidden=!isOriginal;
+  if(isOriginal){original.open=true;origSum.textContent=tab==='ent'?'Cours original ENT':'Exercices ENT';originalPanel(origSlot,id,tab==='ent'?'course':'exercises');}
+  else {original.open=false;origSlot.replaceChildren();}
+  [...menu.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(['ent','bis','help','exercises'][i]===tab)));
+  [...sub.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(subChoices[i][1]===kind)));
+ }
+ select('ent');
  return layout;
 }
 function archives(){
