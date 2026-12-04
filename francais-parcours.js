@@ -91,13 +91,13 @@ function courseTabs(course,chapterBis,pack){
  const node=E('details',undefined,'tim-es-lesson');
  node.style.cssText='background:#18243c;border:1px solid #536784;border-radius:13px;margin:10px 0;padding:12px';
  node.append(E('summary',date(course.date)+' — '+course.title));
- const tabs=E('div');tabs.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin:10px 0';
+ const tabs=E('div');tabs.classList.add('tim-lesson-tabs');tabs.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin:10px 0';
  const pane=E('section',undefined,'panel');pane.style.cssText='margin:7px 0';node.append(tabs,pane);
  let current=null;
  async function tab(name){
   current=name;pane.replaceChildren();
   for(const b of tabs.children){
-   const active=b.dataset.tab===(['exercises','entex','train','free'].includes(name)?'exercises':name);b.style.background=active?'#dbf87d':'#34415e';b.style.color=active?'#1d313e':'#fff';
+   const active=b.dataset.tab===(['exercises','entex','train','free'].includes(name)?'exercises':name);b.setAttribute('aria-pressed',String(active));b.style.background=active?'#dbf87d':'#34415e';b.style.color=active?'#1d313e':'#fff';
   }
   if(['exercises','entex','train','free'].includes(name)){
    const sub=E('div');sub.style.cssText='display:grid;gap:8px;margin:0 0 16px';
