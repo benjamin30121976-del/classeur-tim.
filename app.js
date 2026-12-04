@@ -1810,13 +1810,22 @@ function freeEntDailyPanel(compact=false){
  if(!all.length)return null;
  const done=all.filter(ex=>attemptFor(ex.id)).length;
  if(compact&&!window.__TIM_PARENT&&!window.__TIM_GUEST){
-  const section=E('section','tim-home-daily');
+  const section=E('section','tim-home-daily tim-home-large-mission');
+  section.append(E('h2','tim-home-large-title','MES DÉFIS QUOTIDIENS'));
+  const scene=E('div','tim-home-large-scene');
+  const wolf=E('img','tim-home-large-art');
+  const fallback='./assets/loup-defi-original.webp';
+  wolf.src=fallback;
+  if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+   wolf.onerror=()=>{wolf.onerror=null;wolf.src=fallback;};
+   wolf.src='./assets/animations/Tim_Defi_Du_Jour_Valide.gif';
+  }
+  wolf.alt='Le loup du défi quotidien';wolf.loading='lazy';wolf.width=358;wolf.height=356;
+  scene.append(wolf);section.append(scene);
   const copy=E('div','tim-home-mission-copy');
-  copy.append(E('h2','','MES DÉFIS QUOTIDIENS'),E('p','',all.length+' séries · '+done+' terminée(s)'),E('p','tim-home-award','10 questions · jusqu’à +3 XP'));
+  copy.append(E('p','',all.length+' séries · '+done+' terminée(s)'),E('p','tim-home-award','10 questions · jusqu’à +3 XP'));
   copy.append(button('Choisir un défi →',()=>{exerciseSubject='';exerciseGroup='';exerciseMode='daily-free';page('exercices');},'lobo-go'));
-  const wolf=E('img','tim-home-mission-art');wolf.src='./assets/loup-defi-original.webp';
-  wolf.alt='Le loup du défi quotidien';wolf.loading='lazy';wolf.width=358;wolf.height=267;
-  section.append(copy,wolf);return section;
+  section.append(copy);return section;
  }
  const section=E('section','panel ent-free-daily-panel');
  section.append(E('h2','','DÉFIS QUOTIDIENS LIBRES'));
@@ -1995,8 +2004,21 @@ function renderHome(){
  // Tim voit d'abord les devoirs à venir, puis les Bonus devoirs.
  // Ne modifie ni les défis, ni les règles de correction, ni les XP.
  window.TIM_NEXT_MISSIONS?.renderTeaser(root,DATA,()=>page('prochaines'));
- if(student)copy.querySelector('p')?.replaceChildren(document.createTextNode('Révise tes devoirs et gagne des XP.'));
- root.append(hero);
+ if(student){
+  const card=E('section','tim-home-large-mission tim-home-homework');
+  card.append(E('h2','tim-home-large-title','MES DEVOIRS EN BONUS'));
+  const scene=E('div','tim-home-large-scene'),art=E('img','tim-home-large-art');
+  art.src='./assets/loup-accueil.webp';
+  if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+   art.onerror=()=>{art.onerror=null;art.src='./assets/loup-accueil.webp';};
+   art.src='./assets/loup-intro.gif';
+  }
+  art.alt='Le loup jongleur avec les livres du classeur';art.width=425;art.height=437;art.loading='lazy';
+  scene.append(art);
+  const content=E('div','tim-home-mission-copy');
+  content.append(E('p','','Révise tes devoirs · jusqu’à +1 XP par exercice'),button('Ouvrir mes exercices bonus →',()=>{exerciseSubject='';exerciseGroup='';exerciseMode='homework-bonus';page('exercices');},'lobo-go'));
+  card.append(scene,content);root.append(card);
+ }else root.append(hero);
  if(window.__TIM_READONLY_FALLBACK)
   root.append(notice('Accès provisoire : le serveur des cours est indisponible. Les leçons et les défis sont consultables, mais la validation des réponses et les XP sont suspendus sur cet appareil. Actualise la page pour rétablir le compte complet.'));
  else if(window.__TIM_ADDONS_INCOMPLETE)
@@ -2009,7 +2031,8 @@ function renderHome(){
   const head=E('div','bonus-spotlight-head');
   head.append(E('h2','bonus-spotlight-heading','DÉFIS BONUS LIBRES'),E('span','bonus-count',bonus.chosen.length+' exercices'));
   const scene=E('div','bonus-home-scene'),wolf=E('img','bonus-home-wolf');
-  wolf.src=window.TIM_ANIMATIONS?.url?.('bonus')||'./assets/animations/Tim_Defi_Bonus_5XP.gif';
+  wolf.src='./assets/animations/Tim_Defi_Bonus_5XP_Fluide.gif';
+  wolf.onerror=()=>{wolf.onerror=null;wolf.src='./assets/animations/Tim_Defi_Bonus_5XP.gif';};
   wolf.alt='Loup animé avec casque, assis devant une fenêtre';wolf.loading='lazy';wolf.width=307;wolf.height=309;
   scene.append(wolf);
   freeBonus.append(head,scene,E('p','bonus-lead','Jusqu’à +5 XP par exercice'),button('Choisir un bonus →',()=>{bonusCatalogSubject='';exerciseSubject='';exerciseGroup='';exerciseMode='bonus-mission';page('exercices');},'lobo-go'));
