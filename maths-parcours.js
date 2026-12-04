@@ -237,22 +237,48 @@ function openStudy(id,tab='ent',sub='menu',sourceId=null){
  }
  const menu=document.createElement('div');menu.className='spx-quick-links';content.append(menu);
  for(const [key,label] of [['school','Exercices du professeur'],['evaluation','Évaluation de la leçon'],['free','Entraînement libre']]){
-  const b=action(label,()=>openStudy(id,'exercises',key),menu);b.setAttribute('aria-pressed',String(key===sub));
+  const b=action(label,()=>key==='evaluation'&&lesson(id)?viewTraining(id):openStudy(id,'exercises',key),menu);b.setAttribute('aria-pressed',String(key===sub));
  }
  if(sub==='school'){
   add('h3','Exercices ENT');
   const ids=new Set(rows.map(r=>r.id));
-  const found=exercises.filter(x=>ids.has(x.lesson)&&x.category!=='bonus'&&x.category!=='challenge'&&x.homeworkBonus!==true&&x.kind!=='training');
-  for(const row of rows)if(row.work)add('p',row.work);
+  const found=exercises.filter(x=>ids.has(x.lesson)&&x.kind!=='training'&&x.homeworkBonus!==true&&x.category!=='bonus'&&x.category!=='challenge'&&x.kind!=='homework-bonus'&&window.TIM_EXERCISE?.school(x));
+  let consignes=0;
+  for(const row of rows){
+   const work=[];
+   if(typeof row.work==='string'&&row.work.trim())work.push(row.work);
+   for(const block of row.blocks||[]){
+    if(!/devoir|travail (demandé|à faire|pour)|exercices? (demandés?|à faire|pour)|consigne/i.test(block.h||''))continue;
+    if(typeof block.body==='string')work.push(block.body);
+    for(const item of block.items||[])if(typeof item==='string')work.push(item);
+   }
+   if(!work.length)continue;
+   const box=document.createElement('section');box.className='math-reading-section';content.append(box);
+   add('h4',row.date||row.title,box);
+   for(const line of new Set(work)){add('p',line,box);consignes++;}
+  }
   for(const ex of found)action(ex.title,()=>options.exercise(ex.id));
+  const originals=id==='MBIS13'?['ME_ENT_PROGRAMMES']:['MBIS14','MBIS15','MBIS16'].includes(id)?['ME_ENT_THALES3']:[];
+  if(originals.length&&window.TIM_MATH_ENT?.renderDirectory){
+   const box=document.createElement('section');content.append(box);
+   window.TIM_MATH_ENT.renderDirectory(box,{showUnavailable:false,onlyIds:originals});
+  }
   if(id==='MBIS13')action('Fiche originale · Programmes A et B',viewProgramsOriginal);
-  if(id==='MBIS13'||id==='TIM_RECIPROQUE_THALES_BIS')action('Exercices ENT interactifs du chapitre',()=>viewEntExercises(id==='MBIS13'?id:'MBIS16'));
-  if(!found.length&&!rows.some(r=>r.work)&&id!=='MBIS13')add('p','Aucun questionnaire original précisément associé à cette fiche. Consulte le cours ENT pour les consignes disponibles.');
+  if(id==='TIM_RECIPROQUE_THALES_BIS')action('Revoir la fiche ENT du théorème de Thalès (12 octobre)',()=>viewEntExercises('MBIS16'));
+  if(!found.length&&!consignes&&!originals.length&&id!=='MBIS13')add('p','Aucune consigne originale précisément rattachée à cette fiche dans les archives actuelles.');
+  if(consignes)add('p','Si seul le numéro du manuel figure dans l’ENT, l’énoncé exact n’est pas reproduit.');
  }else if(sub==='evaluation'){
-  if(lesson(id))action('Faire les 10 questions de la leçon',()=>viewTraining(id));
+  if(lesson(id)){
+   const done=!window.__TIM_GUEST&&grades.attempts.some(a=>a.id==='MT'+suffix(id));
+   add('p',window.__TIM_GUEST?'Consultation des questions, sans correction ni validation.':window.__TIM_PARENT?'Aperçu des dix questions ou résultat de Tim si déjà réalisé.':'10 questions · une seule validation · note et correction enregistrées.');
+   action(done?'Voir le résultat de Tim':window.__TIM_PARENT||window.__TIM_GUEST?'Ouvrir les 10 questions':'Commencer les 10 questions',()=>viewTraining(id));
+  }
   else if(id==='TIM_RECIPROQUE_THALES_BIS')for(const [i,t] of ['Comprendre la méthode','Calculer les rapports','Rédiger et conclure'].entries())action('Exercice '+(i+1)+' — '+t,()=>viewTimMathNov12Exercise('MTH12_0'+(i+1)));
   else add('p','Aucune évaluation distincte associée à cette fiche.');
- }else if(sub==='free')add('p','Aucun module d’entraînement libre distinct n’est actuellement proposé pour cette fiche.');
+ }else if(sub==='free'){
+  const host=document.createElement('section');content.append(host);
+  if(window.TIM_MATH_FREE?.mount)window.TIM_MATH_FREE.mount(host,id);else add('p','Le module d’entraînement libre n’a pas chargé.',host);
+ }
 }
 
 function wire(){
@@ -461,7 +487,7 @@ function resultPage(record){
  const failures=hasCorrection?record.items.filter(a=>!a.correct):[];
  const perfect=hasCorrection&&Number(record.score)===Number(record.total)&&Number(record.total)>0&&failures.length===0;
  draw(header('Résultat : '+cleanTitle(x?.title||id),'Exercice terminé définitivement. La note reste consultable dans le compte Parent.')+
- back('Retour aux sous-leçons')+
+ back('Retour à la leçon')+
  '<section class="spx-panel"><h3>Ma note : '+esc(mark20(record))+'</h3><p>'+esc((record.submittedAt?'Résultat enregistré':'Résultat validé')+' · '+Number(record.xp||0)+' XP · une seule tentative')+'</p>'+ 
  (!hasCorrection?'<p>Les explications détaillées sont momentanément indisponibles. Reviens consulter cette note ; tu ne dois pas refaire l’exercice.</p>':'')+
  (hasCorrection?(failures.length?'<p><strong>À revoir :</strong> '+failures.length+' question(s). Retourne à la leçon BIS de cette sous-leçon.</p>':'<p>Toutes les réponses sont correctes. Aucune correction nécessaire.</p>'):'')+'</section>'+ 
@@ -470,7 +496,7 @@ function resultPage(record){
  (hasCorrection&&!perfect?record.items.map((a,i)=>({a,i})).filter(x=>!x.a.correct):[]).map(({a,i})=>'<section class="spx-panel math-correction incorrect"><h3>Question '+(i+1)+' : À revoir</h3><p><strong>'+esc(a.prompt)+'</strong></p><p>Réponse de Tim : '+esc(a.response)+'</p>'+ 
  (!a.correct?'<p>Réponse attendue : <strong>'+esc(a.expected)+'</strong></p>':'')+
  '<p>'+esc(a.explanation)+'</p>'+(a.entReference?.title?'<p>Document ENT à revoir : '+esc(a.entReference.title)+' · page(s) '+esc((a.entReference.pages||[]).join(', '))+'</p>':'')+'</section>').join('')+
- '<section class="spx-panel"><h3>Revoir la sous-leçon</h3>'+btn('data-math-method',id,'Revoir la méthode étape par étape')+btn('data-math-bis',id,'Lire la leçon BIS complète')+btn('data-math-help',id,'Je n’ai pas compris')+'</section>',()=>category(group));
+ '<section class="spx-panel"><h3>Revoir la sous-leçon</h3>'+btn('data-math-method',id,'Revoir la méthode étape par étape')+btn('data-math-bis',id,'Lire la leçon BIS complète')+btn('data-math-help',id,'Je n’ai pas compris')+'</section>',()=>openStudy(id,'exercises'));
  wire();
 }
 /* Pour les programmes de calcul, présenter l'énoncé en étapes plutôt qu'en une phrase de 160 caractères. */
@@ -503,10 +529,10 @@ function insertTrainingFigures(panels,questions,context){
  const testId='MT'+suffix(id);
  const completed=grades.attempts.find(a=>a.id===testId);
  if(completed){resultPage(completed);return;}
- draw(header('Exercice : '+cleanTitle(x.title),'10 questions. Une seule réponse à choisir chaque fois.')+
+ draw(header('Évaluation : '+cleanTitle(x.title),window.__TIM_GUEST?'10 questions · consultation seule':window.__TIM_PARENT?'10 questions · aperçu Parent, sans validation':'10 questions · une seule validation définitive')+
  back('Retour à la leçon')+
  '<p class="math-quiz-brief">Lis la question, choisis ta réponse et avance. La note et les explications arrivent à la fin.</p>'+
- '<section class="spx-panel" id="math-quiz"><p>Chargement de l’exercice…</p></section>',()=>openStudy(id,'exercises','evaluation'));
+ '<section class="spx-panel" id="math-quiz"><p>Chargement de l’exercice…</p></section>',()=>openStudy(id,'exercises'));
  wire();
  if(window.__TIM_GUEST){return window.TIM_GUEST_QUESTIONS(testId,root.querySelector('#math-quiz'));}
  const holder=root.querySelector('#math-quiz');
@@ -577,7 +603,7 @@ function insertTrainingFigures(panels,questions,context){
     buttons.forEach(b=>b.disabled=false);
    }
   };
- }catch(e){if(holder?.isConnected)holder.innerHTML='<p>Impossible de charger cette évaluation : '+esc(e.message||'service indisponible')+'. Les leçons restent consultables.</p>';}
+ }catch(e){if(holder?.isConnected){holder.innerHTML='<p>Impossible de charger cette évaluation : '+esc(e.message||'service indisponible')+'. Aucune tentative utilisée.</p>';const retry=document.createElement('button');retry.type='button';retry.className='spx-button';retry.textContent='Réessayer l’évaluation';retry.onclick=()=>viewTraining(id);holder.append(retry);}}
 }
 function render(element,opts){
  root=element;options=opts||{};all=options.lessons||[];

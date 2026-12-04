@@ -3,9 +3,10 @@
    Aucune connexion aux comptes, aucun resultat modifie. */
 const base='https://classeur-tim-v16.pages.dev/';
 const expected={
+ 'maths-free-practice.js':['TIM_MATH_FREE','Nouvelle série de 10 questions','sans note ni XP'],
  'lesson-focus.js':['tim-single-reading','tim-reading-return','MutationObserver'],
  'maths-ent-exercices.js':['ME_ENT_PROGRAMMES','ME_ENT_THALES3',"parent()?'Essayer cette fiche"],
- 'maths-parcours.js':['TIM_MATH_ENT.renderDirectory','TIM_INLINE_ENT_DOCUMENTS','function openStudy','Entraînement / Exercices'],
+ 'maths-parcours.js':['TIM_MATH_ENT.renderDirectory','TIM_INLINE_ENT_DOCUMENTS','function openStudy','Entraînement / Exercices','TIM_MATH_FREE.mount','ME_ENT_THALES3'],
  'boot.js':['mathEntPreviewSubmit','spanishEntTrainingPreview'],
  'app.js':['renderMathOfficialExercises','tim-lesson-tabs','Entraînement / Exercices'],
  'parent-unified-results.js':['mathEntProgress'],
@@ -18,10 +19,10 @@ const expected={
  'physique-chimie-parcours.js':['tim-lesson-tabs','Entraînement / Exercices'],
  'tim-inline-ent-documents.js':['TIM_INLINE_ENT_DOCUMENTS']
 };
-async function fetchWithTimeout(path){
+async function fetchWithTimeout(path,init={}){
  const control=new AbortController(),timer=setTimeout(()=>control.abort(),18000);
  try{
-  const response=await fetch(new URL(path,base),{signal:control.signal,redirect:'follow',cache:'no-store'});
+  const response=await fetch(new URL(path,base),{...init,signal:control.signal,redirect:'follow',cache:'no-store'});
   if(!response.ok)throw Error(path+' : HTTP '+response.status);
   return await response.text();
  }finally{clearTimeout(timer);}
@@ -39,13 +40,25 @@ function pathFromHtml(html,name){
 }
 async function audit(){
  const html=await fetchWithTimeout('./');
- if(!html.includes('lecture=unique-20261204')||!html.includes('#matieres-content.tim-single-reading'))throw Error('Écran de lecture unique non encore publié');
+ if(!html.includes('exercices=maths-20261204')||!html.includes('lecture=unique-20261204')||!html.includes('#matieres-content.tim-single-reading'))throw Error('Écran de lecture unique non encore publié');
  const results={};
  for(const [name,signals] of Object.entries(expected)){
   const path=pathFromHtml(html,name),body=await fetchWithTimeout(path);
   for(const signature of signals)if(!body.includes(signature))
    throw Error(name+' : fonction attendue absente : '+signature.slice(0,45));
+  if(name==='maths-free-practice.js'){
+   const sandbox={window:{}};require('node:vm').runInNewContext(body,sandbox,{timeout:1000});
+   const free=sandbox.window.TIM_MATH_FREE;
+   if(free.ids.length!==25||free.ids.some(id=>free.build(id,34).length!==10||new Set(free.build(id,34).map(q=>q.prompt)).size!==10||JSON.stringify(free.build(id,34))===JSON.stringify(free.build(id,35))))throw Error('Entraînements libres incomplets');
+  }
   results[name]={version:path.split('?v=')[1]||'sans-version',checked:signals.length};
+ }
+ // Lecture publique de deux évaluations existantes, sans tentative ni écriture.
+ for(const id of ['MT01','MT15']){
+  const json=JSON.parse(await fetchWithTimeout('./api/tim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'guestLessonQuestions',payload:{id}})}));
+  const task=json.data?.task;
+  if(task?.questions?.length!==10||task.questions.some(q=>!q.prompt||q.choices?.length!==4||Object.keys(q).some(k=>/^(right|correctIndex|expected|answer|solution|explanation|correction)$/i.test(k))))throw Error('Évaluation publique indisponible ou incomplète : '+id);
+  console.log('EVALUATION LECTURE SEULE '+id+' : dix questions sans corrigé');
  }
  const state=JSON.parse(await fetchWithTimeout('./api/status'));
  for(const [key,val] of [['mathEntInteractive',true],['mathEntOriginalTasks',2],['spanishParentPreview',true]]){
@@ -64,7 +77,7 @@ async function audit(){
    const result=await audit();
    for(const [name,v] of Object.entries(result))
     console.log('MODULE '+name+' version='+v.version+' fonctions='+v.checked);
-   console.log('PASS PRODUCTION LECTURE UNIQUE : scripts et styles publiés, API et protection des corrigés confirmées.');
+   console.log('PASS PRODUCTION MATHS LIBRE : scripts et styles publiés, API et protection des corrigés confirmées.');
    return;
   }catch(e){last=e;console.error('Essai '+i+'/8 : '+String(e.message||e).slice(0,170));if(i!==8)await new Promise(r=>setTimeout(r,7000));}
  }
