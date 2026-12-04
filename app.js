@@ -290,7 +290,7 @@ function openLesson(id){const l=lessonBy(id);if(!l)return;
  const explanations=bis?[l]:links.filter(isBisLesson);
  dest.append(button('← Retour au sommaire',()=>{dest.classList.remove('active');document.getElementById('lesson-index').classList.remove('hide');scrollTop();},'plain back'));
  dest.append(E('h2','',l.title),E('p','meta',subjectOf(l)+' · '+(l.date||chapterOf(l))));
- const nav=E('div','lesson-tabs');nav.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0';
+ const nav=E('div','lesson-tabs tim-lesson-tabs');nav.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0';
  const panel=E('section','panel');dest.append(nav,panel);
  const tabs=[['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']];
  const relatedIds=new Set([l.id,...exact.map(x=>x.id)]);
@@ -2214,6 +2214,7 @@ function timEntWritingPanel(lesson){
  const panel=E('section','panel tim-writing-workshop');
  panel.append(E('h3','','À toi de rédiger'),E('p','small','Atelier libre, sans note ni XP. Écris d’abord ta réponse, puis compare-la au modèle. Rien n’est enregistré.'));
  panel.append(E('p','',task.question));
+ if(window.__TIM_GUEST){panel.append(E('p','small','Consultation sans validation ni corrigé.'));return panel;}
  const input=E('textarea','answer wide');input.rows=4;input.placeholder='Écris ta démarche ou ta phrase-réponse…';input.setAttribute('aria-label','Réponse libre non notée');panel.append(input);
  const details=E('details','');details.append(E('summary','','Comparer avec le corrigé expliqué'),E('p','v16-prewrap',task.solution));panel.append(details);
  return panel;
@@ -2244,7 +2245,7 @@ function openTimEntGroupedLesson(l){
  const dest=clear(document.getElementById('lesson-detail'));dest.classList.add('active');
  dest.append(button('← Retour à '+group.subject,()=>{page('matieres');renderMatiere(group.subject);},'plain back'),
   E('h2','',group.title),E('p','meta',group.chapter+' · '+(group.date||'Date non précisée')));
- const nav=E('div','lesson-tabs');nav.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin:14px 0';
+ const nav=E('div','lesson-tabs tim-lesson-tabs');nav.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin:14px 0';
  const panel=E('section','tim-ent-unified-panel');dest.append(nav,panel);
  const labels=['Leçon ENT','Leçon BIS','Je n’ai pas compris','Entraînement / Exercices'];
  const buttons=[];
