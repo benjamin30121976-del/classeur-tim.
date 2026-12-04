@@ -68,7 +68,8 @@
   const crossed=/croisee|papillon/.test(normalized);
   let A='A',B='B',C='C',M='M',N='N';
   const named=/\btriangle\s+([A-Z]{3})\b/.exec(prompt);
-  const align=[...prompt.matchAll(/\b([A-Z]),\s*([A-Z]),\s*([A-Z])\s+sont align[eé]s/g)];
+  const paired=/\b([A-Z]),\s*([A-Z]),\s*([A-Z])\s+(?:sont align[eé]s dans cet ordre\s*;\s*|et\s+)([A-Z]),\s*([A-Z]),\s*([A-Z])/.exec(prompt);
+  const align=paired?[[null,...paired.slice(1,4)],[null,...paired.slice(4,7)]]:[...prompt.matchAll(/\b([A-Z]),\s*([A-Z]),\s*([A-Z])\s+sont align[eé]s/g)];
   const members=[...prompt.matchAll(/\b([A-Z])\s+(?:est sur|appartient à|sur)\s*\[([A-Z])([A-Z])\]/g)];
   if(named)[A,B,C]=named[1];
   if(members.length>=2&&members[0][2]===members[1][2]){
@@ -116,7 +117,7 @@
  }
  function triangle(prompt,context){
   const normalized=clean(prompt);
-  const named=(/\btriangle\s+([A-Z]{3})\b/.exec(prompt)||/\b([A-Z]{3})\s+est\s+(?:un\s+)?triangle\b/.exec(prompt)||[])[1];
+  const named=(/\btriangle\s+([A-Z]{3})\b/.exec(prompt)||/\b([A-Z]{3})\s+(?:est\s+(?:un\s+)?triangle|rectangle\s+en)\b/.exec(prompt)||[])[1];
   const letters=named||'ABC';
   const [a,b,c]=letters.split('');
   const explicit=(/rectangle\s+en\s+([A-Z])\b/i.exec(prompt)||[])[1]||'';
@@ -141,7 +142,19 @@
   if(right===a)p={ [a]:[74,250],[b]:[74,55],[c]:[334,250] };
   else if(right===b)p={ [a]:[74,55],[b]:[74,250],[c]:[334,250] };
   else if(right===c)p={ [a]:[74,250],[b]:[334,55],[c]:[334,250] };
-  else p={ [a]:[192,44],[b]:[60,245],[c]:[342,245] };
+  else {
+   p={ [a]:[192,44],[b]:[60,245],[c]:[342,245] };
+   // Si les trois longueurs sont données, construire le triangle par
+   // intersection de deux cercles plutôt que supposer une forme quelconque.
+   const ab=data[a+b]?.number,bc=data[b+c]?.number,ac=data[a+c]?.number;
+   if([ab,bc,ac].every(v=>Number.isFinite(v)&&v>0)){
+    if(ab+bc<=ac||ab+ac<=bc||bc+ac<=ab)return null;
+    const x=(ab*ab+bc*bc-ac*ac)/(2*bc),y=Math.sqrt(Math.max(0,ab*ab-x*x));
+    const lo=Math.min(0,x),hi=Math.max(bc,x),scale=Math.min(260/(hi-lo),180/y);
+    const origin=70-lo*scale;
+    p={ [b]:[origin,245],[c]:[origin+bc*scale,245],[a]:[origin+x*scale,245-y*scale] };
+   }
+  }
   const {fig,svg,caption}=base('triangle','Triangle '+letters+(right?' rectangle en '+right:' sans angle droit présumé'));
   segment(svg,p[a],p[b]);segment(svg,p[b],p[c]);segment(svg,p[c],p[a]);
   for(const letter of [a,b,c])label(svg,letter,p[letter],letter===a?0:letter===b?-14:14,letter===a?-13:20);
