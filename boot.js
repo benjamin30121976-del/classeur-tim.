@@ -65,7 +65,8 @@ try{localStorage.removeItem('tim-classeur-role-v1');}catch(_){}
 function chooseRole(role){
  selectedRole=role;
  roleChoices.hidden=true;form.hidden=false;
- roleLabel.textContent=role==='tim'?'Connexion de Tim':'Connexion du parent';
+ roleLabel.textContent=role==='tim'?'Connexion de Tim':'Connexion Parent';
+ message('');
  document.getElementById('login-email').focus();
  if(auth?.currentUser){
   const expected=role==='tim'?TIM_UID:PARENT_UID;
@@ -75,7 +76,13 @@ function chooseRole(role){
 }
 document.getElementById('tim-enter').addEventListener('click',()=>chooseRole('tim'));
 document.getElementById('parent-enter').addEventListener('click',()=>chooseRole('parent'));
-document.getElementById('role-back').addEventListener('click',()=>{selectedRole=null;form.hidden=true;roleChoices.hidden=false;});
+document.getElementById('role-back').addEventListener('click',()=>{
+ const previous=selectedRole;
+ selectedRole=null;form.hidden=true;roleChoices.hidden=false;
+ document.getElementById('login-password').value='';
+ message('');
+ document.getElementById(previous==='parent'?'parent-enter':'tim-enter').focus();
+});
 
 const message=(msg,good=false)=>{status.textContent=msg;status.classList.toggle('good',good);};
 // Ne jamais ouvrir un faux compte Tim à partir du catalogue Invité quand
@@ -1945,10 +1952,10 @@ try{
  document.getElementById('logout-button').onclick=()=>signOut(auth);
  onAuthStateChanged(auth,async(user)=>{
   if(window.__TIM_GUEST)return;
-  if(!user){if(appLoaded){window.location.reload();return;}stopApp();document.getElementById('login-form').hidden=!selectedRole;roleChoices.hidden=Boolean(selectedRole);message('Choisis Invité, Tim ou Parent.',true);return;}
+  if(!user){if(appLoaded){window.location.reload();return;}stopApp();document.getElementById('login-form').hidden=!selectedRole;roleChoices.hidden=Boolean(selectedRole);message('');return;}
   if(!selectedRole){
    // Ne pas ouvrir automatiquement un espace privé sans choix explicite.
-   roleChoices.hidden=false;form.hidden=true;message('Choisis Invité, Tim ou Parent.',true);return;
+   roleChoices.hidden=false;form.hidden=true;message('');return;
   }
   const expected=selectedRole==='tim'?TIM_UID:PARENT_UID;
   if(user.uid!==expected){await signOut(auth);message('Ce compte ne correspond pas à l’espace choisi.');return;}
