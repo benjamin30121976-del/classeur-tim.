@@ -237,7 +237,7 @@ function openStudy(id,tab='ent',sub='menu',sourceId=null){
  }
  const menu=document.createElement('div');menu.className='spx-quick-links';content.append(menu);
  for(const [key,label] of [['school','Exercices du professeur'],['evaluation','Évaluation de la leçon'],['free','Entraînement libre']]){
-  const b=action(label,()=>openStudy(id,'exercises',key),menu);b.setAttribute('aria-pressed',String(key===sub));
+  const b=action(label,()=>key==='evaluation'&&lesson(id)?viewTraining(id):openStudy(id,'exercises',key),menu);b.setAttribute('aria-pressed',String(key===sub));
  }
  if(sub==='school'){
   add('h3','Exercices ENT');
@@ -496,7 +496,7 @@ function resultPage(record){
  (hasCorrection&&!perfect?record.items.map((a,i)=>({a,i})).filter(x=>!x.a.correct):[]).map(({a,i})=>'<section class="spx-panel math-correction incorrect"><h3>Question '+(i+1)+' : À revoir</h3><p><strong>'+esc(a.prompt)+'</strong></p><p>Réponse de Tim : '+esc(a.response)+'</p>'+ 
  (!a.correct?'<p>Réponse attendue : <strong>'+esc(a.expected)+'</strong></p>':'')+
  '<p>'+esc(a.explanation)+'</p>'+(a.entReference?.title?'<p>Document ENT à revoir : '+esc(a.entReference.title)+' · page(s) '+esc((a.entReference.pages||[]).join(', '))+'</p>':'')+'</section>').join('')+
- '<section class="spx-panel"><h3>Revoir la sous-leçon</h3>'+btn('data-math-method',id,'Revoir la méthode étape par étape')+btn('data-math-bis',id,'Lire la leçon BIS complète')+btn('data-math-help',id,'Je n’ai pas compris')+'</section>',()=>openStudy(id,'exercises','evaluation'));
+ '<section class="spx-panel"><h3>Revoir la sous-leçon</h3>'+btn('data-math-method',id,'Revoir la méthode étape par étape')+btn('data-math-bis',id,'Lire la leçon BIS complète')+btn('data-math-help',id,'Je n’ai pas compris')+'</section>',()=>openStudy(id,'exercises'));
  wire();
 }
 /* Pour les programmes de calcul, présenter l'énoncé en étapes plutôt qu'en une phrase de 160 caractères. */
@@ -529,10 +529,10 @@ function insertTrainingFigures(panels,questions,context){
  const testId='MT'+suffix(id);
  const completed=grades.attempts.find(a=>a.id===testId);
  if(completed){resultPage(completed);return;}
- draw(header('Exercice : '+cleanTitle(x.title),'10 questions. Une seule réponse à choisir chaque fois.')+
+ draw(header('Évaluation : '+cleanTitle(x.title),window.__TIM_GUEST?'10 questions · consultation seule':window.__TIM_PARENT?'10 questions · aperçu Parent, sans validation':'10 questions · une seule validation définitive')+
  back('Retour à la leçon')+
  '<p class="math-quiz-brief">Lis la question, choisis ta réponse et avance. La note et les explications arrivent à la fin.</p>'+
- '<section class="spx-panel" id="math-quiz"><p>Chargement de l’exercice…</p></section>',()=>openStudy(id,'exercises','evaluation'));
+ '<section class="spx-panel" id="math-quiz"><p>Chargement de l’exercice…</p></section>',()=>openStudy(id,'exercises'));
  wire();
  if(window.__TIM_GUEST){return window.TIM_GUEST_QUESTIONS(testId,root.querySelector('#math-quiz'));}
  const holder=root.querySelector('#math-quiz');
