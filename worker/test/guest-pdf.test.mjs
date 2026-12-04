@@ -11,7 +11,7 @@ const meta={
  title:'Document pédagogique',fileName:'document.pdf',size:bytes.length,mime:'application/pdf',
  targetKind:'lesson',targetId:'L01',chunkCount:1,
  sha256:createHash('sha256').update(bytes).digest('hex'),
- ready:true,guestVisible:true,ownerUid:'private'
+ ready:true,ownerUid:'private'
 };
 const records={
  ['attachments/'+id]:meta,
@@ -25,7 +25,7 @@ const db={
   return [{id,data:meta},{id:privateId,data:records['attachments/'+privateId]}];
  }
 };
-test('Guest sees only explicitly shared PDF metadata and can read verified bytes',async()=>{
+test('Guest can read a legacy PDF without a visibility flag and sees only public metadata',async()=>{
  const [file,...rest]=await listGuestPdfs(db,{kind:'lesson',id:'L01'});
  assert.deepEqual(rest,[]);
  assert.deepEqual(file,{id,title:meta.title,fileName:meta.fileName,size:meta.size,sha256:meta.sha256,mime:meta.mime});
@@ -33,7 +33,7 @@ test('Guest sees only explicitly shared PDF metadata and can read verified bytes
  assert.equal(response.headers.get('Content-Type'),'application/pdf');
  assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);
 });
-test('Guest cannot download private PDFs even with the identifier',async()=>{
+test('Guest cannot download excluded PDFs even with the identifier',async()=>{
  await assert.rejects(readGuestPdf(db,{id:privateId}),{status:404});
 });
 test('Guest cannot download corrupted PDF chunks',async()=>{

@@ -1451,7 +1451,7 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
      }catch(e){preview.textContent='Ouverture impossible : '+(e.message||e);}finally{open.disabled=false;}
     },'plain');controls.append(open);
     if(window.__TIM_PARENT&&api.setGuestVisibility&&item.mime==='application/pdf'){
-     const visible=item.guestVisible===true;
+     const visible=item.guestVisible!==false;
      const share=button(visible?'Retirer de la visite':'Partager avec les invités',async()=>{
       if(!visible&&!confirm('Rendre ce PDF accessible à toute personne qui visite le site ? Vérifie qu’il ne contient ni données personnelles ni corrigés.'))return;
       share.disabled=true;
@@ -1515,7 +1515,7 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
  refresh();return panel;
 }
 function makeAttachmentAdminPanel(){
- const box=E('div','panel');box.append(E('h3','','Ajouter un PDF, une figure ou une pièce jointe'),E('p','small','Sélectionne la matière puis le cours ou l’exercice. Les fichiers sont privés à l’ajout. Le Parent peut ensuite partager un PDF avec les invités. Taille maximale : 4 Mo. PDF, images et documents Office/OpenDocument. Aucun abonnement de stockage supplémentaire nécessaire dans les limites gratuites de Firestore.'));
+ const box=E('div','panel');box.append(E('h3','','Ajouter un PDF, une figure ou une pièce jointe'),E('p','small','Sélectionne la matière puis le cours ou l’exercice. Les PDF sont visibles en mode Invité. Vérifie leur contenu avant de les ajouter. Taille maximale : 4 Mo. PDF, images et documents Office/OpenDocument. Aucun abonnement de stockage supplémentaire nécessaire dans les limites gratuites de Firestore.'));
  const api=window.__TIM_BRIDGE.attachments;
  const subjects=[...new Set([...DATA.lessons.map(subjectOf),...DATA.exercises.map(subjectOf)])].sort((a,b)=>a.localeCompare(b,'fr'));
  const subject=E('select','attachment-select');subject.setAttribute('aria-label','Matière');subjects.forEach(s=>subject.append(new Option(s,s)));if(subjects.includes('Mathématiques'))subject.value='Mathématiques';
