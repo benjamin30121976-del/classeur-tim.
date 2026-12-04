@@ -798,6 +798,16 @@ function renderExerciseIndex(){
  if(exerciseSubject==='Mathématiques'){renderMathOfficialExercises(root,toolbar);renderEntBatchExerciseIndex(root);return;}
  if(!exerciseSubject){
   finder.classList.add('hide');root.className='matter-grid';
+  if(exerciseMode==='daily-free'){
+   root.className='clicklist tim-daily-directory';
+   if(pageTitle)pageTitle.textContent='Mes défis quotidiens';
+   if(pageIntro)pageIntro.textContent='Choisis une série. Une seule validation par défi.';
+   document.getElementById('exercise-count').textContent='';
+   toolbar.append(button('← Retour à l’accueil',()=>{exerciseMode='';page('home');},'group-back'));
+   const panel=freeEntDailyPanel(false);
+   root.append(panel||notice('Aucune série disponible actuellement.'));
+   return;
+  }
   if(exerciseMode==='homework-bonus'){
    root.className='clicklist homework-bonus-list';
    const homework=bases.filter(e=>e.homeworkBonus===true).sort((a,b)=>{const order=['Anglais','Espagnol','Français','Histoire-géographie','Mathématiques','Physique-chimie','SVT'];const key=x=>{const i=order.indexOf(x.subject||'Espagnol');return i<0?order.length:i;};return key(a)-key(b);});
@@ -1792,6 +1802,15 @@ function freeEntDailyPanel(compact=false){
   .sort((a,b)=>String(a.period||'').localeCompare(String(b.period||''))||String(a.id).localeCompare(String(b.id)));
  if(!all.length)return null;
  const done=all.filter(ex=>attemptFor(ex.id)).length;
+ if(compact&&!window.__TIM_PARENT&&!window.__TIM_GUEST){
+  const section=E('section','tim-home-daily');
+  const copy=E('div','tim-home-mission-copy');
+  copy.append(E('h2','','MES DÉFIS QUOTIDIENS'),E('p','',all.length+' séries · '+done+' terminée(s)'),E('p','tim-home-award','10 questions · jusqu’à +3 XP'));
+  copy.append(button('Choisir un défi →',()=>{exerciseSubject='';exerciseGroup='';exerciseMode='daily-free';page('exercices');},'lobo-go'));
+  const wolf=E('img','tim-home-mission-art');wolf.src='./assets/loup-defi-original.webp';
+  wolf.alt='Le loup du défi quotidien';wolf.loading='lazy';wolf.width=358;wolf.height=267;
+  section.append(copy,wolf);return section;
+ }
  const section=E('section','panel ent-free-daily-panel');
  section.append(E('h2','','DÉFIS QUOTIDIENS LIBRES'));
  section.append(E('p','intro',all.length+' séries de 10 questions disponibles dès maintenant · '+done+' terminée(s) · jusqu’à +3 XP par série. Une seule tentative, puis copie et correction consultables.'));
@@ -1960,18 +1979,31 @@ function renderProchaines(){
 }
 function renderHome(){
  const root=clear(document.getElementById('home-content'));refreshXPHeader();
+ const student=!window.__TIM_PARENT&&!window.__TIM_GUEST;
+ root.classList.toggle('tim-home-dashboard',student);
+ if(student)root.append(makeXPPanel());
  const hero=E('section','mission-hero');
  const copy=E('div','mission-copy');copy.append(E('div','shout','RÉVISIONS DES DEVOIRS'),E('h1','','MES DEVOIRS EN BONUS'),E('p','','Des exercices préparés ensemble pour réviser les devoirs. Note, correction et XP selon le barème de chaque exercice.'));
  copy.append(button('Ouvrir mes exercices bonus →',()=>{exerciseSubject='';exerciseGroup='';exerciseMode='homework-bonus';page('exercices');},'lobo-go'));hero.append(copy);const wolf=E('img','mission-wolf');wolf.src='./assets/loup-accueil.webp';wolf.alt='Le loup jongleur du classeur';hero.append(wolf);// Défis quotidiens rétablis avec les images originales du parent.
  // Tim voit d'abord les devoirs à venir, puis les Bonus devoirs.
  // Ne modifie ni les défis, ni les règles de correction, ni les XP.
  window.TIM_NEXT_MISSIONS?.renderTeaser(root,DATA,()=>page('prochaines'));
+ if(student)copy.querySelector('p')?.replaceChildren(document.createTextNode('Révise tes devoirs et gagne des XP.'));
  root.append(hero);
  if(window.__TIM_READONLY_FALLBACK)
   root.append(notice('Accès provisoire : le serveur des cours est indisponible. Les leçons et les défis sont consultables, mais la validation des réponses et les XP sont suspendus sur cet appareil. Actualise la page pour rétablir le compte complet.'));
  else if(window.__TIM_ADDONS_INCOMPLETE)
   root.append(notice('Certaines fiches complémentaires n’ont pas pu être chargées. Les cours principaux et les défis restent accessibles. Actualise le classeur pour retrouver toutes les fiches.'));
- root.append(dailyMissionPanel(),...(window.__TIM_GUEST?[]:[makeXPPanel()]),makeRewardsTile(),makeSoundSettings(),missionCard('weekly'),missionCard('sunday'));
+ if(student){
+  root.append(dailyMissionPanel(),missionCard('weekly'),missionCard('sunday'));
+  const bonus=bonusStatus();
+  const freeBonus=E('section','tim-home-free-bonus');
+  const copy=E('div','tim-home-mission-copy');
+  copy.append(E('h2','','DÉFIS BONUS LIBRES'),E('p','',bonus.chosen.length+' exercices · jusqu’à +5 XP chacun'));
+  copy.append(button('Choisir un bonus →',()=>{bonusCatalogSubject='';exerciseSubject='';exerciseGroup='';exerciseMode='bonus-mission';page('exercices');},'lobo-go'));
+  const wolf=E('img','tim-home-mission-art');wolf.src=window.TIM_ANIMATIONS?.url?.('bonus')||'./assets/animations/Tim_Defi_Bonus_5XP.gif';wolf.alt='Le loup du défi bonus';wolf.loading='lazy';wolf.width=307;wolf.height=309;
+  freeBonus.append(copy,wolf);root.append(freeBonus,makeRewardsTile(),makeSoundSettings());
+ }else root.append(dailyMissionPanel(),...(window.__TIM_GUEST?[]:[makeXPPanel()]),makeRewardsTile(),makeSoundSettings(),missionCard('weekly'),missionCard('sunday'));
  root.append(E('h2','home-section-title','Que veux-tu travailler ?'));
  const cards=E('div','home-grid');
  for(const o of [{name:'Matières',sub:'Cours classés par matière',icon:'▦',cls:'cours',dest:'matieres'},
