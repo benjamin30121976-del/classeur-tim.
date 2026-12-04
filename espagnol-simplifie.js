@@ -152,19 +152,19 @@ function inlineLesson(holder,entId,renderL01,showExercises){
   original.hidden=false;
   original.open=true;
   originalTitle.textContent=section==='exercises'?'Exercices ENT et fiches du professeur':'Cours original ENT et traduction';
-  originalSlot.replaceChildren(el('p','Chargement du document original…'));
+  const target=el('div');target.append(el('p','Chargement du document original…'));originalSlot.replaceChildren(target);
   try{
    if(window.__TIM_GUEST){
-    originalSlot.replaceChildren();
-    if(section==='course'&&ENT_WHAT_WAS_DONE[entId])originalSlot.append(el('h4','Contenu de la séance'),el('p',ENT_WHAT_WAS_DONE[entId]));
-    originalSlot.append(el('p','Les documents originaux sont réservés aux comptes Tim et Parent.'));
+    target.replaceChildren();
+    if(section==='course'&&ENT_WHAT_WAS_DONE[entId])target.append(el('h4','Contenu de la séance'),el('p',ENT_WHAT_WAS_DONE[entId]));
+    target.append(el('p','Les documents originaux sont réservés aux comptes Tim et Parent.'));
    }else if(typeof window.TIM_SPANISH_ENT_EXACT?.renderLessonOriginal==='function'){
-    await window.TIM_SPANISH_ENT_EXACT.renderLessonOriginal(originalSlot,entId,section);
-   }else originalSlot.textContent='Le document original est indisponible pour le moment.';
+    await window.TIM_SPANISH_ENT_EXACT.renderLessonOriginal(target,entId,section);
+   }else target.textContent='Le document original est indisponible pour le moment.';
   }catch(e){
-   originalSlot.textContent='Impossible de charger le document original pour le moment.';
+   target.textContent='Impossible de charger le document original pour le moment.';
   }
-  original.scrollIntoView?.({block:'start'});
+  if(target.isConnected&&!original.hidden)original.scrollIntoView?.({block:'nearest'});
  };
  original.addEventListener('toggle',()=>{
   if(original.open&&!originalMode)openOriginal('course');
@@ -247,24 +247,28 @@ function inlineLesson(holder,entId,renderL01,showExercises){
   const b=el('button',label,'spx-quick-link tim-es-quick-link');
   b.type='button';b.onclick=action;menu.append(b);
  };
- addChoice('1 · Leçon ENT',()=>openOriginal('course'));
- addChoice('2 · Leçon BIS',()=>{
-  original.open=false;original.hidden=true;
-  help.open=false;help.hidden=true;
-  sheet.scrollIntoView?.({block:'start'});
- });
- addChoice('3 · Je n’ai pas compris',()=>{
-  original.open=false;original.hidden=true;
-  help.hidden=false;help.open=true;
-  help.scrollIntoView?.({block:'start'});
- });
- addChoice('Exercices ENT du chapitre',()=>openOriginal('exercises'));
- addChoice('Exercices BIS · 3 séries de 10 questions',()=>showExercises?.());
- original.hidden=true;
- help.hidden=true;
- const route=el('p','Parcours conseillé : 1. lire le cours ENT et ses PDF ; 2. comprendre la leçon BIS et son exemple ; 3. faire les exercices ; 4. comprendre sa correction.','tim-es-study-route');
- route.style.cssText='padding:10px 12px;margin:9px 0;border-left:3px solid #5378b8;background:#f1f5fb;color:#213f66;line-height:1.55';
- holder.replaceChildren(route,menu,original,sheet,help,extra);
+ const sub=el('div',undefined,'spx-quick-links');sub.style.cssText='display:grid;gap:8px;margin:12px 0';
+ const free=el('section',undefined,'panel');
+ free.append(el('p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche.'));
+ const items=[['Leçon ENT','ent'],['Leçon BIS','bis'],['Je n’ai pas compris','help'],['Entraînement / Exercices','exercises']];
+ const subItems=[['Exercices du professeur','school'],['Évaluation de la leçon','evaluation'],['Entraînement libre','free']];
+ for(const [label,key] of items)addChoice(label,()=>select(key));
+ for(const [label,key] of subItems){const b=button(label);b.onclick=()=>select('exercises',key);sub.append(b);}
+ holder.replaceChildren(menu,sub,original,sheet,help,extra,free);
+ function select(tab,kind='menu'){
+  const source=tab==='ent'||(tab==='exercises'&&kind==='school');
+  sheet.hidden=extra.hidden=tab!=='bis';
+  help.hidden=tab!=='help';help.open=tab==='help';
+  sub.hidden=tab!=='exercises';
+  free.hidden=tab!=='exercises'||kind!=='free';
+  showExercises?.(tab==='exercises'&&kind==='evaluation');
+  if(source){const section=tab==='ent'?'course':'exercises';if(original.hidden||originalMode!==section)openOriginal(section);}
+  else{original.hidden=true;original.open=false;originalMode=null;originalSlot.replaceChildren();}
+  [...menu.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(items[i][1]===tab)));
+  [...sub.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(subItems[i][1]===kind)));
+ }
+ original.hidden=true;select('ent');
+ return select;
 }
 
 function spellingWarning(parent){
@@ -591,11 +595,12 @@ async function render(root,opts={},helpers={}){
    root.scrollIntoView?.({block:'start'});
   };
   const lessonSlot=el('div');lessonSlot.className='tim-es-reading';
-  let lessonReady=false;
+  let lessonReady=false,selectLesson=null;
   const openLesson=()=>{
-   if(!lessonReady){inlineLesson(lessonSlot,entId,helpers.appendL01,()=>{exerciseSection.open=true;exerciseSection.scrollIntoView?.({block:'start'});});lessonReady=true;}
+   if(!lessonReady){selectLesson=inlineLesson(lessonSlot,entId,helpers.appendL01,visible=>{exerciseSection.hidden=!visible;if(visible)exerciseSection.open=true;});lessonReady=true;}
    lessonSlot.hidden=false;
   };
+  const reviewLesson=()=>{openLesson();selectLesson?.('bis');};
   inner.append(returnToList,lessonSlot);
   const exerciseSection=el('details');exerciseSection.className='tim-es-exercises';
   const exerciseHeading=el('summary','Après la leçon — faire les 3 exercices');
@@ -626,13 +631,13 @@ async function render(root,opts={},helpers={}){
      if(previous&&!isParent()){
       const saved=await bridge.spanishEntTrainingProgress(id);
       if(!saved.attempt){wait.textContent='Le résultat enregistré est momentanément inaccessible.';return;}
-      drawCorrection(work,saved.attempt,index,openLesson);
+      drawCorrection(work,saved.attempt,index,reviewLesson);
       return;
      }
      const resp=await bridge.spanishEntTrainingTask(id);
      if(resp.completed&&!isParent()){
       const saved=await bridge.spanishEntTrainingProgress(id);
-      if(saved.attempt){drawCorrection(work,saved.attempt,index,openLesson);await refresh();}
+      if(saved.attempt){drawCorrection(work,saved.attempt,index,reviewLesson);await refresh();}
       else wait.textContent='Cet exercice est déjà validé. Résultat à actualiser.';
       return;
      }
@@ -647,16 +652,16 @@ async function render(root,opts={},helpers={}){
         if(!savedPanel.open)return;
         try{
          const copy=await bridge.spanishEntTrainingProgress(id);
-         if(copy.attempt)drawCorrection(savedBody,copy.attempt,index,openLesson);
+         if(copy.attempt)drawCorrection(savedBody,copy.attempt,index,reviewLesson);
          else savedBody.textContent='Copie de Tim indisponible actuellement.';
         }catch(e){savedBody.textContent='Copie indisponible : '+String(e.message||e);}
        });
        work.append(savedPanel);
       }
       const practice=el('div');work.append(practice);
-      renderQuestions(practice,resp.task,index,refresh,openLesson);
+      renderQuestions(practice,resp.task,index,refresh,reviewLesson);
      }else{
-      renderQuestions(work,resp.task,index,refresh,openLesson);
+      renderQuestions(work,resp.task,index,refresh,reviewLesson);
      }
     }catch(e){wait.textContent='Impossible d’ouvrir cet exercice : '+(e.message||'service indisponible');}
    };
@@ -693,11 +698,11 @@ async function render(root,opts={},helpers={}){
    exerciseBody.insertBefore(retry,rows);
    checkActivation();
   }
-  exerciseSection.append(exerciseBody);
+  exerciseSection.append(exerciseBody);exerciseSection.hidden=true;
   inner.append(exerciseSection);card.append(inner);root.append(card);
   lessonCards.push(card);
   // Ouvrir le cours pendant le clic, sans attendre l'événement toggle asynchrone.
-  label.addEventListener('click',()=>{if(!card.open)openLesson();});
+  label.addEventListener('click',()=>{if(!card.open){openLesson();selectLesson?.('ent');}});
   card.addEventListener('toggle',()=>{
    if(card.open){
     activeCard=card;
