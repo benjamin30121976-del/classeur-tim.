@@ -95,7 +95,7 @@ function viewTimMathNov12Exercise(id){
  back('Retour à la leçon du 12 novembre')+
  '<section class="spx-panel" id="math12-exercise-slot"><p>Chargement des dix questions…</p></section>',()=>openStudy('TIM_RECIPROQUE_THALES_BIS','exercises','evaluation'));
  const slot=root?.querySelector('#math12-exercise-slot');
- if(slot&&window.TIM_MATH12_UI?.render)window.TIM_MATH12_UI.render(slot,id,viewTimReciproqueThales);
+ if(slot&&window.TIM_MATH12_UI?.render)window.TIM_MATH12_UI.render(slot,id,()=>openStudy('TIM_RECIPROQUE_THALES_BIS','bis'));
  else if(slot)slot.textContent='Les exercices du 12 novembre sont momentanément indisponibles.';
 }
 function viewTimFactorisation(){
@@ -179,7 +179,7 @@ function studyRows(id){
 }
 function studyNav(id,active){
  const host=root?.querySelector('[data-math-back]');if(!host)return;
- const nav=document.createElement('nav');nav.className='lesson-tabs';nav.setAttribute('aria-label','Rubriques de la leçon');
+ const nav=document.createElement('nav');nav.className='lesson-tabs tim-lesson-tabs';nav.setAttribute('aria-label','Rubriques de la leçon');
  nav.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0';
  const items=[['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']];
  for(const [key,label] of items){const b=document.createElement('button');b.type='button';b.className='spx-button subtle';b.textContent=label;b.setAttribute('aria-pressed',String(active===key));if(active===key){b.style.background='#245ba5';b.style.color='#fff';}b.onclick=()=>openStudy(id,key);nav.append(b);}
