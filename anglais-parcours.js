@@ -75,13 +75,13 @@ function bisContent(slot,bis){
 function tabbedCourse(course,bis,pack){
  const details=E('details',undefined,'tim-es-lesson');details.style.cssText='background:#18243c;border:1px solid #5b6983;border-radius:13px;margin:11px 0;padding:12px';
  const summary=E('summary',short(course.date)+' — '+course.originalTitle);summary.style.cssText='cursor:pointer;font-size:17px;font-weight:800';details.append(summary);
- const tabs=E('div',undefined,'lesson-tabs');tabs.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin:10px 0';
+ const tabs=E('div',undefined,'lesson-tabs');tabs.classList.add('tim-lesson-tabs');tabs.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin:10px 0';
  const body=E('section',undefined,'panel');body.style.cssText='margin-top:8px';
  details.append(tabs,body);
  let selected='';
  function openTab(tab){
   selected=tab;body.replaceChildren();
-  for(const b of tabs.children){const on=b.dataset.tab===(['exercises','entex','train','free'].includes(tab)?'exercises':tab);b.style.background=on?'#d8fc67':'#34415e';b.style.color=on?'#152039':'#fff';}
+  for(const b of tabs.children){const on=b.dataset.tab===(['exercises','entex','train','free'].includes(tab)?'exercises':tab);b.setAttribute('aria-pressed',String(on));b.style.background=on?'#d8fc67':'#34415e';b.style.color=on?'#152039':'#fff';}
   if(['exercises','entex','train','free'].includes(tab)){
    const sub=E('div');sub.style.cssText='display:grid;gap:8px;margin:0 0 16px';
    for(const [key,label] of [['entex','Exercices du professeur'],['train','Évaluation de la leçon'],['free','Entraînement libre']]){
