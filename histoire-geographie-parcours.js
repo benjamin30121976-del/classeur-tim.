@@ -368,7 +368,7 @@ function render(root,opts={}){
     group.open=true;item.details.open=true;item.openTab(chosen?'bis':'ent');
    }
   }
-  if(!opts.openLessonId&&chapter==='Nazisme : dictature et persécutions'&&!emcOnly){group.open=true;listing.lastElementChild?.setAttribute('open','');}
+  if(!opts.openLessonId&&chapter==='Nazisme : dictature et persécutions'&&!emcOnly){group.open=true;}
   if(!opts.openLessonId&&emcOnly&&chapter===visibleChapters[0])group.open=true;
   root.append(group);
  }
