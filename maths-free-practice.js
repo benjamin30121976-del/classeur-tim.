@@ -47,6 +47,7 @@ function build(id,seed=0){
 function mount(host,id){
  let seed= Math.floor(Math.random()*997),index=0,questions=build(id,seed);
  const guest=!!window.__TIM_GUEST;
+ let drafts=Array(10).fill(''),revealed=new Set();
  const el=(tag,txt)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n;};
  function button(label,fn){const b=el('button',label);b.type='button';b.className='spx-quick-link';b.onclick=fn;return b;}
  function render(){
@@ -55,14 +56,14 @@ function mount(host,id){
   const current=questions[index];if(!current)return;
   host.append(el('h4','Question '+(index+1)+' / 10'),el('p',current.prompt));
   if(!guest){
-   const label=el('label','Ta réponse et ta démarche');const input=el('textarea');input.rows=4;input.className='answer wide';input.placeholder='Écris tes calculs et ta conclusion…';label.append(input);host.append(label);
-   const answer=el('section');answer.hidden=true;answer.className='spx-panel';
+   const label=el('label','Ta réponse et ta démarche');const input=el('textarea');input.rows=4;input.className='answer wide';input.placeholder='Écris tes calculs et ta conclusion…';input.value=drafts[index];input.oninput=()=>{drafts[index]=input.value;};label.append(input);host.append(label);
+   const answer=el('section');answer.hidden=!revealed.has(index);answer.className='spx-panel';
    answer.append(el('h4','Correction expliquée'),el('p','Réponse : '+current.answer),el('p',current.method),el('p','Compare avec ta démarche. Une écriture équivalente peut aussi être correcte.'));
-   host.append(button('Voir la correction',()=>{answer.hidden=false;}),answer);
+   host.append(button('Voir la correction',()=>{revealed.add(index);answer.hidden=false;}),answer);
   }
   if(index>0)host.append(button('← Question précédente',()=>{index--;render();}));
   if(index<9)host.append(button('Question suivante →',()=>{index++;render();}));
-  host.append(button('Nouvelle série de 10 questions',()=>{seed=(seed+1)%997;index=0;questions=build(id,seed);render();}));
+  host.append(button('Nouvelle série de 10 questions',()=>{seed=(seed+1)%997;index=0;questions=build(id,seed);drafts=Array(10).fill('');revealed.clear();render();}));
  }
  render();
 }
