@@ -11,8 +11,8 @@ try{let k='tim_v6_storage_test';localStorage.setItem(k,'1');storageOK=localStora
 let volatile={},lessonSearch='',lessonTopic='all',exerciseSearch='',exerciseTopic='all',dicoCurrentVerb=null,dicoStage='hub',wordCategory='all';
 function load(k,fallback){try{const x=localStorage.getItem(k);return x?JSON.parse(x):fallback;}catch(e){return volatile[k]===undefined?fallback:volatile[k];}}
 function save(k,x){volatile[k]=x;try{localStorage.setItem(k,JSON.stringify(x));return true;}catch(e){storageOK=false;return false;}}
-function attempts(){return window.__CLOUD_ATTEMPTS || [];}
-function drafts(){const d=load(DRAFT_KEY,{});return d&&typeof d==='object'&&!Array.isArray(d)?d:{};}
+function attempts(){return window.__TIM_GUEST?[]:(window.__CLOUD_ATTEMPTS || []);}
+function drafts(){if(window.__TIM_GUEST)return {};const d=load(DRAFT_KEY,{});return d&&typeof d==='object'&&!Array.isArray(d)?d:{};}
 function attemptFor(id){return attempts().find(a=>a.id===id);}
 function safe(x){return String(x??'');}
 function E(tag,cls,txt){let el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=safe(txt);return el;}
@@ -57,14 +57,14 @@ function homeworkBonusCard(ex){
  top.append(label,E('span','homework-bonus-date',date?'Pour le '+date:'À réviser'));
  const body=E('span','homework-bonus-body');
  const context=E('span','homework-bonus-context');
- context.append(E('span','homework-bonus-kicker','RÉVISION DU DEVOIR'),badge(done?'Terminé':'À faire',done?'green':''));
+ context.append(E('span','homework-bonus-kicker','RÉVISION DU DEVOIR'),badge(window.__TIM_GUEST?'Consultation':done?'Terminé':'À faire',done?'green':''));
  body.append(context,E('strong','homework-bonus-title',title));
  const facts=E('span','homework-bonus-facts');
  if(total)facts.append(E('span','',total+' questions'));
  facts.append(E('span','','Note sur '+(total||10)),E('span','homework-bonus-xp',xpLabel));
  body.append(facts);
  const foot=E('span','homework-bonus-foot');
- foot.append(E('span','homework-bonus-rules','1 tentative · Correction expliquée'),E('span','homework-bonus-cta',done?'Consulter →':'Commencer →'));
+ foot.append(E('span','homework-bonus-rules','1 tentative · Correction expliquée'),E('span','homework-bonus-cta',window.__TIM_GUEST||done?'Consulter →':'Commencer →'));
  body.append(foot);card.append(top,body);
  card.addEventListener('click',()=>openExercise(ex.id));
  return card;
@@ -139,7 +139,7 @@ function bonusMissionPanel(onHome=false,subject=''){
    const rows=all.filter(ex=>(ex.subject||'Espagnol')===name),done=rows.filter(ex=>attemptFor(ex.id)).length;
    const b=E('button','bonus-mission-item');b.type='button';
    b.append(E('span','bonus-mission-number','∑'));
-   const copy=E('span','bonus-mission-copy');copy.append(E('strong','',name),E('small','',rows.length+' exercices · '+done+' terminé(s) · '+(rows.length*5)+' XP à gagner au maximum'));b.append(copy,E('span','bonus-mission-status','Choisir'));
+   const copy=E('span','bonus-mission-copy');copy.append(E('strong','',name),E('small','',rows.length+' exercices · '+(window.__TIM_GUEST?'':done+' terminé(s) · ')+(rows.length*5)+' XP au maximum'));b.append(copy,E('span','bonus-mission-status','Choisir'));
    b.addEventListener('click',()=>{
     bonusCatalogSubject=name;
     if(onHome){exerciseSubject='';exerciseMode='bonus-mission';page('exercices');}
@@ -156,7 +156,7 @@ function bonusMissionPanel(onHome=false,subject=''){
    b.append(E('span','bonus-mission-number',done?'✓':String(i+1)));
    const copy=E('span','bonus-mission-copy');
    copy.append(E('strong','',ex.title),E('small','',done?'Terminé · '+(Number.isFinite(done.score)?done.score+'/10 · ':'')+(Number.isFinite(done.xp)?done.xp+' XP':'Résultat consultable'):'À faire · 10 questions · jusqu’à 5 XP'));
-   b.append(copy,E('span','bonus-mission-status',done?'Voir le résultat':'Faire le défi'));
+   b.append(copy,E('span','bonus-mission-status',window.__TIM_GUEST?'Consulter':done?'Voir le résultat':'Faire le défi'));
    b.addEventListener('click',()=>openExercise(ex.id));box.append(b);
   }
   if(!available.length)box.append(E('p','bonus-empty','Aucun exercice bonus publié dans cette matière.'));
@@ -801,7 +801,7 @@ function renderExerciseIndex(){
   if(exerciseMode==='daily-free'){
    root.className='clicklist tim-daily-directory';
    if(pageTitle)pageTitle.textContent='Mes défis quotidiens';
-   if(pageIntro)pageIntro.textContent='Choisis une série. Une seule validation par défi.';
+   if(pageIntro)pageIntro.textContent=window.__TIM_GUEST?'Choisis une série à consulter, sans validation.':'Choisis une série. Une seule validation par défi.';
    document.getElementById('exercise-count').textContent='';
    toolbar.append(button('← Retour à l’accueil',()=>{exerciseMode='';page('home');},'group-back'));
    const panel=freeEntDailyPanel(false);
@@ -811,7 +811,7 @@ function renderExerciseIndex(){
   if(exerciseMode==='homework-bonus'){
    root.className='clicklist homework-bonus-list';
    const homework=bases.filter(e=>e.homeworkBonus===true).sort((a,b)=>{const order=['Anglais','Espagnol','Français','Histoire-géographie','Mathématiques','Physique-chimie','SVT'];const key=x=>{const i=order.indexOf(x.subject||'Espagnol');return i<0?order.length:i;};return key(a)-key(b);});
-   document.getElementById('exercise-count').textContent=homework.length+' révision(s) · '+homework.filter(e=>attemptFor(e.id)).length+' terminée(s)';
+   document.getElementById('exercise-count').textContent=homework.length+' révision(s)'+(window.__TIM_GUEST?'':' · '+homework.filter(e=>attemptFor(e.id)).length+' terminée(s)');
    const back=button('← Tous les exercices',()=>{exerciseMode='';renderExerciseIndex();},'group-back');
    back.style.setProperty('color','#e6efff','important');toolbar.append(back);
    if(!homework.length){
@@ -1396,7 +1396,7 @@ function renderFeedback(ex,t,root){
  if(t.answers.some(a=>a.correct===false))root.append(button('Voir mon carnet des difficultés',()=>page('difficultes'),'plain'));
 }
 document.getElementById('exercise-search').addEventListener('input',renderExerciseIndex);
-function renderDifficulties(){const root=clear(document.getElementById('difficulties-content'));const done=attempts().filter(t=>(t.correctionStatus==='released'&&Array.isArray(t.answers)&&t.answers.length>0));const errs=[];for(const t of done){for(const [i,x] of t.answers.entries())if(x.correct===false)errs.push({t,x,i});}let stats=E('div','mini-grid');stats.append(E('div','info-stat',done.length+' exercices'),E('div','info-stat',errs.length+' erreurs'),E('div','info-stat',getRelevantRemedials().length+' aides'));root.append(stats);
+function renderDifficulties(){const root=clear(document.getElementById('difficulties-content'));if(window.__TIM_GUEST){root.append(notice('Les erreurs et les résultats personnels sont réservés au compte Tim et au Parent.'));return;}const done=attempts().filter(t=>(t.correctionStatus==='released'&&Array.isArray(t.answers)&&t.answers.length>0));const errs=[];for(const t of done){for(const [i,x] of t.answers.entries())if(x.correct===false)errs.push({t,x,i});}let stats=E('div','mini-grid');stats.append(E('div','info-stat',done.length+' exercices'),E('div','info-stat',errs.length+' erreurs'),E('div','info-stat',getRelevantRemedials().length+' aides'));root.append(stats);
 if(!done.length){root.append(notice('Aucun exercice validé. Les difficultés apparaîtront après la première correction.'));return;}if(!errs.length){root.append(notice('Aucune erreur dans les exercices validés. Cela ne signifie pas que toutes les notions sont maîtrisées.','banner-good'));return;}
 const groups={};for(const e of errs){const s=e.x.skill||'autre';(groups[s]??=[]).push(e);}for(const [skill,items] of Object.entries(groups)){const b=E('div','panel');b.append(badge('Notion à retravailler'),E('h3','',skill+' · '+items.length+' erreur(s)'));for(const {t,x} of items){const line=E('div','separated');line.append(E('strong','',t.title),E('p','',x.question),E('p','wrong','Réponse donnée : '+(x.response??'')),E('p','correct','Réponse attendue : '+x.expected),E('p','subtle',x.explanation));b.append(line);}const r=DATA.skillToRemedy[skill];if(r&&!attemptFor(r))b.append(button('Faire un nouvel exercice différent',()=>openExercise(r),'btn'));else if(r)b.append(E('p','small','L’exercice complémentaire correspondant est déjà terminé.'));const lesson=lessonBy(items[0].t.lesson);if(lesson)b.append(button('Revoir la leçon',()=>openLesson(lesson.id),'plain'));root.append(b);}}
 function renderDico(stage='hub'){dicoStage=stage;for(const suffix of ['hub','subjects','spanish','verbs','verbtime','verbdetail','words']){let elem=document.getElementById('dico-'+suffix);elem.classList.toggle('active',suffix===stage);elem.classList.toggle('hide',suffix!==stage);}if(stage==='verbs')renderVerbIndex();if(stage==='words')renderWordIndex();}
@@ -1658,13 +1658,13 @@ function makeXPPanel(){
   },{once:true});
   return placeholder;
  }
- const st=xpInfo(),week=Math.max(0,Number(st.week)||0);
+ const guest=Boolean(window.__TIM_GUEST),st=guest?null:xpInfo(),week=Math.max(0,Number(st?.week)||0);
  const cap=Math.min(75,week),value=week.toLocaleString('fr-FR');
  const carry=window.TIM_XP.xpCarryActive(parisDay(new Date()));
  const notice=xpBarExceptionNotice();
  const wrapper=E('section','xp-showcase');
  const top=E('div','xp-showcase-top');
- top.append(E('div','xp-showcase-title',carry?'MES XP CONSERVÉS':'MES XP DE LA SEMAINE'),E('strong','xp-current-count',value+' / 75 XP'));
+ top.append(E('div','xp-showcase-title',carry?'MES XP CONSERVÉS':'MES XP DE LA SEMAINE'),E('strong','xp-current-count',guest?'OBJECTIF : 75 XP':value+' / 75 XP'));
  wrapper.append(top);
  if(notice)wrapper.append(E('p','xp-explainer',notice));
  const art=E('div','xp-illustration');
@@ -1674,16 +1674,16 @@ function makeXPPanel(){
  picture.width=2172;picture.height=724;picture.loading='eager';picture.decoding='async';
  art.append(picture);
  const track=E('div','xp-art-track');
- track.setAttribute('role','progressbar');track.setAttribute('aria-label','XP de la semaine');
+ if(guest)track.setAttribute('aria-hidden','true');else {track.setAttribute('role','progressbar');track.setAttribute('aria-label','XP de la semaine');
  track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','75');
- track.setAttribute('aria-valuenow',String(cap));
+ track.setAttribute('aria-valuenow',String(cap));}
  const fill=E('div','xp-art-fill');fill.style.transform='scaleX('+cap/75+')';
  track.append(fill);art.append(track);
- const meter=E('div','xp-art-meter',value+(carry?' XP conservés':' XP cette semaine'));
+ const meter=E('div','xp-art-meter',guest?'Aperçu des XP':value+(carry?' XP conservés':' XP cette semaine'));
  art.append(meter);wrapper.append(art);
  const tierRow=E('div','xp-reward-tiers');
  for(const [threshold,euros] of [[19,2],[38,5],[75,10]]){
-  const reached=week>=threshold;
+  const reached=!guest&&week>=threshold;
   const tile=E('div','xp-reward-tier'+(reached?' achieved':''));
   tile.append(E('strong','',threshold+' XP'),E('span','',euros+' €'));
   tile.setAttribute('aria-label',threshold+' XP : '+euros+' euros'+(reached?', palier atteint':''));
@@ -1691,7 +1691,7 @@ function makeXPPanel(){
  }
  wrapper.append(tierRow);
  const next=week<19?19:week<38?38:week<75?75:null;
- wrapper.append(E('p','xp-explainer',next===null?
+ wrapper.append(E('p','xp-explainer',guest?'Mode invité : les paliers sont présentés à titre informatif. Aucun solde ni récompense personnelle affiché.':next===null?
   'Objectif de 75 XP atteint. Récompense de 10 € à valider par le parent.':
   'Encore '+(next-week).toLocaleString('fr-FR')+' XP pour atteindre le palier de '+(next===19?'2 €':next===38?'5 €':'10 €')+'.'));
  wrapper.append(E('p','xp-level-caption','Remise à zéro chaque lundi à 0 h, heure de Paris. Aucun report des XP sur la semaine suivante.'));
@@ -1809,7 +1809,7 @@ function freeEntDailyPanel(compact=false){
   .sort((a,b)=>String(a.period||'').localeCompare(String(b.period||''))||String(a.id).localeCompare(String(b.id)));
  if(!all.length)return null;
  const done=all.filter(ex=>attemptFor(ex.id)).length;
- if(compact&&!window.__TIM_PARENT&&!window.__TIM_GUEST){
+ if(compact&&!window.__TIM_PARENT){
   const section=E('section','tim-home-daily tim-home-large-mission');
   section.append(E('h2','tim-home-large-title','MES DÉFIS QUOTIDIENS'));
   const scene=E('div','tim-home-large-scene');
@@ -1823,13 +1823,13 @@ function freeEntDailyPanel(compact=false){
   wolf.alt='Le loup du défi quotidien';wolf.loading='lazy';wolf.width=358;wolf.height=356;
   scene.append(wolf);section.append(scene);
   const copy=E('div','tim-home-mission-copy');
-  copy.append(E('p','',all.length+' séries · '+done+' terminée(s)'),E('p','tim-home-award','10 questions · jusqu’à +3 XP'));
+  copy.append(E('p','',all.length+' séries'+(window.__TIM_GUEST?'':' · '+done+' terminée(s)')),E('p','tim-home-award','10 questions · jusqu’à +3 XP'));
   copy.append(button('Choisir un défi →',()=>{exerciseSubject='';exerciseGroup='';exerciseMode='daily-free';page('exercices');},'lobo-go'));
   section.append(copy);return section;
  }
  const section=E('section','panel ent-free-daily-panel');
  section.append(E('h2','','DÉFIS QUOTIDIENS LIBRES'));
- section.append(E('p','intro',all.length+' séries de 10 questions disponibles dès maintenant · '+done+' terminée(s) · jusqu’à +3 XP par série. Une seule tentative, puis copie et correction consultables.'));
+ section.append(E('p','intro',all.length+' séries de 10 questions disponibles dès maintenant · '+(window.__TIM_GUEST?'jusqu’à +3 XP par série. Consultation seule, sans validation ni corrigé.':done+' terminée(s) · jusqu’à +3 XP par série. Une seule tentative, puis copie et correction consultables.')));
  section.append(E('p','small','Les anciennes dates des séries sont uniquement des repères. Aucun déblocage quotidien et aucune expiration. Les grands défis du samedi et du dimanche restent verrouillés jusqu’à leur jour.'));
  const pending=all.filter(ex=>!attemptFor(ex.id));
  const shown=compact?(pending.length?pending:all).slice(0,3):all;
@@ -1839,7 +1839,7 @@ function freeEntDailyPanel(compact=false){
   const subjects=[...new Set(ex.questions.map(q=>String(q.subject||'').trim()).filter(Boolean))];
   list.append(cardAction('Défi quotidien libre — Série '+index,
    '10 questions · jusqu’à +3 XP · '+(subjects.join(' / ')||'Matières mélangées'),
-   'Révision libre · aucune date à attendre',()=>openExercise(ex.id),attemptFor(ex.id)?'Voir la copie':'Faire le défi'));
+   'Révision libre · aucune date à attendre',()=>openExercise(ex.id),window.__TIM_GUEST?'Consulter':attemptFor(ex.id)?'Voir la copie':'Faire le défi'));
  }
  section.append(list);
  if(compact)section.append(button('Voir les '+all.length+' défis quotidiens disponibles',()=>{
@@ -1937,8 +1937,8 @@ function missionCard(kind){
  if(!ex)actions.append(badge('À venir'));
  else if(done&&legacySundayDone)actions.append(badge('✓ Défi du dimanche déjà validé · copie conservée','green'));
  else if(done)actions.append(badge('✓ Déjà validé · '+(done.score===null?'correction en attente':done.score+'/'+done.total),'green'),button('Voir ma validation',()=>openExercise(ex.id),'small-cta'));
+ else if(window.__TIM_GUEST){if(!open)actions.append(badge(sunday?'Validation le dimanche':'Validation le samedi'));actions.append(button('Consulter les questions',()=>openExercise(ex.id),'mission-launch'));}
  else if(!open)actions.append(badge(sunday?'Disponible dimanche':'Disponible samedi'));
- else if(window.__TIM_GUEST)actions.append(badge('Lecture seule · invité'));
  else actions.append(button(window.__TIM_PARENT?(ex?.questionBank==='mixed-202611-v1'?'Essai Parent (sans XP)':'Prévisualiser le défi'):'LANCER LE DÉFI',async()=>{if(!sunday)await window.TIM_ANIMATIONS?.play?.('saturday');openExercise(ex.id);},'mission-launch'));
  c.append(actions);return c;
 }
@@ -1995,7 +1995,7 @@ function renderProchaines(){
 }
 function renderHome(){
  const root=clear(document.getElementById('home-content'));refreshXPHeader();
- const student=!window.__TIM_PARENT&&!window.__TIM_GUEST;
+ const student=!window.__TIM_PARENT;
  root.classList.toggle('tim-home-dashboard',student);
  if(student)root.append(makeXPPanel());
  const hero=E('section','mission-hero');
@@ -2043,7 +2043,7 @@ function renderHome(){
  for(const o of [{name:'Matières',sub:'Cours classés par matière',icon:'▦',cls:'cours',dest:'matieres'},
   {name:'Exercices',sub:'Matière, thème, puis quiz',icon:'✓',cls:'exos',dest:'exercices'},
   {name:'Outils',sub:'Dictionnaires et recherche',icon:'⌕',cls:'words',dest:'dico'},
-  {name:'Mes erreurs',sub:'Corrections et progrès',icon:'◎',cls:'errors',dest:'difficultes'}]){
+  {name:'Mes erreurs',sub:window.__TIM_GUEST?'Espace personnel non accessible':'Corrections et progrès',icon:'◎',cls:'errors',dest:'difficultes'}]){
   const b=E('button','home-card '+o.cls);b.type='button';b.append(E('span','icon-bubble',o.icon),E('span','corner','›'));const t=E('div');t.append(E('strong','',o.name),E('small','',o.sub));b.append(t);b.addEventListener('click',()=>{if(o.dest==='exercices'){exerciseSubject='';exerciseGroup='';exerciseMode='';}page(o.dest);});cards.append(b);
  }root.append(cards);
  root.append(E('p','home-mini-note',window.__TIM_GUEST?'Visite publique : cours et questions consultables, aucune réponse enregistrée.':'Débloque tes missions et suis ta progression. Consulte « Mes récompenses » pour connaître les règles.'));
