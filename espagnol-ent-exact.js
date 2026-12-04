@@ -638,28 +638,32 @@ function createSpanishSession(item,label){
  card.append(heading);
  const body=$('div');body.style.cssText='padding:4px 13px 18px;color:#26344b';
  card.append(body);
- let ready=false,loading=false;
- card.addEventListener('toggle',async()=>{
-  if(!card.open||ready||loading)return;
-  loading=true;body.textContent='Ouverture de la leçon ENT et de ses documents…';
+ const tabs=$('div');tabs.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0';
+ const area=$('section');body.append(tabs,area);
+ let active=null;
+ const items=[['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']];
+ async function open(tab,sub='menu'){
+  active=tab;area.replaceChildren();
+  [...tabs.children].forEach((b,i)=>{const on=items[i][0]===tab;b.setAttribute('aria-pressed',String(on));b.style.background=on?'#d8fc67':'#34415e';b.style.color=on?'#1a2942':'#fff';});
+  const target=$('section');area.append(target);
   try{
-   const lesson=$('section');body.replaceChildren(lesson);
-   await renderLessonOriginal(lesson,item.id,'all');
-   if(item.id==='10099~6400537'){
-    body.append($('h4','','Documents originaux du 17 novembre — dans cette leçon'));
-    const directFiles=$('section');body.append(directFiles);
-    await nov17OriginalsInline(directFiles);
-    body.append(spanishNov17Panel(false));
+   if(tab==='ent'){await renderLessonOriginal(target,item.id,'course');return;}
+   if(tab==='bis'){
+    if(!window.TIM_SPANISH_ENT_BIS?.render(target,item.id))target.append($('p','','Leçon BIS non disponible pour cette séance.'));
+    return;
    }
-   else if(!window.TIM_SPANISH_ENT_BIS?.render(body,item.id)){
-    const note=$('p','','Leçon BIS à préparer : le cours original et ses consignes restent disponibles ci-dessus.');
-    note.style.cssText='font-size:14px;color:#425571;padding:10px 0';
-    body.append(note);
+   if(tab==='help'){target.append($('p','','Aucune aide distincte précisément associée à cette séance.'));return;}
+   const subnav=$('div');subnav.style.cssText='display:grid;gap:8px;margin:12px 0';target.append(subnav);
+   for(const [key,label] of [['school','Exercices du professeur'],['evaluation','Évaluation de la leçon'],['free','Entraînement libre']]){
+    const b=$('button','',label);b.type='button';b.setAttribute('aria-pressed',String(key===sub));b.onclick=()=>open(tab,key);subnav.append(b);
    }
-   ready=true;
-  }catch(error){body.textContent='Cours indisponible : '+String(error?.message||error);}
-  finally{loading=false;}
- });
+   if(sub==='school'){const docs=$('section');target.append(docs);await renderLessonOriginal(docs,item.id,'exercises');}
+   else if(sub!=='menu')target.append($('p','','Aucun exercice distinct associé à cette séance dans ce parcours.'));
+  }catch(error){target.append($('p','','Cours indisponible : '+String(error?.message||error)));}
+ }
+ for(const [key,label] of items){const b=$('button','',label);b.type='button';b.onclick=()=>open(key);tabs.append(b);}
+ card.addEventListener('toggle',()=>{if(card.open&&!active)open('ent');});
+
  return card;
 }
 /* Complément exact du 17 novembre dans le parcours ENT espagnol existant, sans données privées. */
@@ -804,8 +808,20 @@ function spanishNov17Panel(includeDocuments=true){
    }
   }
  };
- const open=(tab)=>{area.replaceChildren();for(const b of tabs.children){const yes=b.dataset.tab===tab;b.style.background=yes?'#d8fc67':'#34415e';b.style.color=yes?'#1a2942':'#fff';}panes[tab]();};
- for(const [id,label] of [['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['entex','Exercices ENT'],['train','Entraînement']]){
+ const open=(tab)=>{
+  area.replaceChildren();
+  const exercise=['exercises','entex','train','free'].includes(tab);
+  for(const b of tabs.children){const yes=b.dataset.tab===(exercise?'exercises':tab);b.setAttribute('aria-pressed',String(yes));b.style.background=yes?'#d8fc67':'#34415e';b.style.color=yes?'#1a2942':'#fff';}
+  if(exercise){const sub=$('div');sub.style.cssText='display:grid;gap:8px;margin:12px 0';area.append(sub);
+   for(const [key,label] of [['entex','Exercices du professeur'],['train','Évaluation de la leçon'],['free','Entraînement libre']]){
+    const b=$('button','',label);b.type='button';b.setAttribute('aria-pressed',String(tab===key));b.onclick=()=>open(key);sub.append(b);
+   }
+   if(tab==='exercises')return;
+   if(tab==='free'){t('p','Aucun module d’entraînement libre distinct n’est actuellement proposé pour cette fiche.');return;}
+  }
+  panes[tab]();
+ };
+ for(const [id,label] of [['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']]){
   const button=$('button','',label);button.type='button';button.dataset.tab=id;button.style.cssText='min-height:44px;border-radius:8px;padding:7px 9px;border:0;cursor:pointer';button.onclick=()=>open(id);tabs.append(button);
  }
  card.addEventListener('toggle',()=>{if(card.open&&!area.childElementCount)open('ent');});
