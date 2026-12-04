@@ -1990,6 +1990,7 @@ function setMatieresSelectionHeader(show){
  if(heading)heading.style.display=show?'':'none';
 }
 function renderMatieres(){
+ window.TIM_LESSON_FOCUS?.reset();document.getElementById('matieres-content')?.classList.remove('tim-math-detail');
  setMatieresSelectionHeader(true);
  const root=clear(document.getElementById('matieres-content'));refreshXPHeader();
  root.append(E('p','intro',window.__TIM_GUEST?'Aperçu public. Les contenus privés nécessitent une connexion.':'Retrouve les cours, les chapitres et les exercices de chaque matière.')); 
@@ -2324,6 +2325,7 @@ function renderTimEntBatchLessons(root,subject){
  renderTimEntGroupCards(panel,groups);root.append(panel);
 }
 function renderMatiere(name,openLessonId=null,openEntId=null){
+ window.TIM_LESSON_FOCUS?.reset();document.getElementById('matieres-content')?.classList.remove('tim-math-detail');
  setMatieresSelectionHeader(false);
  const root=clear(document.getElementById('matieres-content'));
  if(name==='Espagnol'&&window.TIM_SPANISH_ENT_EXACT){
