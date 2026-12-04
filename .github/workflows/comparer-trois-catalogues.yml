@@ -97,15 +97,19 @@ jobs:
                           return {id:d.id,ready,mime,size,chunkCount,sha256,targetKind,targetId,guestVisible};
                         }).filter(d=>d.ready===true&&d.mime==='application/pdf');
                         const api=window.__TIM_BRIDGE.attachments;
+                        const lib=window.pdfjsLib;
+                        if(lib)lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.2.146/build/pdf.worker.min.js';
                         const targets=[...new Map(files.map(f=>[f.targetKind+'/'+f.targetId,f])).values()].slice(0,3);
                         const sample=[];
                         for(const target of targets){
+                          try{
                           const linked=await api.list(target.targetKind,target.targetId);
                           const meta=linked.find(f=>f.id===target.id);
                           if(!meta)throw Error('Document absent du lecteur');
                           const blob=await api.read(meta);
                           const data=new Uint8Array(await blob.arrayBuffer());
-                          const task=window.pdfjsLib.getDocument({data:data.slice(),isEvalSupported:false});
+                          if(new TextDecoder().decode(data.subarray(0,5))!=='%PDF-')throw Error('signature');
+                          const task=lib.getDocument({data:data.slice(),isEvalSupported:false});
                           const pdf=await task.promise;
                           const pages=pdf.numPages;
                           await task.destroy();
@@ -116,10 +120,11 @@ jobs:
                             chunks.push({attachmentId:chunk.attachmentId,index:chunk.index,bytes:chunk.bytes.toBase64()});
                           }
                           sample.push({id:meta.id,pages,chunks});
+                          }catch(error){sample.push({failed:true,type:error?.name||'Error'});}
                         }
                         return {files,sample};
                       });
-                      console.log(role,'PDF enregistrés',pdfs[role].files.length,'PDF ouverts',pdfs[role].sample.length);
+                      console.log(role,'PDF enregistrés',pdfs[role].files.length,'PDF ouverts',pdfs[role].sample.filter(x=>!x.failed).length,'erreurs',pdfs[role].sample.filter(x=>x.failed).map(x=>x.type).join(','));
                     }catch{console.log(role,'contrôle PDF incomplet');}
                   }
                 }catch{
@@ -139,7 +144,7 @@ jobs:
                 const a=new Set(pdfs.parent.files.map(identity)),b=new Set(pdfs.tim.files.map(identity));
                 const familyDiff=[...a].filter(x=>!b.has(x)).length+[...b].filter(x=>!a.has(x)).length;
                 const docs=new Map(pdfs.parent.files.map(({id,...data})=>['attachments/'+id,data]));
-                for(const {id,chunks} of pdfs.parent.sample)for(const chunk of chunks)
+                for(const {id,chunks} of pdfs.parent.sample.filter(x=>!x.failed))for(const chunk of chunks)
                   docs.set('attachment_chunks/'+id+'_'+chunk.index,chunk);
                 const db={get:async path=>docs.get(path),listEqual:async(_,__,id)=>pdfs.parent.files.filter(f=>f.targetId===id).map(({id,...data})=>({id,data}))};
                 const targets=new Set(pdfs.parent.files.map(f=>f.targetKind+'/'+f.targetId));
@@ -151,12 +156,12 @@ jobs:
                 const visit=new Set(invited);
                 const guestDiff=[...a].filter(x=>!visit.has(x)).length+[...visit].filter(x=>!a.has(x)).length;
                 let verified=0;
-                for(const {id} of pdfs.parent.sample){
+                for(const {id} of pdfs.parent.sample.filter(x=>!x.failed)){
                   const response=await readGuestPdf(db,{id});
                   if(response.headers.get('Content-Type')==='application/pdf'&&(await response.arrayBuffer()).byteLength===docs.get('attachments/'+id).size)verified++;
                 }
                 console.log('PDF écarts Tim/Parent',familyDiff,'écarts Invité simulé/Parent',guestDiff,'PDF réels reconstruits pour Invité',verified);
-                if(!a.size||familyDiff||guestDiff||!verified||verified!==pdfs.parent.sample.length)ok=false;
+                if(!a.size||familyDiff||guestDiff||!verified||verified!==pdfs.parent.sample.length||pdfs.tim.sample.some(x=>x.failed))ok=false;
               }else ok=false;
               if(!ok)process.exitCode=1;
             }finally{await browser.close();}
