@@ -3,6 +3,7 @@
    Aucune connexion aux comptes, aucun resultat modifie. */
 const base='https://classeur-tim-v16.pages.dev/';
 const expected={
+ 'lesson-focus.js':['tim-single-reading','tim-reading-return','MutationObserver'],
  'maths-ent-exercices.js':['ME_ENT_PROGRAMMES','ME_ENT_THALES3',"parent()?'Essayer cette fiche"],
  'maths-parcours.js':['TIM_MATH_ENT.renderDirectory','TIM_INLINE_ENT_DOCUMENTS','function openStudy','Entraînement / Exercices'],
  'boot.js':['mathEntPreviewSubmit','spanishEntTrainingPreview'],
@@ -38,7 +39,7 @@ function pathFromHtml(html,name){
 }
 async function audit(){
  const html=await fetchWithTimeout('./');
- if(!html.includes('ui=lecons4-20261204'))throw Error('Nouvelle interface quatre onglets non encore publiée');
+ if(!html.includes('lecture=unique-20261204')||!html.includes('#matieres-content.tim-single-reading'))throw Error('Écran de lecture unique non encore publié');
  const results={};
  for(const [name,signals] of Object.entries(expected)){
   const path=pathFromHtml(html,name),body=await fetchWithTimeout(path);
@@ -63,7 +64,7 @@ async function audit(){
    const result=await audit();
    for(const [name,v] of Object.entries(result))
     console.log('MODULE '+name+' version='+v.version+' fonctions='+v.checked);
-   console.log('PASS PRODUCTION LEÇONS4 : version publique des sept matières, API et protection des corrigés confirmées.');
+   console.log('PASS PRODUCTION LECTURE UNIQUE : scripts et styles publiés, API et protection des corrigés confirmées.');
    return;
   }catch(e){last=e;console.error('Essai '+i+'/8 : '+String(e.message||e).slice(0,170));if(i!==8)await new Promise(r=>setTimeout(r,7000));}
  }
