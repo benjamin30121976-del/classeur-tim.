@@ -3,6 +3,9 @@
    Aucune connexion aux comptes, aucun resultat modifie. */
 const base='https://classeur-tim-v16.pages.dev/';
 const expected={
+ 'maths-bis-data.js':['246.336898395722','450.24064171123'],
+ 'maths-geometry-general.js':['Sans rapports connus ni parallélisme donné','r1=r2=t'],
+ 'maths-bonus-figures.js':['pt.M=pt.A.map','pt[l]=pt.A.map'],
  'maths-free-practice.js':['TIM_MATH_FREE','Nouvelle série de 10 questions','sans note ni XP'],
  'lesson-focus.js':['tim-single-reading','tim-reading-return','MutationObserver'],
  'maths-ent-exercices.js':['ME_ENT_PROGRAMMES','ME_ENT_THALES3',"parent()?'Essayer cette fiche"],
@@ -40,6 +43,7 @@ function pathFromHtml(html,name){
 }
 async function audit(){
  const html=await fetchWithTimeout('./');
+ if(!html.includes('figures=geometrie-20261204'))throw Error('Figures géométriques corrigées non encore publiées');
  if(!html.includes('exercices=maths-20261204')||!html.includes('lecture=unique-20261204')||!html.includes('#matieres-content.tim-single-reading'))throw Error('Écran de lecture unique non encore publié');
  const results={};
  for(const [name,signals] of Object.entries(expected)){
@@ -77,7 +81,7 @@ async function audit(){
    const result=await audit();
    for(const [name,v] of Object.entries(result))
     console.log('MODULE '+name+' version='+v.version+' fonctions='+v.checked);
-   console.log('PASS PRODUCTION MATHS LIBRE : scripts et styles publiés, API et protection des corrigés confirmées.');
+   console.log('PASS PRODUCTION GEOMETRIE CORRIGEE : scripts et styles publiés, API et protection des corrigés confirmées.');
    return;
   }catch(e){last=e;console.error('Essai '+i+'/8 : '+String(e.message||e).slice(0,170));if(i!==8)await new Promise(r=>setTimeout(r,7000));}
  }

@@ -65,69 +65,59 @@
  const nums=(data,a,b)=>data[a]&&data[b]?data[a].number/data[b].number:null;
  function thales(prompt,context){
   const normalized=clean(prompt);
-  const crossed=/crois[eé]e|papillon/.test(normalized);
-  // Vérifier les points en majuscules : « de » dans une phrase n'est pas DE.
-  const hasDE=/\b(?:AD|AE|DE)\b/.test(prompt)||
-    /\bD\s*(?:sur|appartient)/.test(prompt)||
-    /\bA[\s,–-]*D[\s,–-]*B\b/.test(prompt);
-  const small=hasDE?['D','E']:['M','N'];
-  const a=small[0],b=small[1];
+  const crossed=/croisee|papillon/.test(normalized);
+  let A='A',B='B',C='C',M='M',N='N';
+  const named=/\btriangle\s+([A-Z]{3})\b/.exec(prompt);
+  const paired=/\b([A-Z]),\s*([A-Z]),\s*([A-Z])\s+(?:sont align[eé]s dans cet ordre\s*;\s*|et\s+)([A-Z]),\s*([A-Z]),\s*([A-Z])/.exec(prompt);
+  const align=paired?[[null,...paired.slice(1,4)],[null,...paired.slice(4,7)]]:[...prompt.matchAll(/\b([A-Z]),\s*([A-Z]),\s*([A-Z])\s+sont align[eé]s/g)];
+  const members=[...prompt.matchAll(/\b([A-Z])\s+(?:est sur|appartient à|sur)\s*\[([A-Z])([A-Z])\]/g)];
+  if(named)[A,B,C]=named[1];
+  if(members.length>=2&&members[0][2]===members[1][2]){
+   A=members[0][2];B=members[0][3];C=members[1][3];M=members[0][1];N=members[1][1];
+  }else if(align.length>=2&&align[0][1]===align[1][1]){
+   A=align[0][1];M=align[0][2];B=align[0][3];N=align[1][2];C=align[1][3];
+  }else if(/\b(?:AD|AE|DE)\b/.test(prompt)||/\bA,\s*D,\s*B\b/.test(prompt)){M='D';N='E';}
+  else if(named?.[1]==='CDG'){M='E';N='F';}
+  else if(named&&named[1]!=='ABC')return null;
+  const left=A+M,right=A+N,baseL=A+B,baseR=A+C,inner=M+N,outer=B+C;
+  const hasNames=new RegExp('\\b(?:'+[left,right,baseL,baseR,inner,outer].join('|')+')\\b').test(prompt)||members.length>=2||align.length>=2;
+  if(!hasNames)return null;
   const data=lengths(prompt);
-  // Une question « peut-on conclure (MN)//(BC) ? » n'est PAS une donnée.
-  // Ne pas révéler la conclusion avant le raisonnement.
-  const givenParallel=/(?:\((?:MN|DE)\)|\b(?:MN|DE)\b)\s+est\s+parall[eè]le\b/i.test(prompt)||
-    /\bavec\s+\((?:MN|DE)\)\s*(?:parall[eè]le|∥)/i.test(prompt);
-  const knownDifferent=/diff[eé]rent|ne sont pas parall[eè]le|non parall[eè]le/.test(normalized);
-  // Une égalité de rapports énoncée entraîne réellement (MN)//(BC)
-  // par la réciproque de Thalès. Le schéma ne doit PAS contredire les
-  // données : dessiner le segment parallèle, mais sans codage ni marque
-  // de parallélisme (le raisonnement reste demandé à Tim).
-  const equalRatiosGiven=/(?:AM\s*\/\s*AB\s*=\s*AN\s*\/\s*AC|AD\s*\/\s*AB\s*=\s*AE\s*\/\s*AC)/i.test(prompt);
-  const ratioLeft=givenFraction(prompt,'A'+a,'AB');
-  const ratioRight=givenFraction(prompt,'A'+b,'AC');
-  let ratio1=nums(data,'A'+a,'AB'),ratio2=nums(data,'A'+b,'AC');
-  if(!Number.isFinite(ratio1))ratio1=ratioLeft?.ratio;
-  if(!Number.isFinite(ratio2))ratio2=ratioRight?.ratio;
+  for(const [k,v] of Object.entries(data))if(!data[k[1]+k[0]])data[k[1]+k[0]]=v;
+  const ratioLeft=givenFraction(prompt,left,baseL),ratioRight=givenFraction(prompt,right,baseR),ratioBase=givenFraction(prompt,inner,outer);
+  let r1=nums(data,left,baseL)??ratioLeft?.ratio,r2=nums(data,right,baseR)??ratioRight?.ratio;
+  const rb=nums(data,inner,outer)??ratioBase?.ratio;
+  const givenParallel=new RegExp('\\('+inner+'\\)\\s+(?:est\\s+)?parall[eè]le\\s+[àa]\\s+\\('+outer+'\\)|\\('+inner+'\\)\\s*(?://|∥)\\s*\\('+outer+'\\)|\\('+inner+'\\)\\s*parall[eè]le\\s+[àa]\\s+\\('+outer+'\\)','i').test(prompt)
+    && !new RegExp('\\('+inner+'\\)\\s*(?://|∥)\\s*\\('+outer+'\\)\\s*\\?').test(prompt);
+  const givenEqual=new RegExp(left+'\\s*/\\s*'+baseL+'\\s*=\\s*'+right+'\\s*/\\s*'+baseR).test(prompt);
   const valid=r=>Number.isFinite(r)&&r>0&&(crossed||r<1);
-  if(!valid(ratio1))ratio1=(givenParallel||equalRatiosGiven)&&valid(ratio2)?ratio2:.44;
-  if(!valid(ratio2))ratio2=(givenParallel||equalRatiosGiven)?ratio1:(knownDifferent?.57:.54);
-  const scale=crossed?Math.min(1,.9/Math.max(ratio1,ratio2)):1;
-  const {fig,svg,caption}=base('thales',crossed?'Configuration croisée : '+a+', A, B et '+b+', A, C alignés, de part et d’autre de A':'Triangle ABC, '+a+' sur AB et '+b+' sur AC, segments '+a+b+' et BC dessinés');
-  const pts=crossed?{A:[200,152],B:[340,52],C:[340,252]}:{A:[199,43],B:[60,249],C:[342,249]};
-  if(crossed){
-   pts.B=interpolate(pts.A,pts.B,scale);pts.C=interpolate(pts.A,pts.C,scale);
-   pts[a]=interpolate(pts.A,pts.B,-ratio1);pts[b]=interpolate(pts.A,pts.C,-ratio2);
-  }else{pts[a]=interpolate(pts.A,pts.B,ratio1);pts[b]=interpolate(pts.A,pts.C,ratio2);}
-  segment(svg,crossed?pts[a]:pts.A,pts.B);segment(svg,crossed?pts[b]:pts.A,pts.C);
-  segment(svg,pts.B,pts.C,'#376c91',3);
-  segment(svg,pts[a],pts[b],givenParallel?'#168266':'#c0772b',4);
-  label(svg,'A',pts.A,0,crossed?-13:-13);
-  label(svg,'B',pts.B,-10,crossed?-13:22);
-  label(svg,'C',pts.C,10,crossed?20:22);
-  label(svg,a,pts[a],-18,0);label(svg,b,pts[b],18,0);
-  const places=crossed?{AB:[300,76],AC:[300,229],BC:[350,152]}:{AB:[58,142],AC:[342,142],BC:[198,277]};
-  places['A'+a]=crossed?[105,233]:[111,91];places['A'+b]=crossed?[105,73]:[285,91];places[a+b]=crossed?[65,152]:[200,164];
-  for(const [key,point] of Object.entries(places))if(data[key])measure(svg,...point,span(data,key));
-  // Les fractions sont affichées comme des RAPPORTS et non comme des mesures.
-  // Les rapports sont sous le triangle pour ne pas masquer les points M et N.
-  if(ratioLeft&&!data.AB)measure(svg,93,296,ratioLeft.label);
-  if(ratioRight&&!data.AC)measure(svg,307,296,ratioRight.label);
-  if(givenParallel){
-   caption.textContent='Les droites '+a+b+' et BC sont indiquées parallèles dans l’énoncé. Schéma non à l’échelle.';
-  }else if(/AM\s*\/\s*AB\s*=\s*AN\s*\/\s*AC/i.test(prompt)&&Object.keys(data).length===0){
-   caption.textContent='L’égalité des rapports est donnée dans l’énoncé : aucun calcul numérique n’est demandé. Utilise les conditions de la réciproque de Thalès. Schéma non à l’échelle.';
-  }else if(ratioLeft||ratioRight){
-   caption.textContent='Les fractions écrites sont des rapports, pas des longueurs. Compare-les et vérifie l’alignement avant de conclure. Schéma non à l’échelle.';
-  }else if(Object.keys(data).length>0){
-   caption.textContent='Repère les longueurs indiquées et vérifie les rapports. La forme du dessin ne suffit pas pour conclure. Schéma non à l’échelle.';
-  }else{
-   caption.textContent='Repère les points '+a+' et '+b+' sur les côtés du triangle. Le dessin ne suffit pas pour conclure. Schéma non à l’échelle.';
+  // Sans rapports connus ni parallélisme donné, ne pas inventer une configuration.
+  if(!givenParallel&&!givenEqual&&!(valid(r1)&&valid(r2)))return null;
+  if(givenParallel||givenEqual){
+   const t=[r1,r2,rb].find(valid)??0.48;
+   if([r1,r2,rb].filter(valid).some(r=>Math.abs(r-t)>1e-8))return null;
+   r1=r2=t;
   }
+  if(!valid(r1)||!valid(r2))return null;
+  const scale=crossed?Math.min(1,.9/Math.max(r1,r2)):1;
+  const {fig,svg,caption}=base('thales','Configuration '+(crossed?'croisée':'emboîtée')+' : '+[A,M,B].join(', ')+' et '+[A,N,C].join(', ')+' alignés');
+  const P=crossed?{[A]:[200,152],[B]:[340,52],[C]:[340,252]}:{[A]:[199,43],[B]:[60,249],[C]:[342,249]};
+  if(crossed){P[B]=interpolate(P[A],P[B],scale);P[C]=interpolate(P[A],P[C],scale);}
+  P[M]=interpolate(P[A],P[B],crossed?-r1:r1);P[N]=interpolate(P[A],P[C],crossed?-r2:r2);
+  segment(svg,crossed?P[M]:P[A],P[B]);segment(svg,crossed?P[N]:P[A],P[C]);
+  segment(svg,P[B],P[C],'#376c91',3);segment(svg,P[M],P[N],'#c0772b',4);
+  label(svg,A,P[A]);label(svg,B,P[B],-10,crossed?-13:22);label(svg,C,P[C],10,22);label(svg,M,P[M],-18,0);label(svg,N,P[N],18,0);
+  const loc=crossed?{[baseL]:[300,76],[baseR]:[300,229],[outer]:[350,152],[left]:[105,233],[right]:[105,73],[inner]:[65,152]}:{[baseL]:[58,142],[baseR]:[342,142],[outer]:[198,277],[left]:[111,91],[right]:[285,91],[inner]:[200,164]};
+  for(const [key,point] of Object.entries(loc))if(data[key])measure(svg,...point,span(data,key));
+  if(ratioLeft&&!data[baseL])measure(svg,93,296,ratioLeft.label);
+  if(ratioRight&&!data[baseR])measure(svg,307,296,ratioRight.label);
+  if(ratioBase&&!data[inner]&&!ratioLeft&&!ratioRight)measure(svg,200,296,ratioBase.label);
+  caption.textContent=givenParallel?'Le parallélisme est donné. Schéma de repérage, longueurs non nécessairement à l’échelle.':'Schéma cohérent avec les rapports donnés. Justifie la conclusion par les calculs, pas par l’apparence.';
   return fig;
  }
  function triangle(prompt,context){
   const normalized=clean(prompt);
-  const named=(/\btriangle\s+([A-Z]{3})\b/.exec(prompt)||/\b([A-Z]{3})\s+est\s+(?:un\s+)?triangle\b/.exec(prompt)||[])[1];
+  const named=(/\btriangle\s+([A-Z]{3})\b/.exec(prompt)||/\b([A-Z]{3})\s+(?:est\s+(?:un\s+)?triangle|rectangle\s+en)\b/.exec(prompt)||[])[1];
   const letters=named||'ABC';
   const [a,b,c]=letters.split('');
   const explicit=(/rectangle\s+en\s+([A-Z])\b/i.exec(prompt)||[])[1]||'';
@@ -152,7 +142,19 @@
   if(right===a)p={ [a]:[74,250],[b]:[74,55],[c]:[334,250] };
   else if(right===b)p={ [a]:[74,55],[b]:[74,250],[c]:[334,250] };
   else if(right===c)p={ [a]:[74,250],[b]:[334,55],[c]:[334,250] };
-  else p={ [a]:[192,44],[b]:[60,245],[c]:[342,245] };
+  else {
+   p={ [a]:[192,44],[b]:[60,245],[c]:[342,245] };
+   // Si les trois longueurs sont données, construire le triangle par
+   // intersection de deux cercles plutôt que supposer une forme quelconque.
+   const ab=data[a+b]?.number,bc=data[b+c]?.number,ac=data[a+c]?.number;
+   if([ab,bc,ac].every(v=>Number.isFinite(v)&&v>0)){
+    if(ab+bc<=ac||ab+ac<=bc||bc+ac<=ab)return null;
+    const x=(ab*ab+bc*bc-ac*ac)/(2*bc),y=Math.sqrt(Math.max(0,ab*ab-x*x));
+    const lo=Math.min(0,x),hi=Math.max(bc,x),scale=Math.min(260/(hi-lo),180/y);
+    const origin=70-lo*scale;
+    p={ [b]:[origin,245],[c]:[origin+bc*scale,245],[a]:[origin+x*scale,245-y*scale] };
+   }
+  }
   const {fig,svg,caption}=base('triangle','Triangle '+letters+(right?' rectangle en '+right:' sans angle droit présumé'));
   segment(svg,p[a],p[b]);segment(svg,p[b],p[c]);segment(svg,p[c],p[a]);
   for(const letter of [a,b,c])label(svg,letter,p[letter],letter===a?0:letter===b?-14:14,letter===a?-13:20);

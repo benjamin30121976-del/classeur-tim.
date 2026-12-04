@@ -171,7 +171,9 @@
   const sv=baseSvg(crossed?'Deux triangles en configuration croisée, les droites MN et BC sont parallèles':
     'Deux triangles imbriqués : A, '+l+', B alignés et A, '+r+', C alignés. '+l+r+' parallèle à BC.');
   if(crossed){
-   const pt={A:[188,143],M:[65,248],B:[311,38],N:[65,38],C:[311,248]};
+   const pt={A:[188,143],B:[311,38],C:[311,248]};
+   const t=parseFloat(sz.AM)/parseFloat(sz.AB)||0.5;
+   pt.M=pt.A.map((v,i)=>v-t*(pt.B[i]-v));pt.N=pt.A.map((v,i)=>v-t*(pt.C[i]-v));
    line(sv,...pt.M,...pt.B,'#23639a');line(sv,...pt.N,...pt.C,'#23639a');
    line(sv,...pt.M,...pt.N,'#2b8a63',4);line(sv,...pt.B,...pt.C,'#2b8a63',4);
    for(const k of ['M','A','B','N','C'])vertex(sv,...pt[k],k);
@@ -179,7 +181,10 @@
    for(const [key,val] of Object.entries(sz))if(loc[key])badge(sv,...loc[key],key+' = '+val);
   }else{
    const pt={A:[186,39],B:[57,246],C:[327,246]};
-   pt[l]=[134,122];pt[r]=[244,122];
+   const read=k=>parseFloat(String(sz[k]||'').replace(',','.'));
+   const known=read('A'+l)/read('AB'),other=read('A'+r)/read('AC'),third=read(l+r)/read('BC');
+   const t=[known,other,third].find(x=>Number.isFinite(x)&&x>0&&x<1)||0.4;
+   pt[l]=pt.A.map((v,i)=>v+t*(pt.B[i]-v));pt[r]=pt.A.map((v,i)=>v+t*(pt.C[i]-v));
    line(sv,...pt.A,...pt.B);line(sv,...pt.A,...pt.C);
    line(sv,...pt.B,...pt.C,'#2b8a63',4);
    line(sv,...pt[l],...pt[r],'#2b8a63',4);

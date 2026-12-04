@@ -26,13 +26,13 @@ const style={
 function setStatus(el,msg){el.replaceChildren(E('p',msg));}
 const figureData=[
  {title:'Case 1 : A, N, C et A, M, B',
-  points:[['A',166,20],['N',113,83],['C',60,148],['M',198,83],['B',231,148]],
+  points:[['A',166,20],['N',123.6,71.2],['C',60,148],['M',192,71.2],['B',231,148]],
   lines:[['A','C'],['A','B'],['N','M'],['C','B']],parallel:[2,3]},
  {title:'Case 2 : E, J, G et E, I, F',
-  points:[['E',147,20],['J',100,84],['G',52,149],['I',192,84],['F',237,149]],
+  points:[['E',147,20],['J',109,71.6],['G',52,149],['I',183,71.6],['F',237,149]],
   lines:[['E','G'],['E','F'],['J','I'],['G','F']],parallel:[2,3]},
  {title:'Case 3 : R, T, V et S, T, U',
-  points:[['R',55,73],['T',150,96],['V',243,119],['S',55,160],['U',243,32]],
+  points:[['R',45,66],['T',150,96],['V',220,116],['S',45,153],['U',220,58]],
   lines:[['R','V'],['S','U'],['R','S'],['U','V']],parallel:[2,3]}
 ];
 const NS='http://www.w3.org/2000/svg';

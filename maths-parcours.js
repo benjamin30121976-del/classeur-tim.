@@ -66,7 +66,7 @@ function viewTimReciproqueThales(){
  '<section class="math-reading-section"><h3>1 · Comprendre à quoi ça sert</h3><p>La réciproque de Thalès sert à <strong>prouver que deux droites sont parallèles</strong>, à partir de longueurs connues. Le théorème de Thalès fait l’inverse : si les droites sont parallèles, il permet d’écrire des rapports égaux.</p></section>'+ 
  '<section data-tim-thales-original-pdf class="math-reading-section"></section>'+
  '<section class="math-reading-section"><h3>2 · Regarder les alignements</h3><p>Dans le triangle ABC, les points A, D, B sont alignés dans cet ordre et les points A, E, C sont alignés dans cet ordre. On veut savoir si les droites (DE) et (BC) sont parallèles.</p>'+
- '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 270" role="img" aria-label="Triangle ABC avec D sur AB, E sur AC et le segment DE" style="display:block;max-width:420px;width:100%;height:auto;margin:12px auto;background:#f5f9fc;border-radius:9px"><path d="M200 25 L55 235 L345 235 Z" fill="none" stroke="#25415f" stroke-width="3"/><line x1="143" y1="108" x2="257" y2="108" stroke="#137a88" stroke-width="4"/><g fill="#25415f" font-size="17" font-weight="700" font-family="Arial, sans-serif"><text x="190" y="19">A</text><text x="35" y="255">B</text><text x="346" y="255">C</text><text x="119" y="101">D</text><text x="269" y="105">E</text></g></svg>'+
+ '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 270" role="img" aria-label="Triangle ABC avec D sur AB, E sur AC et le segment DE" style="display:block;max-width:420px;width:100%;height:auto;margin:12px auto;background:#f5f9fc;border-radius:9px"><path d="M200 25 L55 235 L345 235 Z" fill="none" stroke="#25415f" stroke-width="3"/><line x1="142.690476190476" y1="108" x2="257.309523809524" y2="108" stroke="#137a88" stroke-width="4"/><g fill="#25415f" font-size="17" font-weight="700" font-family="Arial, sans-serif"><text x="190" y="19">A</text><text x="35" y="255">B</text><text x="346" y="255">C</text><text x="119" y="101">D</text><text x="269" y="105">E</text></g></svg>'+
  '<p>Le dessin aide à se repérer, mais ce sont les calculs qui prouvent le parallélisme.</p></section>'+
  '<section class="math-reading-section"><h3>3 · Méthode en quatre étapes</h3><ol><li>Vérifier que A, D, B sont alignés et que A, E, C sont alignés <strong>dans le même ordre</strong>.</li><li>Calculer <strong>AD / AB</strong>.</li><li>Calculer <strong>AE / AC</strong>.</li><li>Si les deux rapports sont égaux, conclure : <strong>(DE) est parallèle à (BC)</strong> grâce à la réciproque du théorème de Thalès.</li></ol></section>'+
  '<section class="math-reading-section"><h3>4 · Exemple corrigé</h3><p>AD = 3 cm, AB = 5 cm, AE = 4,2 cm et AC = 7 cm.</p><ol><li>AD / AB = 3 / 5 = <strong>0,6</strong>.</li><li>AE / AC = 4,2 / 7 = <strong>0,6</strong>.</li><li>Les rapports sont égaux et les points sont alignés dans le même ordre. Donc <strong>(DE) // (BC)</strong>.</li></ol></section>'+
@@ -386,7 +386,12 @@ function blocks(lesson,mode){
  const content=(lesson?.blocks||[]).filter(b=>!/^Question d[’']entraînement\s*[12]$/iu.test(b.h||'')&&(mode==='bis'||['Comprendre','Méthode étape par étape','Exemples corrigés','Erreur fréquente','Objectif'].includes(b.h)));
  return content.map(b=>{
   if(b.kind==='svg'&&typeof b.svg==='string'){
-   const svg=b.svg.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/\son[a-z]+\s*=\s*(["']).*?\1/gi,'');
+   // Les anciennes copies Firebase peuvent conserver le dessin antérieur.
+   // Remplacer uniquement le dessin connu, pas le texte, ni une révision du professeur.
+   const known=window.TIM_MATHS_BIS_PACK?.lessons?.find(x=>x.id===lesson.id)?.blocks?.find(x=>x.kind==='svg'&&x.h===b.h);
+   const legacy=/points="130,238 130,56 430,238"|x1="247" y1="130" x2="449" y2="130"|points="190,57 190,252 470,252"/.test(b.svg);
+   const source=known&&legacy?known.svg:b.svg;
+   const svg=source.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/\son[a-z]+\s*=\s*(["']).*?\1/gi,'');
    return '<section class="math-reading-section"><h3>'+esc(b.h||'Schéma')+'</h3><div class="math-diagram">'+svg+'</div></section>';
   }
   if(b.kind==='bullets')return '<section class="math-reading-section"><h3>'+esc(b.h||'Méthode')+'</h3><ol>'+((b.items||[]).map(x=>'<li>'+esc(x)+'</li>').join(''))+'</ol></section>';
