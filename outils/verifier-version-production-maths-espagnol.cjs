@@ -11,7 +11,7 @@ const expected={
  'maths-ent-exercices.js':['ME_ENT_PROGRAMMES','ME_ENT_THALES3',"parent()?'Essayer cette fiche"],
  'maths-parcours.js':['TIM_MATH_ENT.renderDirectory','TIM_INLINE_ENT_DOCUMENTS','function openStudy','Entraînement / Exercices','TIM_MATH_FREE.mount','ME_ENT_THALES3'],
  'boot.js':['mathEntPreviewSubmit','spanishEntTrainingPreview'],
- 'app.js':['renderMathOfficialExercises','tim-lesson-tabs','Entraînement / Exercices','tim-home-dashboard','tim-home-daily','tim-home-free-bonus',"exerciseMode==='daily-free'"],
+ 'app.js':['renderMathOfficialExercises','tim-lesson-tabs','Entraînement / Exercices','tim-home-dashboard','tim-home-daily','bonus-spotlight home-bonus',"exerciseMode==='daily-free'"],
  'parent-unified-results.js':['mathEntProgress'],
  'espagnol-simplifie.js':['spanishEntTrainingPreview','tim-lesson-tabs','Entraînement / Exercices'],
  'espagnol-ent-exact.js':['TIM_PHYSICS_INLINE_PDF','tim-lesson-tabs','Entraînement / Exercices'],
@@ -43,13 +43,14 @@ function pathFromHtml(html,name){
 }
 async function audit(){
  const html=await fetchWithTimeout('./');
+ if(!html.includes('defis=grand-format-20261204')||html.includes('#home-content.tim-home-dashboard .game-challenge'))throw Error('Grand format des défis non publié');
  if(!html.includes('xp=semaine-20261204')||html.includes('<small>Niveau 1</small>'))throw Error('XP hebdomadaires non publiés');
  if(!html.includes('accueil=compact-20261204')||!html.includes('#home-content.tim-home-dashboard'))throw Error('Nouvel accueil non encore publié');
  if(!html.includes('figures=geometrie-20261204'))throw Error('Figures géométriques corrigées non encore publiées');
  if(!html.includes('exercices=maths-20261204')||!html.includes('lecture=unique-20261204')||!html.includes('#matieres-content.tim-single-reading'))throw Error('Écran de lecture unique non encore publié');
  const results={};
  for(const [name,signals] of Object.entries(expected)){
-  const path=name==='app.js'?'./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204':pathFromHtml(html,name),body=await fetchWithTimeout(path);
+  const path=name==='app.js'?'./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204':pathFromHtml(html,name),body=await fetchWithTimeout(path);
   for(const signature of signals)if(!body.includes(signature))
    throw Error(name+' : fonction attendue absente : '+signature.slice(0,45));
   if(name==='app.js'&&(!body.includes("s.week.toLocaleString('fr-FR')")||body.includes('XP cumulés')||body.includes('<small>Niveau')||!body.includes('Aucun XP n’est reporté')))throw Error('Affichage XP hebdomadaire incomplet');
@@ -84,7 +85,7 @@ async function audit(){
    const result=await audit();
    for(const [name,v] of Object.entries(result))
     console.log('MODULE '+name+' version='+v.version+' fonctions='+v.checked);
-   console.log('PASS PRODUCTION XP SEMAINE : scripts et styles publiés, API et protection des corrigés confirmées.');
+   console.log('PASS PRODUCTION GRANDS DEFIS : scripts et styles publiés, API et protection des corrigés confirmées.');
    return;
   }catch(e){last=e;console.error('Essai '+i+'/8 : '+String(e.message||e).slice(0,170));if(i!==8)await new Promise(r=>setTimeout(r,7000));}
  }

@@ -2004,12 +2004,16 @@ function renderHome(){
  if(student){
   root.append(dailyMissionPanel(),missionCard('weekly'),missionCard('sunday'));
   const bonus=bonusStatus();
-  const freeBonus=E('section','tim-home-free-bonus');
-  const copy=E('div','tim-home-mission-copy');
-  copy.append(E('h2','','DÉFIS BONUS LIBRES'),E('p','',bonus.chosen.length+' exercices · jusqu’à +5 XP chacun'));
-  copy.append(button('Choisir un bonus →',()=>{bonusCatalogSubject='';exerciseSubject='';exerciseGroup='';exerciseMode='bonus-mission';page('exercices');},'lobo-go'));
-  const wolf=E('img','tim-home-mission-art');wolf.src=window.TIM_ANIMATIONS?.url?.('bonus')||'./assets/animations/Tim_Defi_Bonus_5XP.gif';wolf.alt='Le loup du défi bonus';wolf.loading='lazy';wolf.width=307;wolf.height=309;
-  freeBonus.append(copy,wolf);root.append(freeBonus,makeRewardsTile(),makeSoundSettings());
+  const freeBonus=E('section','bonus-spotlight home-bonus');
+  freeBonus.setAttribute('aria-label','Défis bonus libres');
+  const head=E('div','bonus-spotlight-head');
+  head.append(E('h2','bonus-spotlight-heading','DÉFIS BONUS LIBRES'),E('span','bonus-count',bonus.chosen.length+' exercices'));
+  const scene=E('div','bonus-home-scene'),wolf=E('img','bonus-home-wolf');
+  wolf.src=window.TIM_ANIMATIONS?.url?.('bonus')||'./assets/animations/Tim_Defi_Bonus_5XP.gif';
+  wolf.alt='Loup animé avec casque, assis devant une fenêtre';wolf.loading='lazy';wolf.width=307;wolf.height=309;
+  scene.append(wolf);
+  freeBonus.append(head,scene,E('p','bonus-lead','Jusqu’à +5 XP par exercice'),button('Choisir un bonus →',()=>{bonusCatalogSubject='';exerciseSubject='';exerciseGroup='';exerciseMode='bonus-mission';page('exercices');},'lobo-go'));
+  root.append(freeBonus,makeRewardsTile(),makeSoundSettings());
  }else root.append(dailyMissionPanel(),...(window.__TIM_GUEST?[]:[makeXPPanel()]),makeRewardsTile(),makeSoundSettings(),missionCard('weekly'),missionCard('sunday'));
  root.append(E('h2','home-section-title','Que veux-tu travailler ?'));
  const cards=E('div','home-grid');
