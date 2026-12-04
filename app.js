@@ -282,74 +282,68 @@ function makeLanguageAudioPanel(lesson){
 function openLesson(id){const l=lessonBy(id);if(!l)return;
  if(l.timEntBatch===true&&!l.replacesId){openTimEntGroupedLesson(l);return;}
  if(!l.timEntBatch&&subjectOf(l)==='SVT'&&window.TIM_SVT_PATH){page('matieres');renderMatiere('SVT',id);return;}if(!l.timEntBatch&&subjectOf(l)==='Histoire-géographie'&&window.TIM_HG_PATH){page('matieres');renderMatiere('Histoire-géographie',id==='BD16_HG_CAHIER'?'HG_BIS09':id);return;}if(!l.timEntBatch&&subjectOf(l)==='Français'&&window.TIM_FR_PATH){page('matieres');renderMatiere('Français',id);return;}if(!l.timEntBatch&&subjectOf(l)==='Anglais'&&window.TIM_ENGLISH_PATH){page('matieres');renderMatiere('Anglais',id);return;}if(!l.timEntBatch&&subjectOf(l)==='Physique-chimie'&&window.TIM_PHYSIQUE_PATH){page('matieres');renderMatiere('Physique-chimie',id);return;}lessonSubject=subjectOf(l);lessonGroup='';page('cours');document.getElementById('lesson-index').classList.add('hide');const dest=clear(document.getElementById('lesson-detail'));dest.classList.add('active');
- const bis=isBisLesson(l),allSame=DATA.lessons.filter(x=>x.id!==l.id&&subjectOf(x)===subjectOf(l)&&chapterOf(x)===chapterOf(l)),others=allSame.filter(x=>bis?!isBisLesson(x):isBisLesson(x));
+ const bis=isBisLesson(l);
+ const same=DATA.lessons.filter(x=>x.id!==l.id&&subjectOf(x)===subjectOf(l)&&chapterOf(x)===chapterOf(l)&&!isBonusLesson(x));
+ const exact=same.filter(x=>l.entId&&x.entId===l.entId);
+ const links=exact.length?exact:same;
+ const originals=bis?links.filter(x=>!isBisLesson(x)):[l];
+ const explanations=bis?[l]:links.filter(isBisLesson);
  dest.append(button('← Retour au sommaire',()=>{dest.classList.remove('active');document.getElementById('lesson-index').classList.remove('hide');scrollTop();},'plain back'));
- dest.append(E('p','lesson-type-label '+(bis?'bis':'ent'),bis?'LEÇON BIS · POUR MIEUX COMPRENDRE':'COURS ENT · DOCUMENT DU PROFESSEUR'),E('h2','',l.title),E('p','meta',bis?'Version pédagogique complémentaire':'Cours abordé : '+(l.date||'date non précisée')),E('p','',l.summary));
- if(bis){dest.append(notice('Cette leçon BIS complète le cours ENT ; elle ne remplace jamais la version du professeur.','note info'));}
- else {dest.append(notice('Les PDF et figures originaux du professeur apparaissent dans « Documents originaux » lorsqu’ils sont associés à ce cours. La fiche affichée ici peut être une synthèse ; elle n’est pas forcément une reproduction du PDF.','lesson-caution'));}
- const tabs=E('div','lesson-tabs');tabs.append(button('COURS ENT',()=>{const target=bis?others[0]:l;if(target)openLesson(target.id);else alert('Aucun cours ENT associé à ce chapitre.');},'plain'),button('LEÇON BIS',()=>{const target=bis?l:others[0];if(target)openLesson(target.id);else alert('Aucune leçon BIS associée à ce chapitre.');},'plain'));dest.append(tabs);
- if(others.length>1){const rel=E('div','panel');rel.append(E('h3','',bis?'Autres cours ENT de ce chapitre':'Leçons BIS de ce chapitre'));for(const other of others)rel.append(cardAction(other.title,bis?'Cours ENT':'Leçon BIS',other.summary,()=>openLesson(other.id)));dest.append(rel);}
- // Lettre personnelle de Tim : visionneuse privée identique dans le parcours Espagnol et la fiche ENT.
- if(l.id==='L05'&&window.TIM_SPANISH_LETTER)dest.append(window.TIM_SPANISH_LETTER.createPanel());
- // Les énoncés espagnols des captures ENT sont traduits sans remplacer les PDF de l'enseignante.
- if(subjectOf(l)==='Espagnol'&&window.TIM_SPANISH_ENT_ORIGINALS){dest.append(window.TIM_SPANISH_ENT_ORIGINALS.renderPanel(l.id));}
- // Les PDF de l'ENT sont visibles SANS CLIC dans les DEUX fiches.
- // Le même original privé est affiché en place dans ENT et BIS, sans le dupliquer.
- // Une leçon BIS ne peut jamais emprunter les PDF d'une autre matière.
- const originalForPdf=bis&&l.timEntBatch
-  ?DATA.lessons.find(x=>x.timEntBatch===true&&x.kind==='ent'&&x.entId===l.entId&&subjectOf(x)===subjectOf(l))
-  :l;
- if(originalForPdf)dest.append(makeAttachmentPanel('lesson',originalForPdf.id,{inlineRequired:true}));
- else if(bis&&l.timEntBatch)dest.append(notice('Document ENT original non retrouvé pour cette leçon BIS : PDF à vérifier avant publication.','lesson-caution'));
- for(const b of l.blocks)dest.append(buildBlock(b));loadInlineLessonFigures(dest,l.id);
- // Les nouvelles leçons BIS importées réutilisent la même lecture audio
- // qu'Espagnol/Anglais : vocabulaire prouvé dans le cours ENT, sans XP.
- if(bis&&l.timEntBatch){
-  const spoken=timLessonText(l.blocks);if(spoken)dest.append(timLessonAudioPanel(spoken));
- const audioPanel=makeLanguageAudioPanel(l);
-  if(audioPanel)dest.append(audioPanel);
+ dest.append(E('h2','',l.title),E('p','meta',subjectOf(l)+' · '+(l.date||chapterOf(l))));
+ const nav=E('div','lesson-tabs tim-lesson-tabs');nav.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0';
+ const panel=E('section','panel');dest.append(nav,panel);
+ const tabs=[['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']];
+ const relatedIds=new Set([l.id,...exact.map(x=>x.id)]);
+ if(!exact.length&&originals.length===1&&explanations.length===1){relatedIds.add(originals[0].id);relatedIds.add(explanations[0].id);}
+ const related=DATA.exercises.filter(e=>relatedIds.has(e.lesson)&&!e.id.startsWith('R')&&!window.TIM_EXERCISE.challenge(e)&&e.homeworkBonus!==true&&e.kind!=='homework-bonus'&&e.category!=='bonus'&&e.category!=='challenge');
+ const showContent=(row,isEnt,host)=>{
+  host.append(E('h3','',row.title),E('p','',row.summary));
+  if(isEnt){
+   host.append(notice('La fiche conserve les informations ENT disponibles ; un résumé ne remplace pas un original.','lesson-caution'));
+   if(row.id==='L05'&&window.TIM_SPANISH_LETTER)host.append(window.TIM_SPANISH_LETTER.createPanel());
+   if(subjectOf(row)==='Espagnol'&&window.TIM_SPANISH_ENT_ORIGINALS)host.append(window.TIM_SPANISH_ENT_ORIGINALS.renderPanel(row.id));
+   host.append(makeAttachmentPanel('lesson',row.id,{inlineRequired:true}));
+  }else host.append(notice('Cette leçon BIS complète le cours ENT ; elle ne remplace pas la version du professeur.','note info'));
+  for(const block of row.blocks||[])host.append(buildBlock(block));
+  loadInlineLessonFigures(host,row.id);
+  if(!isEnt){const audio=makeLanguageAudioPanel(row);if(audio)host.append(audio);}
+ };
+ function show(tab,sub='menu'){
+  clear(panel);
+  [...nav.children].forEach((el,i)=>{const active=tabs[i][0]===tab;el.setAttribute('aria-pressed',String(active));el.classList.toggle('selected',active);el.style.border=active?'2px solid #23699e':'';});
+  if(tab==='ent'||tab==='bis'){
+   const rows=tab==='ent'?originals:explanations;
+   if(!rows.length){panel.append(notice(tab==='ent'?'Aucune leçon ENT précisément associée.':'Aucune leçon BIS associée à ce cours.'));return;}
+   if(rows.length===1){showContent(rows[0],tab==='ent',panel);return;}
+   panel.append(E('p','small','Plusieurs fiches du chapitre sont disponibles. Choisis celle que tu veux lire ; aucune association plus précise n’est imposée.'));
+   const selected=E('div');for(const row of rows)panel.append(cardAction(row.title,row.date,row.summary,()=>{clear(selected);showContent(row,tab==='ent',selected);}));
+   panel.append(selected);return;
+  }
+  if(tab==='help'){
+   const row=explanations.length===1?explanations[0]:l;
+   const h=row.help;
+   if(!h){panel.append(notice('Aucune explication complémentaire associée à cette fiche.'));return;}
+   const stage=E('div');let index=0;
+   function step(){
+    clear(stage);
+    if(index===0)stage.append(badge('Niveau 1 · Explication simple'),E('p','',h.simple||''));
+    if(index===1){stage.append(badge('Niveau 2 · Étapes guidées'));const ol=E('ol');for(const x of h.steps||[])ol.append(E('li','',x));stage.append(ol,E('p','note info',h.example||''));}
+    if(index===2){stage.append(badge('Niveau 3 · Vérifier avec un exemple'));const ck=h.check;if(ck){stage.append(E('p','',ck.q));const opts=E('div','check-answers'),msg=E('p','subtle','Cette mini-question est une aide, pas un exercice noté.');for(const [j,o] of (ck.options||[]).entries()){const choice=button(o,()=>{if(window.__TIM_GUEST)return;msg.textContent=(j===ck.right?'Bonne réponse. ':'Ce n’est pas la bonne réponse. ')+(ck.why||'');},'plain');choice.disabled=!!window.__TIM_GUEST;opts.append(choice);}stage.append(opts,msg);}else stage.append(E('p','',h.example||''));}
+    next.textContent=index===0?'Explication pas à pas →':index===1?'Vérifier avec un exemple →':'Recommencer l’aide';
+   }
+   const next=button('Explication pas à pas →',()=>{index=(index+1)%3;step();});panel.append(stage,next);step();return;
+  }
+  const subnav=E('div','lesson-tabs');subnav.style.cssText='display:grid;gap:8px;margin:12px 0';
+  for(const [key,label] of [['school','Exercices du professeur'],['evaluation','Évaluation de la leçon'],['free','Entraînement libre']]){const b=button(label,()=>show('exercises',key),'plain');b.setAttribute('aria-pressed',String(sub===key));subnav.append(b);}
+  panel.append(subnav);if(sub==='menu')return;
+  if(sub==='free'){panel.append(E('p','','Aucun module d’entraînement libre distinct disponible dans cette fiche.'));return;}
+  const rows=related.filter(e=>sub==='school'?e.kind!=='training'&&window.TIM_EXERCISE.school(e):e.kind==='training');
+  if(!rows.length)panel.append(E('p','','Aucun exercice correspondant précisément associé à cette fiche.'));
+  for(const ex of rows)panel.append(cardAction(ex.title,quizLabel(ex),null,()=>openExercise(ex.id),attemptFor(ex.id)?'Terminé':'À faire'));
  }
- // Les éventuels documents complémentaires spécifiques à la BIS restent visibles.
- if(bis&&(!originalForPdf||originalForPdf.id!==l.id))
-  dest.append(makeAttachmentPanel('lesson',l.id,{hideIfEmpty:true,inlineRequired:true}));
-// Séparation décidée par le Parent le 19/11 : aucune révision fabriquée
-// dans la fiche ENT/BIS importée. Seuls les vrais questionnaires scolaires
-// explicitement rattachés au cours ENT peuvent y être proposés.
-// Les entraînements restent dans les rubriques dédiées, sans modifier leurs XP.
-if(l.timEntBatch===true){
- const panel=E('div','panel separated');
- if(l.kind==='ent'){
-  panel.append(E('h3','','Exercices ENT du professeur'));
-  const originals=DATA.exercises.filter(e=>
-   e.lesson===l.id&&e.entHomeworkOriginal===true&&
-   e.kind==='school'&&e.category==='school');
-  if(originals.length){
-   const list=E('div','clicklist');
-   for(const ex of originals)list.append(cardAction(
-    ex.title,'Devoir officiel ENT · 0 XP · '+quizLabel(ex),null,
-    ()=>openExercise(ex.id),attemptFor(ex.id)?'Terminé':'À faire'));
-   panel.append(list);
-  }else panel.append(E('p','','Les exercices originaux, lorsqu’ils existent, figurent dans le cours et ses PDF. Aucun questionnaire officiel supplémentaire n’est disponible ici.'));
- }else{
-  panel.append(E('h3','','S’entraîner après la leçon BIS'));
-  panel.append(E('p','','Les exercices créés pour réviser se trouvent dans les Bonus devoirs et les défis, pas dans les documents du professeur.'));
- }
- panel.append(button('Accéder aux bonus et défis',()=>page('exercices'),'plain'));
- dest.append(panel);
-}else{
- let related=DATA.exercises.filter(e=>e.lesson===l.id&&!e.id.startsWith('R'));
- let controls=E('div','panel separated');controls.append(E('h3','','S’entraîner sur cette leçon'));
- if(related.length){let list=E('div','clicklist');
-  for(const ex of related)list.append(cardAction(ex.title,
-   (ex.kind==='training'?'Entraînement · +1 / +0,5 / 0 XP':window.TIM_EXERCISE.school(ex)?'Devoir ENT · 0 XP':'Bonus · jusqu’à +2 XP')+' · '+quizLabel(ex),
-   null,()=>openExercise(ex.id),attemptFor(ex.id)?'Terminé':'À faire'));
-  controls.append(list);
- }else controls.append(E('p','','Un exercice pourra être ajouté ultérieurement.'));
- dest.append(controls);
-}
-let help=E('div','helpbox');help.append(E('h3','','Je n’ai pas compris'));help.append(E('p','','Voici une autre manière de comprendre. Les explications suivantes ont été écrites spécialement pour le classeur.'));const stage=E('div');let index=0;function step(){clear(stage);if(index===0){stage.append(badge('Niveau 1 · Explication simple'),E('p','',l.help.simple));}if(index===1){stage.append(badge('Niveau 2 · Étapes guidées'));let ol=E('ol');for(const x of l.help.steps)ol.append(E('li','',x));stage.append(ol,E('p','note info',l.help.example));}if(index>=2){stage.append(badge('Niveau 3 · Vérifier avec un exemple'));const ck=l.help.check;if(ck){stage.append(E('p','',ck.q));let opts=E('div','check-answers');ck.options.forEach((o,j)=>opts.append(button(o,()=>{msg.textContent=(j===ck.right?'Bonne réponse. ':'Ce n’est pas la bonne réponse. ')+ck.why;msg.style.color=j===ck.right?'var(--green)':'var(--red)';},'plain')));stage.append(opts);const msg=E('p','subtle','Cette mini-question est une aide, pas un exercice noté.');stage.append(msg);}else stage.append(E('p','',l.help.example));}next.textContent=index===0?'Explication pas à pas →':index===1?'Vérifier avec un exemple →':'Recommencer l’aide';}
-const next=button('Explication pas à pas →',()=>{index=(index+1)%3;step();});help.append(stage,next);step();dest.append(help);
-let arch=E('div','panel');arch.append(E('h3','','Historique des cours'));arch.append(E('p','small', 'Les originaux ENT doivent être ajoutés dans l’espace parent pour être consultables de façon privée, sans mettre les PDF scolaires sur un site public.'));arch.append(button('Voir le journal des séances',()=>page('archives'),'plain'));dest.append(arch);scrollTop();}
+ for(const [key,label] of tabs){const b=button(label,()=>show(key),'plain');b.style.minHeight='44px';nav.append(b);}
+ show('ent');scrollTop();}
+
 document.getElementById('lesson-search').addEventListener('input',renderLessonIndex);
 function renderRevisions(){const root=clear(document.getElementById('revisions-content'));if(EXAM&&EXAM.date){const box=E('div','panel');box.append(badge('Contrôle confirmé'),E('h3','',EXAM.title+' — '+EXAM.date),E('p','',EXAM.topics||''));root.append(box);}else root.append(notice('Aucun prochain contrôle n’est actuellement renseigné. Dès qu’une date et un programme seront confirmés dans l’ENT, le parent pourra demander une mise à jour du classeur.','notice'));
 let grid=E('div','clicklist');for(const l of DATA.lessons){const small=(Array.isArray(l.blocks)?l.blocks:[]).find(b=>b.kind==='table'&&Array.isArray(b.rows));grid.append(cardAction('Fiche '+l.id.slice(1)+' · '+l.title,l.date,small?small.rows.slice(0,2).map(r=>r[0]).join(' · '):l.summary,()=>openLesson(l.id)));}root.append(grid);}
@@ -2220,6 +2214,7 @@ function timEntWritingPanel(lesson){
  const panel=E('section','panel tim-writing-workshop');
  panel.append(E('h3','','À toi de rédiger'),E('p','small','Atelier libre, sans note ni XP. Écris d’abord ta réponse, puis compare-la au modèle. Rien n’est enregistré.'));
  panel.append(E('p','',task.question));
+ if(window.__TIM_GUEST){panel.append(E('p','small','Consultation sans validation ni corrigé.'));return panel;}
  const input=E('textarea','answer wide');input.rows=4;input.placeholder='Écris ta démarche ou ta phrase-réponse…';input.setAttribute('aria-label','Réponse libre non notée');panel.append(input);
  const details=E('details','');details.append(E('summary','','Comparer avec le corrigé expliqué'),E('p','v16-prewrap',task.solution));panel.append(details);
  return panel;
@@ -2250,9 +2245,9 @@ function openTimEntGroupedLesson(l){
  const dest=clear(document.getElementById('lesson-detail'));dest.classList.add('active');
  dest.append(button('← Retour à '+group.subject,()=>{page('matieres');renderMatiere(group.subject);},'plain back'),
   E('h2','',group.title),E('p','meta',group.chapter+' · '+(group.date||'Date non précisée')));
- const nav=E('div','lesson-tabs');nav.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin:14px 0';
+ const nav=E('div','lesson-tabs tim-lesson-tabs');nav.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin:14px 0';
  const panel=E('section','tim-ent-unified-panel');dest.append(nav,panel);
- const labels=['Leçon ENT','Leçon BIS','Je n’ai pas compris','Exercices ENT','Entraînement'];
+ const labels=['Leçon ENT','Leçon BIS','Je n’ai pas compris','Entraînement / Exercices'];
  const buttons=[];
  const related=DATA.exercises.filter(e=>group.rows.some(x=>x.id===e.lesson));
  function appendDocuments(){
@@ -2263,7 +2258,7 @@ function openTimEntGroupedLesson(l){
     fileFilter:file=>timEntMatchesFile(entry,file),seenHashes}));
   }
  }
- function show(i){
+ function show(i,sub='menu'){
   window.speechSynthesis?.cancel();clear(panel);buttons.forEach((b,j)=>{b.setAttribute('aria-pressed',String(i===j));b.classList.toggle('selected',i===j);b.style.border=j===i?'2px solid #23699e':'';});
   panel.append(E('h3','',labels[i]));
   const ent=group.ent,bis=group.bis;
@@ -2285,7 +2280,6 @@ function openTimEntGroupedLesson(l){
     const examples=[...new Set([...(bis.examples||[]),...(bis.help?.example?[bis.help.example]:[])])];
     if(examples.length){const section=E('section','panel');section.append(E('h3','','Exemples guidés'));for(const e of examples)section.append(E('p','v16-prewrap',e));panel.append(section);}
    }else panel.append(notice('Aucune leçon BIS disponible pour cette entrée.'));
-   appendDocuments();
   }else if(i===2){
    if(!bis){panel.append(notice('Aucune explication complémentaire disponible pour cette entrée.'));return;}
    const help=bis.help||{};
@@ -2296,21 +2290,30 @@ function openTimEntGroupedLesson(l){
    const steps=E('ol');for(const step of guide.steps)steps.append(E('li','',step));panel.append(steps);
    const examples=[...new Set([...(bis.examples||[]),...(typeof help.example==='string'?[help.example]:[])])];
    for(const example of examples)panel.append(E('p','v16-prewrap',example));
-  }else if(i===3){
+  }else{
+   const subnav=E('div','lesson-tabs');subnav.style.cssText='display:grid;gap:8px;margin:12px 0';
+   for(const [key,label] of [['school','Exercices du professeur'],['evaluation','Évaluation de la leçon'],['free','Entraînement libre']]){
+    const b=button(label,()=>show(3,key),'plain');b.setAttribute('aria-pressed',String(sub===key));subnav.append(b);
+   }
+   panel.append(subnav);
+   if(sub==='menu')return;
+   if(sub==='school'){
    const school=related.filter(e=>e.kind==='school'&&e.category==='school'&&e.entHomeworkOriginal===true);
    if(!school.length)panel.append(E('p','','Les consignes et fiches originales disponibles sont ci-dessous. Aucun questionnaire officiel supplémentaire n’a été inventé.'));
    if(ent&&ent.teacherOriginal!==false)for(const b of ent.blocks||[])panel.append(buildBlock(b));
    for(const e of school)panel.append(cardAction(e.title,'Devoir ENT · 0 XP',null,()=>openExercise(e.id),attemptFor(e.id)?'Terminé':'À faire'));
    appendDocuments();
-  }else{
-   const workshop=bis&&timEntWritingPanel(bis);if(workshop)panel.append(workshop);
-   const exs=related.filter(e=>e.kind==='training'||e.homeworkBonus===true||e.kind==='homework-bonus');
+   }else if(sub==='free'){
+   const workshop=bis&&timEntWritingPanel(bis);if(workshop)panel.append(workshop);else panel.append(E('p','','Aucun entraînement libre distinct disponible pour cette leçon.'));
+   }else if(sub==='evaluation'){
+   const exs=related.filter(e=>e.kind==='training'&&e.homeworkBonus!==true&&e.category!=='bonus'&&e.category!=='challenge');
    if(!exs.length)panel.append(E('p','','Aucun entraînement associé à cette entrée.'));
    for(const e of exs)panel.append(cardAction(e.title,'Entraînement · '+quizLabel(e),null,()=>openExercise(e.id),attemptFor(e.id)?'Terminé':'À faire'));
+   }
   }
  }
  labels.forEach((label,i)=>{const b=button(label,()=>show(i),'plain');b.style.minHeight='44px';b.style.whiteSpace='normal';buttons.push(b);nav.append(b);});
- show(l.kind==='bis'?1:0);
+ show(0);
 }
 
 function renderTimEntBatchLessons(root,subject){
@@ -2348,6 +2351,7 @@ function renderMatiere(name,openLessonId=null,openEntId=null){
   window.TIM_MATH_PATH.render(root,{
    lessons:DATA.lessons.filter(l=>l.timEntBatch!==true),exercises:DATA.exercises.filter(e=>e.timEntBatch!==true),openLessonId,openEntId,
    back:renderMatieres,original:openLesson,exercise:openExercise,
+   renderBlock:buildBlock,mountAttachments:id=>makeAttachmentPanel('lesson',id,{inlineRequired:true}),renderFigures:loadInlineLessonFigures,
    task:id=>window.__TIM_BRIDGE.mathTrainingTask(id),
    submit:(id,answers,bankVersion)=>window.__TIM_BRIDGE.mathTrainingSubmit(id,answers,bankVersion),
    progress:()=>window.__TIM_BRIDGE.mathTrainingProgress()

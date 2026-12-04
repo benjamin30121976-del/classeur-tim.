@@ -38,11 +38,16 @@ test('SVT et Histoire : le texte ODT est déplié automatiquement',()=>{
  assert.match(common,/word\/document\.xml/);
  assert.match(common,/content\.xml/);
 });
-test('Mathématiques : original du chapitre et pages visibles sans ouverture de volet',()=>{
+test('Mathématiques : originaux de la leçon affichés dans ENT, sans monter les PDF du chapitre en BIS',()=>{
  const math=read('maths-parcours.js');
- assert.match(math,/className='math-inline-ent-sources'/);
- assert.match(math,/limit:30,auto:true/);
- assert.doesNotMatch(math,/details\.className='math-inline-ent-sources'/);
+ const app=read('app.js');
+ const study=math.slice(math.indexOf('function openStudy('),math.indexOf('function wire(){'));
+ const bis=math.slice(math.indexOf('function viewBis(id){'),math.indexOf('/* Aides courtes'));
+ assert.match(study,/function openStudy\(id,tab='ent'/);
+ assert.match(study,/const rows=studyRows\(id\)/);
+ assert.match(study,/options\.mountAttachments\(row\.id\)/);
+ assert.match(app,/mountAttachments:id=>makeAttachmentPanel\('lesson',id,\{inlineRequired:true\}\)/);
+ assert.doesNotMatch(bis,/TIM_INLINE_ENT_DOCUMENTS|mountAttachments|entFor\(/);
  const common=read('tim-inline-ent-documents.js');
  assert.match(common,/filenamePattern:pattern,limit:2,auto:true/);
  assert.match(common,/createFullInline\?/);

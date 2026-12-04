@@ -86,7 +86,6 @@ function viewTimReciproqueThales(){
  '</div></section>'+
  '<div class="math-reading-actions">'+btn('data-math-open-original','TIM_ENT_20261112','Relire la leçon ENT du 12 novembre')+btn('data-math-open-original','TIM_ENT_20261113','Voir la séance ENT du 13 novembre')+'</div>',()=>category(GROUPS[3]));
  wire();
- mountTimThalesSource();
 }
 function viewTimMathNov12Exercise(id){
  if(!/^MTH12_0[1-3]$/.test(String(id||'')))return;
@@ -94,9 +93,9 @@ function viewTimMathNov12Exercise(id){
  const name={MTH12_01:'Comprendre la méthode',MTH12_02:'Calculer et comparer',MTH12_03:'Rédiger et conclure'}[id];
  draw(header('Exercice BIS de Thalès — '+name,'Réciproque de Thalès · 10 questions · une seule tentative · +1 / +0,5 / 0 XP')+
  back('Retour à la leçon du 12 novembre')+
- '<section class="spx-panel" id="math12-exercise-slot"><p>Chargement des dix questions…</p></section>',viewTimReciproqueThales);
+ '<section class="spx-panel" id="math12-exercise-slot"><p>Chargement des dix questions…</p></section>',()=>openStudy('TIM_RECIPROQUE_THALES_BIS','exercises','evaluation'));
  const slot=root?.querySelector('#math12-exercise-slot');
- if(slot&&window.TIM_MATH12_UI?.render)window.TIM_MATH12_UI.render(slot,id,viewTimReciproqueThales);
+ if(slot&&window.TIM_MATH12_UI?.render)window.TIM_MATH12_UI.render(slot,id,()=>openStudy('TIM_RECIPROQUE_THALES_BIS','bis'));
  else if(slot)slot.textContent='Les exercices du 12 novembre sont momentanément indisponibles.';
 }
 function viewTimFactorisation(){
@@ -156,7 +155,102 @@ function sectionBtns(id){
  btn('data-math-train',id,'Évaluation BIS · 10 questions · une seule fois · jusqu’à +1 XP')+
  '</div>';
 }
+
+// Une fiche BIS peut correspondre à plusieurs séances. Les dates sont celles
+// explicitement indiquées dans le catalogue BIS, jamais des associations PDF inventées.
+const STUDY_DATES={
+ MBIS01:['0914'],MBIS02:['0917','0928'],MBIS03:['0917','0918'],MBIS04:['0917','0918'],
+ MBIS05:['0921'],MBIS06:['0921','0922','0923','0924'],MBIS07:['0925'],MBIS08:['0925'],MBIS09:['1015'],
+ MBIS10:['1001'],MBIS11:['1001','1002'],MBIS12:['1005'],MBIS13:['1005','1102'],
+ MBIS14:['1009'],MBIS15:['1009','1012'],MBIS16:['1102'],MBIS17:['1102'],MBIS18:['1015'],
+ MBIS22:['1016'],MBIS23:['1105','1106'],
+ TIM_FACTORISATION_BIS:['1106','1109'],TIM_RECIPROQUE_THALES_BIS:['1112','1113']
+};
+function studyTitle(id){return lesson(id)?cleanTitle(lesson(id).title):id==='TIM_FACTORISATION_BIS'?'Factoriser une expression littérale':'La réciproque de Thalès';}
+function studyGroup(id){return id==='TIM_FACTORISATION_BIS'?GROUPS[2]:id==='TIM_RECIPROQUE_THALES_BIS'?GROUPS[3]:groupOfId(id);}
+function studyRows(id){
+ const days=STUDY_DATES[id]||[];
+ return mathEntList().filter(row=>{
+  const m=String(row.id||'').match(/^M26S(\d{4})$/)||String(row.id||'').match(/^TIM_ENT_2026(\d{4})$/);
+  const iso=String(row.date||'').match(/^2026-(\d{2})-(\d{2})$/);
+  const day=m?.[1]||(iso?iso[1]+iso[2]:'');
+  return days.includes(day)&&(groupOfEnt(row)===studyGroup(id)||['MBIS09','MBIS17','MBIS18','MBIS22','MBIS23','MBIS16'].includes(id));
+ });
+}
+function studyNav(id,active){
+ const host=root?.querySelector('[data-math-back]');if(!host)return;
+ const nav=document.createElement('nav');nav.className='lesson-tabs tim-lesson-tabs';nav.setAttribute('aria-label','Rubriques de la leçon');
+ nav.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0';
+ const items=[['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']];
+ for(const [key,label] of items){const b=document.createElement('button');b.type='button';b.className='spx-button subtle';b.textContent=label;b.setAttribute('aria-pressed',String(active===key));if(active===key){b.style.background='#245ba5';b.style.color='#fff';}b.onclick=()=>openStudy(id,key);nav.append(b);}
+ host.after(nav);
+}
+function openStudy(id,tab='ent',sub='menu'){
+ if(!lesson(id)&&!['TIM_FACTORISATION_BIS','TIM_RECIPROQUE_THALES_BIS'].includes(id))return;
+ selected=id;group=studyGroup(id);
+ if(tab==='bis'||tab==='help'){
+  if(lesson(id)){if(tab==='bis')viewBis(id);else viewHelp(id);return;}
+  if(id==='TIM_FACTORISATION_BIS')viewTimFactorisation();else viewTimReciproqueThales();
+  const host=root.querySelector('.math-reading-lesson');
+  if(host){
+   const sections=[...host.querySelectorAll('.math-reading-section')];
+   for(const s of sections){const heading=s.querySelector('h3')?.textContent||'';
+    const help=/Je n.ai pas compris|Attention aux signes/.test(heading);
+    const homework=/Devoir donné/.test(heading);
+    s.hidden=tab==='help'?!help:help||homework||s.hasAttribute('data-tim-thales-original-pdf');
+   }
+  }
+  for(const node of root.querySelectorAll('.math12-exercises,.math-reading-actions,.math-reading-docs'))node.hidden=true;
+  const hero=root.querySelector('.spx-hero h2');if(hero)hero.textContent=studyTitle(id);
+  studyNav(id,tab);return;
+ }
+ draw(header(studyTitle(id),'Mathématiques · '+studyGroup(id).name)+back('Retour aux leçons')+'<section class="spx-panel" data-study-content></section>',()=>category(studyGroup(id)));
+ studyNav(id,tab);
+ const content=root.querySelector('[data-study-content]');
+ const add=(tag,txt,parent=content)=>{const n=document.createElement(tag);n.textContent=String(txt||'');parent.append(n);return n;};
+ const action=(label,fn,parent=content)=>{const b=document.createElement('button');b.type='button';b.className='spx-quick-link';b.textContent=label;b.onclick=fn;parent.append(b);return b;};
+ const rows=studyRows(id);
+ if(tab==='ent'){
+  add('h3','Cours ENT du professeur');
+  if(!rows.length){add('p','Aucune séance précise n’est rattachée à cette fiche BIS dans les références disponibles. Les cours du chapitre restent consultables.');action('Voir les séances ENT du chapitre',()=>viewEnt(id));return;}
+  for(const row of rows){
+   const article=document.createElement('article');article.className='math-reading-section';content.append(article);add('h4',row.title,article);
+   if(row.teacher){add('p',row.teacher,article);add('p',row.work,article);add('p',row.source+'. '+row.note,article);}
+   else{
+    add('p',row.summary,article);
+    if(options.renderBlock)for(const b of row.blocks||[])article.append(options.renderBlock(b));
+    if(options.mountAttachments)article.append(options.mountAttachments(row.id));
+    if(options.renderFigures)options.renderFigures(article,row.id);
+    action('Ouvrir la fiche originale',()=>options.original(row.id),article);
+   }
+  }
+  if(id==='TIM_RECIPROQUE_THALES_BIS'){
+   const prior=document.createElement('section');prior.dataset.timThalesOriginalPdf='';content.append(prior);mountTimThalesSource();
+  }
+  return;
+ }
+ const menu=document.createElement('div');menu.className='spx-quick-links';content.append(menu);
+ for(const [key,label] of [['school','Exercices du professeur'],['evaluation','Évaluation de la leçon'],['free','Entraînement libre']]){
+  const b=action(label,()=>openStudy(id,'exercises',key),menu);b.setAttribute('aria-pressed',String(key===sub));
+ }
+ if(sub==='school'){
+  add('h3','Exercices ENT');
+  const ids=new Set(rows.map(r=>r.id));
+  const found=exercises.filter(x=>ids.has(x.lesson)&&x.category!=='bonus'&&x.category!=='challenge'&&x.homeworkBonus!==true&&x.kind!=='training');
+  for(const row of rows)if(row.work)add('p',row.work);
+  for(const ex of found)action(ex.title,()=>options.exercise(ex.id));
+  if(id==='MBIS13')action('Fiche originale · Programmes A et B',viewProgramsOriginal);
+  if(id==='MBIS13'||id==='TIM_RECIPROQUE_THALES_BIS')action('Exercices ENT interactifs du chapitre',()=>viewEntExercises(id==='MBIS13'?id:'MBIS16'));
+  if(!found.length&&!rows.some(r=>r.work)&&id!=='MBIS13')add('p','Aucun questionnaire original précisément associé à cette fiche. Consulte le cours ENT pour les consignes disponibles.');
+ }else if(sub==='evaluation'){
+  if(lesson(id))action('Faire les 10 questions de la leçon',()=>viewTraining(id));
+  else if(id==='TIM_RECIPROQUE_THALES_BIS')for(const [i,t] of ['Comprendre la méthode','Calculer les rapports','Rédiger et conclure'].entries())action('Exercice '+(i+1)+' — '+t,()=>viewTimMathNov12Exercise('MTH12_0'+(i+1)));
+  else add('p','Aucune évaluation distincte associée à cette fiche.');
+ }else if(sub==='free')add('p','Aucun module d’entraînement libre distinct n’est actuellement proposé pour cette fiche.');
+}
+
 function wire(){
+ root.querySelectorAll('[data-math-study]').forEach(b=>b.onclick=()=>openStudy(b.dataset.mathStudy));
  root.querySelectorAll('[data-math-group]').forEach(b=>b.onclick=()=>category(GROUPS[Number(b.dataset.mathGroup)]));
  root.querySelectorAll('[data-math-all-ent]').forEach(b=>b.onclick=()=>viewEntChronology());
  root.querySelectorAll('[data-math-ent]').forEach(b=>b.onclick=()=>viewEnt(b.dataset.mathEnt));
@@ -168,8 +262,8 @@ function wire(){
  root.querySelectorAll('[data-math-programs]').forEach(b=>b.onclick=()=>viewProgramsOriginal());
  root.querySelectorAll('[data-math-train]').forEach(b=>b.onclick=()=>viewTraining(b.dataset.mathTrain));
  root.querySelectorAll('[data-math-open-original]').forEach(b=>b.onclick=()=>TIM_ENT_NEW.some(x=>x.id===b.dataset.mathOpenOriginal)?viewTimEnt(b.dataset.mathOpenOriginal):options.original(b.dataset.mathOpenOriginal));
- root.querySelectorAll('[data-math-factor]').forEach(b=>b.onclick=()=>viewTimFactorisation());
- root.querySelectorAll('[data-math-reciproque]').forEach(b=>b.onclick=()=>viewTimReciproqueThales());
+ root.querySelectorAll('[data-math-factor]').forEach(b=>b.onclick=()=>openStudy('TIM_FACTORISATION_BIS','bis'));
+ root.querySelectorAll('[data-math-reciproque]').forEach(b=>b.onclick=()=>openStudy('TIM_RECIPROQUE_THALES_BIS','bis'));
  root.querySelectorAll('[data-math-nov12-ex]').forEach(b=>b.onclick=()=>viewTimMathNov12Exercise(b.dataset.mathNov12Ex));
  root.querySelectorAll('[data-math-open-exercise]').forEach(b=>b.onclick=()=>options.exercise(b.dataset.mathOpenExercise));
 }
@@ -215,15 +309,15 @@ function category(g){
  const bs=bis.filter(x=>groupOfId(x.id)===g);
  const rows=bs.map(x=>{
   const done=grades.attempts.some(a=>a.lessonId===x.id);
-  return '<button type="button" class="math-lesson-entry" data-math-bis="'+esc(x.id)+'">'+
+  return '<button type="button" class="math-lesson-entry" data-math-study="'+esc(x.id)+'">'+
    '<strong>'+esc(cleanTitle(x.title))+'</strong>'+
    (x.summary?'<span class="math-lesson-description">'+esc(x.summary)+'</span>':'')+
    '<span class="math-lesson-open">'+(done?'Lire la leçon · Évaluation déjà faite':'Lire la leçon')+' →</span></button>';
  }).join('');
  draw(header(g.name,'Choisis une leçon pour la lire.')+back('Tous les chapitres')+
  '<div class="math-lesson-list">'+rows+
- (g===GROUPS[2]?'<button type="button" class="math-lesson-entry" data-math-factor="lesson"><strong>Factoriser une expression littérale · 6 et 9 novembre</strong><span class="math-lesson-description">Méthode expliquée et exemples corrigés</span><span class="math-lesson-open">Lire la leçon →</span></button>':'')+
- (g===GROUPS[3]?'<button type="button" class="math-lesson-entry" data-math-reciproque="lesson"><strong>La réciproque de Thalès · 12 novembre</strong><span class="math-lesson-description">Leçon BIS, dessin, méthode, exemples corrigés et devoir du 13 novembre</span><span class="math-lesson-open">Lire la leçon →</span></button>':'')+
+ (g===GROUPS[2]?'<button type="button" class="math-lesson-entry" data-math-study="TIM_FACTORISATION_BIS"><strong>Factoriser une expression littérale · 6 et 9 novembre</strong><span class="math-lesson-description">Méthode expliquée et exemples corrigés</span><span class="math-lesson-open">Lire la leçon →</span></button>':'')+
+ (g===GROUPS[3]?'<button type="button" class="math-lesson-entry" data-math-study="TIM_RECIPROQUE_THALES_BIS"><strong>La réciproque de Thalès · 12 novembre</strong><span class="math-lesson-description">Leçon BIS, dessin, méthode, exemples corrigés et devoir du 13 novembre</span><span class="math-lesson-open">Lire la leçon →</span></button>':'')+
  '</div>',home);
  wire();
 }
@@ -237,18 +331,13 @@ function listPage(id,title,rows,kind){
  wire();
 }
 function viewEnt(id){
- const g=groupOfId(id);
- listPage(id,'Leçons ENT — '+g.name,entFor(g),'original');
- if(window.TIM_INLINE_ENT_DOCUMENTS?.mount){
-  const panel=document.createElement('section');panel.className='math-inline-ent-list';
-  panel.style.cssText='padding:12px;margin:12px 0;border-radius:12px;border:1px solid #c1d2e5;background:#eef5fd;color:#25415e';
-  const host=root.querySelector('.spx.math-path');
-  if(host)host.insertBefore(panel,host.children[2]||null);
-  window.TIM_INLINE_ENT_DOCUMENTS.mount(panel,entFor(g).map(e=>e.id),{
-   title:'PDF et schémas originaux — toutes les pages dans le cours',limit:30,auto:true
-  }).catch(e=>{panel.textContent='Document privé indisponible : '+String(e.message||e);});
- }
+ const g=studyGroup(id);
+ selected=id;group=g;
+ draw(header('Séances ENT du chapitre — '+g.name,'Liste des séances disponibles, sans association précise imposée à cette fiche.')+back('Retour à la leçon')+
+ '<section class="spx-panel">'+entFor(g).map(x=>'<button class="spx-row" type="button" data-math-open-original="'+esc(x.id)+'"><span class="spx-chip">▤</span><span><strong>'+esc(x.title)+'</strong><small>'+esc(x.date||x.summary||'Document du professeur')+'</small></span></button>').join('')+'</section>',()=>openStudy(id));
+ wire();studyNav(id,'ent');
 }
+
 function viewEntExercises(id){
  const g=groupOfId(id);
  listPage(id,'Exercices ENT du chapitre — '+g.name,exFor(g),'exercise');
@@ -301,44 +390,10 @@ function viewMathMethod(id){
 }
 function viewBis(id){
  selected=id;group=groupOfId(id);const x=lesson(id);if(!x)return;
- const g=group,hasEnt=entFor(g).length>0,hasEntEx=exFor(g).length>0;
- draw(header(cleanTitle(x.title),'Parcours conseillé : document ENT, méthode simplifiée, exemple, exercice puis correction expliquée.')+
- back('Retour à toutes les leçons')+
- '<article class="spx-panel math-reading-lesson">'+blocks(x,'bis')+'</article>'+
- '<div class="math-reading-actions"><h3>Étape 3 · Je m’exerce après avoir compris la leçon</h3>'+
- btn('data-math-help',id,'Je n’ai pas compris')+
- btn('data-math-train',id,'Faire les 10 questions')+
- '</div>'+
- (hasEnt||hasEntEx||id==='MBIS13'?'<details class="math-reading-docs"><summary>Documents et exercices du professeur (ENT)</summary>'+
- (hasEnt?btn('data-math-ent',id,'Voir les cours du professeur'):'')+
- (hasEntEx?btn('data-math-ex',id,'Voir les exercices du professeur'):'')+
- (id==='MBIS13'?btn('data-math-programs',id,'Fiche originale : programmes A et B'):'')+
- '</details>':''),
- home);
- wire();
- // Les PDF originaux disponibles restent sur cette page, avant la leçon BIS.
- // Le lecteur reçoit les références du chapitre dès l'ouverture de la leçon ; les pages se dessinent au défilement.
- const article=root.querySelector('.math-reading-lesson');
- if(article){
-  const guide=document.createElement('p');
-  guide.className='math-bis-study-step';
-  guide.textContent='Étape 2 · Je comprends la règle, je suis la méthode et je lis les exemples corrigés.';
-  guide.style.cssText='font-weight:800;color:#294a75;line-height:1.55;margin:5px 0 15px';
-  article.prepend(guide);
- }
- if(article&&window.TIM_INLINE_ENT_DOCUMENTS?.mount){
-  const ids=entFor(g).map(e=>String(e.id||'')).filter(Boolean);
-  if(ids.length){
-   const slot=document.createElement('section');
-   slot.className='math-inline-ent-sources';
-   slot.style.cssText='padding:12px;margin:16px 0;border:1px solid #bdd0e2;border-radius:12px;background:#edf5fd;color:#223c59';
-   article.prepend(slot);
-   window.TIM_INLINE_ENT_DOCUMENTS.mount(slot,ids,{
-    title:'Étape 1 · Documents originaux du chapitre '+g.name+' — affichés sans clic',
-    limit:30,auto:true
-   }).catch(err=>{slot.textContent='Lecture des PDF indisponible : '+String(err.message||err);});
-  }
- }
+ draw(header(cleanTitle(x.title),'Explication, méthode et exemples de cette leçon.')+
+ back('Retour aux leçons')+
+ '<article class="spx-panel math-reading-lesson">'+blocks(x,'bis')+'</article>',()=>category(groupOfId(id)));
+ wire();studyNav(id,'bis');
 }
 
 /* Aides courtes et différentes de la leçon, écrites pour chaque notion. */
@@ -380,8 +435,8 @@ function viewHelp(id){
   '<details><summary>L’erreur à éviter</summary><p>'+esc(tip?.body||'Vérifie les signes et les étapes du calcul.')+'</p></details>'+
   '</article>'+
   '<div class="math-reading-actions">'+btn('data-math-bis',id,'Revenir à la leçon complète')+'</div>',
-  ()=>viewBis(id));
- wire();
+  ()=>category(groupOfId(id)));
+ wire();studyNav(id,'help');
 }
 
 async function refreshProgress(){
@@ -443,9 +498,9 @@ function insertTrainingFigures(panels,questions,context){
  const completed=grades.attempts.find(a=>a.id===testId);
  if(completed){resultPage(completed);return;}
  draw(header('Exercice : '+cleanTitle(x.title),'10 questions. Une seule réponse à choisir chaque fois.')+
- back('Retour aux leçons')+
+ back('Retour à la leçon')+
  '<p class="math-quiz-brief">Lis la question, choisis ta réponse et avance. La note et les explications arrivent à la fin.</p>'+
- '<section class="spx-panel" id="math-quiz"><p>Chargement de l’exercice…</p></section>',()=>category(group));
+ '<section class="spx-panel" id="math-quiz"><p>Chargement de l’exercice…</p></section>',()=>openStudy(id,'exercises','evaluation'));
  wire();
  if(window.__TIM_GUEST){return window.TIM_GUEST_QUESTIONS(testId,root.querySelector('#math-quiz'));}
  const holder=root.querySelector('#math-quiz');
