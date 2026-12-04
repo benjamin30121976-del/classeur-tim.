@@ -263,7 +263,7 @@ function buildLesson(id){
  layout.append(sheet);
 
  // Exactement les cinq accès de la page Espagnol.
- const menu=E('nav','spx-quick-links tim-es-quick-links');
+ const menu=E('nav','spx-quick-links tim-es-quick-links tim-lesson-tabs');
  menu.setAttribute('aria-label','Cours et exercices de cette leçon');
  const original=E('details','tim-es-ent-original');original.hidden=true;
  const origSum=E('summary','','Cours original du professeur');
