@@ -81,7 +81,16 @@ function tabbedCourse(course,bis,pack){
  let selected='';
  function openTab(tab){
   selected=tab;body.replaceChildren();
-  for(const b of tabs.children){const on=b.dataset.tab===tab;b.style.background=on?'#d8fc67':'#34415e';b.style.color=on?'#152039':'#fff';}
+  for(const b of tabs.children){const on=b.dataset.tab===(['exercises','entex','train','free'].includes(tab)?'exercises':tab);b.style.background=on?'#d8fc67':'#34415e';b.style.color=on?'#152039':'#fff';}
+  if(['exercises','entex','train','free'].includes(tab)){
+   const sub=E('div');sub.style.cssText='display:grid;gap:8px;margin:0 0 16px';
+   for(const [key,label] of [['entex','Exercices du professeur'],['train','Évaluation de la leçon'],['free','Entraînement libre']]){
+    const b=button(label,()=>openTab(key));b.setAttribute('aria-pressed',String(tab===key));sub.append(b);
+   }
+   body.append(sub);
+   if(tab==='exercises')return;
+   if(tab==='free'){add(body,'p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche. Les évaluations conservent leurs règles.');return;}
+  }
   if(tab==='ent'){
    add(body,'h3','1 · Leçon ENT du professeur');
    add(body,'p','Séance '+short(course.date)+' · Référence ENT '+course.entId,'subtle');
@@ -144,7 +153,7 @@ function tabbedCourse(course,bis,pack){
    }
   }
  }
- for(const [tag,label] of [['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['entex','Exercices ENT'],['train','Entraînement']]){
+ for(const [tag,label] of [['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']]){
   const b=button(label,()=>openTab(tag));b.dataset.tab=tag;tabs.append(b);
  }
  details.addEventListener('toggle',()=>{if(details.open&&!selected)openTab('ent');});
