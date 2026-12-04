@@ -61,9 +61,9 @@ function open(ex,ctx={}){
  if(!host||!index)return;
  index.classList.add('hide');host.classList.add('active');
  const parent=Boolean(window.__TIM_PARENT),guest=Boolean(window.__TIM_GUEST),serviceReadOnly=Boolean(window.__TIM_READONLY_FALLBACK);
- const old=ctx.old||null,questions=ex.questions||[];
+ const old=guest?null:(ctx.old||null),questions=ex.questions||[];
  let preview=null;
- const stored=read()[ex.id]||{},state={
+ const stored=guest?{}:(read()[ex.id]||{}),state={
   answers:Array.from({length:questions.length},(_,i)=>String(stored.answers?.[i]||'')),
   translated:Array.from({length:questions.length},(_,i)=>stored.translated?.[i]===true),
   baseline:stored.baseline||null,stage:old?'result':(guest||serviceReadOnly?'quiz':'intro'),page:0,
@@ -147,7 +147,7 @@ function open(ex,ctx={}){
   state.stage='quiz';clear();head();
   const progress=E('section',undefined,'mix-progress');
   progress.append(E('strong','Question '+(state.page+1)+' / '+questions.length),
-   E('span',countAnswered()+' réponse(s) complétée(s)'));
+   E('span',guest?'Lecture seule':countAnswered()+' réponse(s) complétée(s)'));
   const track=E('div',undefined,'mix-track'),fill=E('div',undefined,'mix-track-fill');
   fill.style.width=(100*(state.page+1)/questions.length)+'%';track.append(fill);progress.append(track);
   host.append(progress);
@@ -168,12 +168,13 @@ function open(ex,ctx={}){
   const nav=E('div',undefined,'mix-nav');
   const previous=btn('← Précédente',()=>{state.page=Math.max(0,state.page-1);showQuiz();},'mix-btn');
   previous.disabled=state.page===0;nav.append(previous);
-  nav.append(btn(state.page===questions.length-1?'Relire ma copie':'Suivante →',()=>{
-   if(state.page<questions.length-1){state.page++;showQuiz();}else showReview();
+  nav.append(btn(state.page===questions.length-1?(guest?'Retour aux défis':'Relire ma copie'):'Suivante →',()=>{
+   if(state.page<questions.length-1){state.page++;showQuiz();}else if(guest)back();else showReview();
   },'mix-btn mix-primary'));
   host.append(nav);focus();
  }
  function showReview(){
+  if(guest){back();return;}
   state.stage='review';
   if(state.baseline===null){state.baseline=state.answers.slice();persist();}
   clear();head();
