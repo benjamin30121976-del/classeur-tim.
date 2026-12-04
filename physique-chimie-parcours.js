@@ -408,7 +408,7 @@ function render(container,options={}){
   label.style.cssText='display:block;cursor:pointer;font-weight:850;line-height:1.55;padding:17px 14px;color:#263a83;font-size:17px;overflow-wrap:anywhere';
   const inner=E('div','tim-es-card-inner');inner.style.cssText='padding:0 13px 18px';
   card.append(label,inner);
-  card.addEventListener('toggle',()=>{if(card.open&&activeId!==id)showCard(id,false);});
+  card.addEventListener('toggle',()=>{if(card.open&&activeId!==id)showCard(id,false);else if(!card.open&&activeId===id)showList();});
   cards.push(card);root.append(card);
  }
  const results=E('details','tim-es-results');
