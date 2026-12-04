@@ -53,7 +53,7 @@ jobs:
                       let action;try{action=req.postDataJSON().action}catch{}
                       return serverReads.has(action)?route.continue():route.abort();
                     }
-                    if(url.hostname==='identitytoolkit.googleapis.com'&&url.pathname.endsWith(':signInWithPassword'))return route.continue();
+                    if(url.hostname==='identitytoolkit.googleapis.com'&&/accounts:(signInWithPassword|lookup)$/.test(url.pathname))return route.continue();
                     if(url.hostname==='securetoken.googleapis.com'&&url.pathname==='/v1/token')return route.continue();
                     if(url.hostname==='firestore.googleapis.com'&&(/Listen\/channel$|documents:(batchGet|runQuery)$/.test(url.pathname)))return route.continue();
                     return route.abort();
