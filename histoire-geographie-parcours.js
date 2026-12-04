@@ -174,12 +174,12 @@ function renderEmc(root,opts={}){
    ['Cours ENT',()=>openCourses(chapter),'ent'],
    ['Leçon BIS',()=>openBis(chapter),'bis'],
    ['Je n’ai pas compris',()=>openHelp(chapter),'help'],
-   ['Exercices ENT',()=>openEntTasks(chapter),'entex'],
-   ['Entraînement',()=>openTraining(chapter),'train']
+   ['Entraînement / Exercices',()=>openExerciseHub(chapter),'exercises']
   ];
   for(const [label,action,key] of links){
-   const el=button(label,action,'spx-button subtle'+(key===selected?' emc-active':''));
-   if(key===selected)el.setAttribute('aria-current','page');
+   const active=key===selected||(key==='exercises'&&['entex','train','free'].includes(selected));
+   const el=button(label,action,'spx-button subtle'+(active?' emc-active':''));
+   if(active)el.setAttribute('aria-current','page');
    line.append(el);
   }
   where.append(line);
@@ -252,32 +252,18 @@ function renderEmc(root,opts={}){
   }
  }
  function openCourse(ch,c){
-  const view=frame('Cours ENT · '+fr(c.date),c.title,()=>openCourses(ch),'Tous les cours ENT du chapitre');
-  nav(view,ch,'ent');
-  const p=panel(view,'Séance du professeur','SOURCE ENT · '+fr(c.date));
-  add(p,'p','Référence ENT : '+c.entId);
-  if(c.originalText){add(p,'h4','Texte original relevé');add(p,'p',c.originalText);}
-  else if(c.summary){add(p,'p','Le texte complet de cette séance n’a pas été retrouvé. Le titre et les consignes ci-dessous proviennent de l’ENT.','lesson-caution');add(p,'p',c.summary);}
-  else add(p,'p','Seule la date de la séance a été relevée dans l’ENT. Aucun texte de cours n’est inventé.');
-  const tasks=homeworkForCourse(c,pack);
-  if(tasks.length){
-   const due=panel(view,'Devoirs liés à cette séance','DATE DE REMISE ≠ DATE DU COURS');
-   for(const h of tasks){
-    const line=make('div',undefined,'emc-task');
-    add(line,'h4',h.title+' · Pour le '+fr(h.due));
-    if(h.content)add(line,'p',h.content);
-    if(h.originalText){add(line,'h4','Texte original ENT');add(line,'p',h.originalText);}
-    due.append(line);
-   }
-  }
-  const attachments=(pack.attachments||[]).filter(d=>d.target===c.id);
-  if(attachments.length){
-   const docs=panel(view,'Pièces jointes du professeur');
-   const slot=make('div');docs.append(slot);
-   window.TIM_HG_DOCUMENTS?.render(c.id,slot);
-  }
-  view.append(button('Lire la leçon BIS expliquée',()=>openBis(ch),'spx-button'));
+  const view=frame(c.title,'Séance ENT · '+fr(c.date),()=>openChapter(ch),'Retour aux leçons du chapitre');
+  const item=session(c,onlyBis(ch),pack);
+  view.append(item.details);item.details.open=true;item.openTab('ent');
  }
+ function openExerciseHub(ch,free=false){
+  const view=frame('Entraînement / Exercices',ch.replace(' (EMC)',''),()=>openChapter(ch),'Retour au chapitre');
+  nav(view,ch,'exercises');
+  const p=panel(view,'Choisis le type d’exercice');
+  p.append(button('Exercices du professeur',()=>openEntTasks(ch)),button('Évaluation de la leçon',()=>openTraining(ch)),button('Entraînement libre',()=>openExerciseHub(ch,true)));
+  if(free)add(p,'p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche.');
+ }
+
  function openBis(ch){
   const bis=onlyBis(ch);
   const view=frame('Leçon BIS · '+ch.replace(' (EMC)',''),'Explications simplifiées, schéma et exemples guidés.',()=>openChapter(ch),'Retour au chapitre');
