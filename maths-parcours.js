@@ -185,7 +185,7 @@ function studyNav(id,active){
  for(const [key,label] of items){const b=document.createElement('button');b.type='button';b.className='spx-button subtle';b.textContent=label;b.setAttribute('aria-pressed',String(active===key));if(active===key){b.style.background='#245ba5';b.style.color='#fff';}b.onclick=()=>openStudy(id,key);nav.append(b);}
  host.after(nav);
 }
-function openStudy(id,tab='ent',sub='menu'){
+function openStudy(id,tab='ent',sub='menu',sourceId=null){
  if(!lesson(id)&&!['TIM_FACTORISATION_BIS','TIM_RECIPROQUE_THALES_BIS'].includes(id))return;
  selected=id;group=studyGroup(id);
  if(tab==='bis'||tab==='help'){
@@ -213,11 +213,17 @@ function openStudy(id,tab='ent',sub='menu'){
  if(tab==='ent'){
   add('h3','Cours ENT du professeur');
   if(!rows.length){add('p','Aucune séance précise n’est rattachée à cette fiche BIS dans les références disponibles. Les cours du chapitre restent consultables.');action('Voir les séances ENT du chapitre',()=>viewEnt(id));return;}
-  for(const row of rows){
+  const current=rows.find(r=>r.id===sourceId)||rows[0];
+  if(rows.length>1){
+   const label=add('label','Séance du professeur');const picker=document.createElement('select');picker.style.cssText='display:block;width:100%;margin:7px 0 14px;padding:10px';
+   for(const r of rows){const option=document.createElement('option');option.value=r.id;option.textContent=r.date+' — '+r.title;picker.append(option);}
+   picker.value=current.id;picker.onchange=()=>openStudy(id,'ent','menu',picker.value);label.append(picker);
+  }
+  for(const row of [current]){
    const article=document.createElement('article');article.className='math-reading-section';content.append(article);add('h4',row.title,article);
    if(row.teacher){add('p',row.teacher,article);add('p',row.work,article);add('p',row.source+'. '+row.note,article);}
    else{
-    add('p',row.summary,article);
+    if(!row.blocks?.length)add('p',row.summary,article);
     if(options.renderBlock)for(const b of row.blocks||[])article.append(options.renderBlock(b));
     if(options.mountAttachments)article.append(options.mountAttachments(row.id));
     if(options.renderFigures)options.renderFigures(article,row.id);
@@ -225,7 +231,7 @@ function openStudy(id,tab='ent',sub='menu'){
    }
   }
   if(id==='TIM_RECIPROQUE_THALES_BIS'){
-   const prior=document.createElement('section');prior.dataset.timThalesOriginalPdf='';content.append(prior);mountTimThalesSource();
+   const details=document.createElement('details');const heading=document.createElement('summary');heading.textContent='Support antérieur du professeur — 9 octobre';details.append(heading);const prior=document.createElement('section');prior.dataset.timThalesOriginalPdf='';details.append(prior);content.append(details);details.addEventListener('toggle',()=>{if(details.open&&!prior.childElementCount)mountTimThalesSource();});
   }
   return;
  }
