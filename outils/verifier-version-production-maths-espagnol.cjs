@@ -19,10 +19,10 @@ const expected={
  'physique-chimie-parcours.js':['tim-lesson-tabs','Entraînement / Exercices'],
  'tim-inline-ent-documents.js':['TIM_INLINE_ENT_DOCUMENTS']
 };
-async function fetchWithTimeout(path){
+async function fetchWithTimeout(path,init={}){
  const control=new AbortController(),timer=setTimeout(()=>control.abort(),18000);
  try{
-  const response=await fetch(new URL(path,base),{signal:control.signal,redirect:'follow',cache:'no-store'});
+  const response=await fetch(new URL(path,base),{...init,signal:control.signal,redirect:'follow',cache:'no-store'});
   if(!response.ok)throw Error(path+' : HTTP '+response.status);
   return await response.text();
  }finally{clearTimeout(timer);}
@@ -46,7 +46,19 @@ async function audit(){
   const path=pathFromHtml(html,name),body=await fetchWithTimeout(path);
   for(const signature of signals)if(!body.includes(signature))
    throw Error(name+' : fonction attendue absente : '+signature.slice(0,45));
+  if(name==='maths-free-practice.js'){
+   const sandbox={window:{}};require('node:vm').runInNewContext(body,sandbox,{timeout:1000});
+   const free=sandbox.window.TIM_MATH_FREE;
+   if(free.ids.length!==25||free.ids.some(id=>free.build(id,34).length!==10||new Set(free.build(id,34).map(q=>q.prompt)).size!==10||JSON.stringify(free.build(id,34))===JSON.stringify(free.build(id,35))))throw Error('Entraînements libres incomplets');
+  }
   results[name]={version:path.split('?v=')[1]||'sans-version',checked:signals.length};
+ }
+ // Lecture publique de deux évaluations existantes, sans tentative ni écriture.
+ for(const id of ['MT01','MT15']){
+  const json=JSON.parse(await fetchWithTimeout('./api/tim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'guestLessonQuestions',payload:{id}})}));
+  const task=json.data?.task;
+  if(task?.questions?.length!==10||task.questions.some(q=>!q.prompt||q.choices?.length!==4||Object.keys(q).some(k=>/^(right|correctIndex|expected|answer|solution|explanation|correction)$/i.test(k))))throw Error('Évaluation publique indisponible ou incomplète : '+id);
+  console.log('EVALUATION LECTURE SEULE '+id+' : dix questions sans corrigé');
  }
  const state=JSON.parse(await fetchWithTimeout('./api/status'));
  for(const [key,val] of [['mathEntInteractive',true],['mathEntOriginalTasks',2],['spanishParentPreview',true]]){
