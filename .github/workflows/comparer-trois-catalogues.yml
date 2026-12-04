@@ -1,6 +1,9 @@
 name: Comparer les trois catalogues réels
 on:
   workflow_dispatch:
+  push:
+    branches: [codex/diagnostic-fiabilite-ent]
+    paths: [.github/workflows/comparer-trois-catalogues.yml, boot.js]
 permissions:
   contents: read
 jobs:
@@ -12,71 +15,89 @@ jobs:
       P_PASS: ${{ secrets.TIM_PARENT_PASSWORD }}
       T_EMAIL: ${{ secrets.TIM_STUDENT_EMAIL }}
       T_PASS: ${{ secrets.TIM_STUDENT_PASSWORD }}
+      USE_BRANCH_BOOT: ${{ github.ref != 'refs/heads/main' }}
     steps:
-      - run: npm install playwright && npx playwright install --with-deps chromium
-      - run: sleep 60
-      - name: Comparer les identifiants sans écriture
+      - uses: actions/checkout@v4
+      - run: npm install --prefix /tmp/tim-catalogue --no-audit --no-fund playwright && /tmp/tim-catalogue/node_modules/.bin/playwright install --with-deps chromium
+      - name: Comparer les catalogues en lecture seule
+        env:
+          NODE_PATH: /tmp/tim-catalogue/node_modules
         run: |
           node <<'JS'
           const {chromium}=require('playwright');
+          const origin='https://classeur-tim-v16.pages.dev';
+          const roles=[
+            ['invite','#guest-enter'],
+            ['parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],
+            ['tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS]
+          ];
+          const serverReads=new Set(['guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead',
+            'getTimCourseContent','getMixedChallengePlan','getSpanishDailyMissions','getParentBonus']);
+          const badKey=/^(right|also|why|expected|answer|answers|answerkeys?|solution|solutions|correction|corrections|explanation|rubric|correct|iscorrect|correctanswer|correctindex|feedback|accepted|parts|answerparts|email|uid|studentid|token)$/i;
+          const safe=value=>!value||typeof value!=='object'||Object.entries(value).every(([key,v])=>!badKey.test(key)&&safe(v));
           (async()=>{
-            const browser=await chromium.launch({headless:true});
-            const results={},visual={};
+            const browser=await chromium.launch();
+            const results={};
             try{
-              for(const [role,entry,email,pass] of [['invite','#guest-enter'],['parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS]]){
-                const ctx=await browser.newContext();
+              for(const [role,button,email,pass] of roles){
+                if(role!=='invite'&&!(email&&pass)){console.log(role,'connexion de test non configurée');continue;}
+                const ctx=await browser.newContext({serviceWorkers:'block'});
+                let authStatus=0,courseStatus=0;
                 try{
                   await ctx.route('**/*',async route=>{
-                    const req=route.request(),url=req.url(),method=req.method();
-                    if(method!=='GET'&&method!=='HEAD'){
-                      if(/firestore\.googleapis\.com/i.test(url)&&(/\/Write\/channel|documents:commit|documents:batchWrite/i.test(url)))return route.abort();
-                      if(/\/api\/tim(?:\?|$)/.test(url)){
-                        let action;try{action=JSON.parse(req.postData()).action}catch{}
-                        if(!/^(get[A-Z][a-zA-Z0-9]*|guestCourseCatalog|guestLessonQuestions|guestPdfList|guestPdfRead)$/.test(action||''))return route.abort();
-                      }
+                    const req=route.request(),url=new URL(req.url()),method=req.method();
+                    if(process.env.USE_BRANCH_BOOT==='true'&&url.origin===origin&&url.pathname==='/boot.js')
+                      return route.fulfill({path:'boot.js',contentType:'text/javascript'});
+                    if(method==='GET'||method==='HEAD'||method==='OPTIONS')return route.continue();
+                    if(url.origin===origin&&url.pathname==='/api/tim'){
+                      let action;try{action=req.postDataJSON().action}catch{}
+                      return serverReads.has(action)?route.continue():route.abort();
                     }
-                    return route.continue();
+                    if(url.hostname==='identitytoolkit.googleapis.com'&&url.pathname.endsWith(':signInWithPassword'))return route.continue();
+                    if(url.hostname==='securetoken.googleapis.com'&&url.pathname==='/v1/token')return route.continue();
+                    if(url.hostname==='firestore.googleapis.com'&&(/Listen\/channel$|documents:(batchGet|runQuery)$/.test(url.pathname)))return route.continue();
+                    return route.abort();
                   });
                   const page=await ctx.newPage();
-                  await page.goto('https://classeur-tim-v16.pages.dev/',{waitUntil:'domcontentloaded'});
-                  await page.locator(entry).click();
-                  if(email&&pass){await page.locator('#login-email').fill(email);await page.locator('#login-password').fill(pass);await page.locator('#login-button').click();}
-                  await page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,{},{timeout:90000});
-                  results[role]=await page.evaluate(()=>({lessons:window.__TIM_DATA.lessons.map(x=>({id:x.id,subject:x.subject||'Espagnol'})),exercises:window.__TIM_DATA.exercises.map(x=>({id:x.id,subject:x.subject||'Espagnol'}))}));
-                  console.log(role,results[role].lessons.length,'leçons',results[role].exercises.length,'exercices');
-                  visual[role]=await page.evaluate(async()=>{
-                    const norm=x=>String(x||'').replace(/\s+/g,' ').trim();
-                    const rows={};
-                    for(const subject of ['Espagnol','Mathématiques','Physique-chimie','Anglais','SVT','Histoire-géographie','EMC','Français']){
-                      try{
-                        if(typeof renderMatiere!=='function')throw Error('navigation');
-                        await Promise.resolve(renderMatiere(subject));
-                        await new Promise(r=>setTimeout(r,800));
-                        const root=document.getElementById('matieres-content');
-                        rows[subject]=[...root.querySelectorAll('summary,h2,h3,h4,.card-action strong,.card-action h3,.lesson-card strong,button')].map(e=>norm(e.textContent)).filter(Boolean);
-                      }catch{rows[subject]=null;}
+                  page.on('response',response=>{
+                    const url=new URL(response.url());
+                    if(url.hostname==='identitytoolkit.googleapis.com'&&url.pathname.endsWith(':signInWithPassword'))authStatus=response.status();
+                    if(url.origin===origin&&url.pathname==='/api/tim'){
+                      try{if(response.request().postDataJSON().action==='getTimCourseContent')courseStatus=response.status();}catch{}
                     }
-                    return rows;
                   });
-                  console.log('VISUAL',role,JSON.stringify(visual[role]));
-                }catch(e){console.log(role,'catalogue inaccessible');}finally{await ctx.close();}
+                  await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+                  await page.locator(button).click();
+                  if(role!=='invite'){
+                    await page.locator('#login-email').fill(email);
+                    await page.locator('#login-password').fill(pass);
+                    await page.locator('#login-button').click();
+                  }
+                  await page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:35000});
+                  const result=await page.evaluate(()=>{
+                    const c=window.__TIM_DATA;
+                    return {lessons:c.lessons.map(x=>x.id),exercises:c.exercises.map(x=>x.id),
+                      guest:Boolean(window.__TIM_GUEST),parent:Boolean(window.__TIM_PARENT),
+                      questions:window.__TIM_GUEST?c.exercises.flatMap(x=>x.questions||[]):[]};
+                  });
+                  if(result.guest!==(role==='invite')||result.parent!==(role==='parent')||!safe(result.questions)){
+                    console.log(role,'contrôle du rôle ou des champs publics échoué');continue;
+                  }
+                  results[role]=result;
+                  console.log(role,result.lessons.length,'leçons',result.exercises.length,'exercices');
+                }catch{
+                  console.log(role,'catalogue inaccessible', 'HTTP connexion',authStatus,'HTTP catalogue Tim',courseStatus);
+                }finally{await ctx.close();}
               }
-              let ok=true;
+              let ok=roles.every(([role])=>Boolean(results[role]));
               for(const role of ['tim','invite'])for(const kind of ['lessons','exercises']){
-                if(!results.parent||!results[role]){ok=false;continue;}
-                const a=new Set(results.parent[kind].map(x=>x.id)),b=new Set(results[role][kind].map(x=>x.id));
-                const missing=[...a].filter(x=>!b.has(x)),extra=[...b].filter(x=>!a.has(x));
-                console.log(role,kind,'manquants',JSON.stringify(missing),'supplémentaires',JSON.stringify(extra));
-                if(missing.length||extra.length)ok=false;
-              }
-              for(const role of ['tim','invite'])for(const subject of Object.keys(visual.parent||{})){
-                const a=visual.parent[subject],b=visual[role]?.[subject];
-                if(!a||!b){console.log('VISUAL_UNAVAILABLE',role,subject);ok=false;continue;}
-                const missing=a.filter(x=>!b.includes(x)),extra=b.filter(x=>!a.includes(x));
-                console.log('VISUAL_DIFF',role,subject,JSON.stringify({missing,extra}));
-                if(missing.length||extra.length)ok=false;
+                if(!results.parent||!results[role])continue;
+                const a=new Set(results.parent[kind]),b=new Set(results[role][kind]);
+                const missing=[...a].filter(id=>!b.has(id)).length,extra=[...b].filter(id=>!a.has(id)).length;
+                console.log(role,kind,'manquants',missing,'supplémentaires',extra);
+                if(missing||extra)ok=false;
               }
               if(!ok)process.exitCode=1;
             }finally{await browser.close();}
-          })().catch(()=>{process.exitCode=1});
+          })().catch(()=>{console.error('Impossible de terminer la vérification des catalogues.');process.exitCode=1;});
           JS

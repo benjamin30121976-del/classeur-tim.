@@ -653,6 +653,7 @@ async function startSession(user){
   try{serverAdditions=await parentOpenStep('Leçons et exercices ajoutés',loadCourseAdditions);}
   catch(e){message('Les cours et exercices complets ne peuvent pas être chargés. Réessaie dans quelques instants.');return;}
  }
+ const missionSource=content;
  const missionInput=window.TIM_SPANISH_ENT_EXACT?{...missionSource,exercises:missionSource.exercises.filter(e=>!String(e.subject||'').toLowerCase().includes('espagnol'))}:missionSource;
  const missionPlan=setupMissions(missionInput,new Date(),window.TIM_SPANISH_EDU);
  // Défis : cinq matières dès le 16 novembre, six avec histoire-géographie dès le 23, sept avec français dès le 30 sans modifier les défis précédents.
