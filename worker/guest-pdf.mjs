@@ -6,9 +6,11 @@ const maxChunks=Math.ceil(maxBytes/(300*1024));
 const targetId=/^[A-Za-z][A-Za-z0-9_-]{1,35}$/;
 const attachmentId=/^[A-Za-z0-9]{20}$/;
 
+// La leçon L05 conserve la copie manuscrite de l’élève et ses corrections.
 function available(item){
  return item?.guestVisible!==false&&item?.ready===true&&item.mime===mime&&
   ['lesson','exercise'].includes(item.targetKind)&&typeof item.targetId==='string'&&targetId.test(item.targetId)&&
+  !(item.targetKind==='lesson'&&item.targetId==='L05')&&
   Number.isInteger(item.size)&&item.size>0&&item.size<=maxBytes&&
   Number.isInteger(item.chunkCount)&&item.chunkCount>0&&item.chunkCount<=maxChunks&&
   typeof item.sha256==='string'&&/^[a-f0-9]{64}$/.test(item.sha256);

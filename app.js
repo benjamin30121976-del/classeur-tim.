@@ -1450,7 +1450,7 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
       const close=button('Fermer l’aperçu',()=>{disposePdf();URL.revokeObjectURL(url);clear(preview);},'plain');preview.append(close);
      }catch(e){preview.textContent='Ouverture impossible : '+(e.message||e);}finally{open.disabled=false;}
     },'plain');controls.append(open);
-    if(window.__TIM_PARENT&&api.setGuestVisibility&&item.mime==='application/pdf'){
+    if(window.__TIM_PARENT&&api.setGuestVisibility&&item.mime==='application/pdf'&&!(targetKind==='lesson'&&targetId==='L05')){
      const visible=item.guestVisible!==false;
      const share=button(visible?'Retirer de la visite':'Partager avec les invités',async()=>{
       if(!visible&&!confirm('Rendre ce PDF accessible à toute personne qui visite le site ? Vérifie qu’il ne contient ni données personnelles ni corrigés.'))return;

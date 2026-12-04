@@ -41,3 +41,8 @@ test('Guest cannot download corrupted PDF chunks',async()=>{
   ?{attachmentId:id,index:0,bytes:Buffer.from('%PDF-1.7\n%%EOF').toString('base64')}:meta};
  await assert.rejects(readGuestPdf(corrupted,{id}),{status:502});
 });
+
+test('Guest cannot download a PDF from the personal-copy lesson',async()=>{
+ const personal={get:async()=>({...meta,targetId:'L05'})};
+ await assert.rejects(readGuestPdf(personal,{id}),{status:404});
+});

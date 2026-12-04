@@ -18,4 +18,4 @@ Utiliser le superviseur Android dédié en lecture seule sur l’ENT. Ne pas uti
 
 ## PDF visibles en visite
 
-Les PDF pédagogiques sont visibles en mode Invité par défaut, y compris les PDF déjà rattachés à des leçons ou exercices. Vérifier avant l’ajout que chaque PDF est adapté à la visite. Le Parent peut utiliser « Retirer de la visite » pour exclure un document. Tester l’ouverture en visite et vérifier qu’un PDF exclu, incomplet ou corrompu reste inaccessible. Tim et le Parent lisent les fichiers via Firestore.
+Les PDF pédagogiques sont visibles en mode Invité par défaut, y compris les PDF déjà rattachés à des leçons ou exercices. Vérifier avant l’ajout que chaque PDF est adapté à la visite. Les documents du cours L05, qui accueille la copie personnelle de Tim, sont réservés aux comptes familiaux. Le Parent peut utiliser « Retirer de la visite » pour exclure un document. Tester l’ouverture en visite et vérifier qu’un PDF exclu, incomplet ou corrompu reste inaccessible. Tim et le Parent lisent les fichiers via Firestore.

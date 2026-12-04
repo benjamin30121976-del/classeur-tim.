@@ -2,8 +2,8 @@ name: Comparer les trois catalogues réels
 on:
   workflow_dispatch:
   push:
-    branches: [codex/diagnostic-fiabilite-ent]
-    paths: [.github/workflows/comparer-trois-catalogues.yml, boot.js]
+    branches: [main, codex/diagnostic-fiabilite-ent]
+    paths: [.github/workflows/comparer-trois-catalogues.yml, boot.js, worker/guest-pdf.mjs]
 permissions:
   contents: read
 jobs:
@@ -40,6 +40,16 @@ jobs:
             const results={},pdfs={};
             const {listGuestPdfs,readGuestPdf}=await import('./worker/guest-pdf.mjs');
             try{
+              const live=process.env.USE_BRANCH_BOOT!=='true';
+              if(live){
+                let ready=false;
+                for(let attempt=0;attempt<30;attempt++){
+                  const response=await fetch(origin+'/boot.js?v=pdf-invites-v1',{cache:'no-store'});
+                  if(response.ok&&(await response.text()).includes('const missionSource=content;')){ready=true;break;}
+                  await new Promise(resolve=>setTimeout(resolve,7000));
+                }
+                if(!ready)throw Error('Déploiement attendu indisponible');
+              }
               for(const [role,button,email,pass] of roles){
                 if(role!=='invite'&&!(email&&pass)){console.log(role,'connexion de test non configurée');continue;}
                 const ctx=await browser.newContext({serviceWorkers:'block'});
@@ -69,6 +79,7 @@ jobs:
                   });
                   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
                   await page.locator(button).click();
+                  if(role==='invite'&&live){visitPage=page;visitContext=ctx;}
                   if(role!=='invite'){
                     await page.locator('#login-email').fill(email);
                     await page.locator('#login-password').fill(pass);
@@ -129,7 +140,7 @@ jobs:
                   }
                 }catch{
                   console.log(role,'catalogue inaccessible', 'HTTP connexion',authStatus,'HTTP catalogue Tim',courseStatus);
-                }finally{await ctx.close();}
+                }finally{if(ctx!==visitContext)await ctx.close();}
               }
               let ok=roles.every(([role])=>Boolean(results[role]));
               for(const role of ['tim','invite'])for(const kind of ['lessons','exercises']){
@@ -153,15 +164,47 @@ jobs:
                   const [kind,id]=target.split('/');
                   for(const file of await listGuestPdfs(db,{kind,id}))invited.push(identity({...file,targetKind:kind,targetId:id}));
                 }
+                const expected=new Set(pdfs.parent.files.filter(f=>f.guestVisible!==false&&!(f.targetKind==='lesson'&&f.targetId==='L05')).map(identity));
                 const visit=new Set(invited);
-                const guestDiff=[...a].filter(x=>!visit.has(x)).length+[...visit].filter(x=>!a.has(x)).length;
+                const guestDiff=[...expected].filter(x=>!visit.has(x)).length+[...visit].filter(x=>!expected.has(x)).length;
+                if(live&&visitPage){
+                  const samples=pdfs.parent.sample.filter(x=>!x.failed).map(x=>x.id);
+                  const checked=await visitPage.evaluate(async({targets,samples})=>{
+                    const api=window.__TIM_BRIDGE.attachments;
+                    const keys=[],files=[];
+                    for(const target of targets){
+                      const [kind,id]=target.split('/');
+                      for(const file of await api.list(kind,id)){
+                        keys.push(JSON.stringify([file.id,file.sha256,kind,id]));
+                        if(samples.includes(file.id))files.push(file);
+                      }
+                    }
+                    const lib=window.pdfjsLib;
+                    lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.2.146/build/pdf.worker.min.js';
+                    for(const file of files){
+                      const blob=await api.read(file);
+                      const task=lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false});
+                      const pdf=await task.promise,page=await pdf.getPage(1),viewport=page.getViewport({scale:0.6});
+                      const canvas=document.createElement('canvas');
+                      canvas.width=viewport.width;canvas.height=viewport.height;document.body.append(canvas);
+                      try{await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;}
+                      finally{canvas.remove();await task.destroy();}
+                    }
+                    return {keys,opened:files.length};
+                  },{targets:[...targets],samples});
+                  const actual=new Set(checked.keys);
+                  const diff=[...expected].filter(x=>!actual.has(x)).length+[...actual].filter(x=>!expected.has(x)).length;
+                  console.log('PDF site en ligne Invité',actual.size,'écarts',diff,'ouverts et rendus',checked.opened);
+                  if(diff||!checked.opened)ok=false;
+                }else if(live)ok=false;
                 let verified=0;
-                for(const {id} of pdfs.parent.sample.filter(x=>!x.failed)){
+                const publicSamples=pdfs.parent.sample.filter(x=>!x.failed&&pdfs.parent.files.some(f=>f.id===x.id&&expected.has(identity(f))));
+                for(const {id} of publicSamples){
                   const response=await readGuestPdf(db,{id});
                   if(response.headers.get('Content-Type')==='application/pdf'&&(await response.arrayBuffer()).byteLength===docs.get('attachments/'+id).size)verified++;
                 }
                 console.log('PDF écarts Tim/Parent',familyDiff,'écarts Invité simulé/Parent',guestDiff,'PDF réels reconstruits pour Invité',verified);
-                if(!a.size||familyDiff||guestDiff||!verified||verified!==pdfs.parent.sample.length||pdfs.tim.sample.some(x=>x.failed))ok=false;
+                if(!a.size||familyDiff||guestDiff||!verified||verified!==publicSamples.length||pdfs.parent.sample.some(x=>x.failed)||pdfs.tim.sample.some(x=>x.failed))ok=false;
               }else ok=false;
               if(!ok)process.exitCode=1;
             }finally{await browser.close();}
