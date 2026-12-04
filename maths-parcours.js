@@ -386,7 +386,12 @@ function blocks(lesson,mode){
  const content=(lesson?.blocks||[]).filter(b=>!/^Question d[’']entraînement\s*[12]$/iu.test(b.h||'')&&(mode==='bis'||['Comprendre','Méthode étape par étape','Exemples corrigés','Erreur fréquente','Objectif'].includes(b.h)));
  return content.map(b=>{
   if(b.kind==='svg'&&typeof b.svg==='string'){
-   const svg=b.svg.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/\son[a-z]+\s*=\s*(["']).*?\1/gi,'');
+   // Les anciennes copies Firebase peuvent conserver le dessin antérieur.
+   // Remplacer uniquement le dessin connu, pas le texte, ni une révision du professeur.
+   const known=window.TIM_MATHS_BIS_PACK?.lessons?.find(x=>x.id===lesson.id)?.blocks?.find(x=>x.kind==='svg'&&x.h===b.h);
+   const legacy=/points="130,238 130,56 430,238"|x1="247" y1="130" x2="449" y2="130"|points="190,57 190,252 470,252"/.test(b.svg);
+   const source=known&&legacy?known.svg:b.svg;
+   const svg=source.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/\son[a-z]+\s*=\s*(["']).*?\1/gi,'');
    return '<section class="math-reading-section"><h3>'+esc(b.h||'Schéma')+'</h3><div class="math-diagram">'+svg+'</div></section>';
   }
   if(b.kind==='bullets')return '<section class="math-reading-section"><h3>'+esc(b.h||'Méthode')+'</h3><ol>'+((b.items||[]).map(x=>'<li>'+esc(x)+'</li>').join(''))+'</ol></section>';
