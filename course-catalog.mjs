@@ -1,7 +1,7 @@
 import {setupMissions} from './missions-v18.mjs?v=defi-du-jour-20261110';
 const syntheticId=id=>/^(TLM|TQM)(0[1-9]|1[0-7])$/.test(String(id));
 const validRevision=id=>/^[A-Za-z][A-Za-z0-9_-]{1,35}$/.test(String(id||''));
-const order=(a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||''))||String(a.id).localeCompare(String(b.id));
+const order=(a,b)=>String(a.savedAt||a.publishedAt||'').localeCompare(String(b.savedAt||b.publishedAt||''))||String(a.id).localeCompare(String(b.id));
 export function mergeCourseContent(main, additions, options={}){
  const byId=items=>new Map(items.filter(x=>x?.id&&!syntheticId(x.id)).map(x=>[x.id,x]));
  const lessons=byId(main.lessons),exercises=byId(main.exercises);
@@ -15,8 +15,9 @@ export function mergeCourseContent(main, additions, options={}){
   const target=aliases.get(l.replacesId)||l.replacesId;
   aliases.set(l.id,target);
   const old=lessons.get(target);
-  const {replacesId,...revision}=l;
-  lessons.set(target,{...old,...revision,id:target,revisionId:l.id});
+  const resolved={...old,...l,id:target,revisionId:l.id};
+  if(resolved.timEntBatch===true)delete resolved.replacesId;
+  lessons.set(target,resolved);
  }
  for(const e of additions?.exercises||[])
   if(e?.id&&!syntheticId(e.id)&&typeof e.title==='string'&&Array.isArray(e.questions))exercises.set(e.id,e);
