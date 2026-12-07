@@ -1,0 +1,135 @@
+name: Finalisation pédagogique privée
+on:
+  push:
+    branches: [finalisation-pedagogique-20261207]
+    paths: ['.github/workflows/finalisation-pedagogique-20261207.yml']
+permissions:
+  contents: read
+jobs:
+  finaliser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      P_EMAIL: ${{ secrets.TIM_PARENT_EMAIL }}
+      P_PASS: ${{ secrets.TIM_PARENT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mise à jour privée sans soumission
+        run: |
+          node <<'JS'
+          const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+          const origin='https://classeur-tim-v16.pages.dev';
+          const lessonIds=['BISR_1b03147dd33b67586abc','BISR_239a6225b4bc208a1987','BISR_06b88eb8dd1cbc117f30'];
+          const exerciseIds=['TRNR_54fa84dc13aa7b0163ef','TRNR_422cdd9e94b26cbc5cc0','TRNR_00f8dd906aadeaf37d7c','BDENTR_837dbcbf8343763c1625','BDENTR_b9cf2afefa4d2a0b361b','EXENTR_914431d966d37fb58fc2'];
+          const note=(h,body)=>({kind:'note',h,body});
+          const table=(h,rows)=>({kind:'table',tableRole:'grid',h,rows});
+          const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=crypto.randomInt(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};
+          function reviseLesson(l,i){
+            const extra=[];
+            if(i===0){
+              extra.push(table('Reconnaître le lien entre deux propositions',[['Relation','Indice','Exemple'],['Juxtaposition','Ponctuation entre deux propositions','Il observe ; elle écoute.'],['Coordination','Conjonction de coordination','Il observe et elle écoute.'],['Subordination','Mot subordonnant','Il observe quand elle écoute.']]));
+              extra.push(note('Analyser une phrase','Dans « Quand la nuit tombe, le renard sort car il a faim », les verbes conjugués sont tombe, sort et a. « Quand la nuit tombe » est une subordonnée circonstancielle ; « le renard sort » et « il a faim » sont reliées par car. Une même phrase peut combiner plusieurs types de liens.'));
+              extra.push(note('Dictée : méthode de relecture','Relis une première fois pour le sens, puis repère chaque sujet et son verbe, vérifie les accords dans les groupes nominaux et les homophones. Le texte de la dictée mensuelle n’est pas publié : cette préparation ne reproduit pas la dictée du professeur.'));
+            }
+            if(i===1){
+              extra.push(table('Côtés homologues : un exemple construit',[['Triangle de départ ABC','AB : 4 cm','BC : 5 cm','AC : 6 cm'],['Triangle image MNP','MN : 6 cm','NP : 7,5 cm','MP : 9 cm'],['Rapport image/départ','6/4 = 1,5','7,5/5 = 1,5','9/6 = 1,5']]));
+              const u=19,x=(4*4+6*6-5*5)/(2*6),y=Math.sqrt(4*4-x*x);
+              const pts=(ox,oy,k)=>[[ox,oy],[ox+x*u*k,oy-y*u*k],[ox+6*u*k,oy]];
+              const poly=p=>p.map(t=>t.join(',')).join(' ');
+              const p=pts(36,152,1),q=pts(202,152,1.5);
+              const letters=(arr,names)=>arr.map((t,j)=>'<text x="'+(t[0]+(j===0?-12:j===2?12:0))+'" y="'+(t[1]+(j===1?-10:16))+'" text-anchor="middle" fill="#163a55" font-size="14">'+names[j]+'</text>').join('');
+              const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 205"><rect width="400" height="205" rx="10" fill="#f7fbff"/><polygon points="'+poly(p)+'" fill="#e1effa" stroke="#28618e" stroke-width="2.5"/><polygon points="'+poly(q)+'" fill="#e2f4eb" stroke="#27765f" stroke-width="2.5"/>'+letters(p,'ABC')+letters(q,'MNP')+'<g font-size="13" fill="#163a55" text-anchor="middle"><text x="93" y="188">Départ : ABC</text><text x="287" y="188">Image : MNP</text></g></svg>';
+              extra.push({kind:'svg',h:'Deux triangles construits dans un rapport de 1,5',svg,caption:'Les deux figures ont la même échelle de dessin : MN = 1,5 × AB, NP = 1,5 × BC et MP = 1,5 × AC.'});
+              extra.push(note('Propriétés à retenir','Les angles et le parallélisme sont conservés dans un agrandissement ou une réduction. Longueurs et périmètre : × k ; aires : × k² ; volumes : × k³. Deux angles correspondants égaux suffisent à établir la similitude de deux triangles. Si on utilise les longueurs, on vérifie les trois rapports.'));
+              extra.push(note('Méthode de rédaction','1. Écris les informations données. 2. Cite la propriété utilisée. 3. Écris les rapports dans le même sens. 4. Calcule et conclus par une phrase, avec l’unité lorsqu’elle est nécessaire. Le coefficient lui-même n’a pas d’unité. Un dessin n’est jamais une preuve.'));
+            }
+            if(i===2){
+              extra.push(table('Les cinq suffixes : classe et sens',[['Suffixe','Classe fréquente','Exemple et traduction'],['-ly','Adverbe','quiet → quietly : silencieux → silencieusement'],['-ful','Adjectif','help → helpful : aide → serviable'],['-less','Adjectif','care → careless : soin → négligent'],['-ness','Nom','happy → happiness : heureux → bonheur'],['-hood','Nom','adult → adulthood : adulte → âge adulte']]));
+              extra.push(note('Orthographe et pièges','-ful s’écrit avec un seul l. Un adjectif terminé par une consonne suivie de y change souvent y en i devant -ly ou -ness : happy → happily, happiness. -ly ne forme pas toujours un adverbe : friendly est un adjectif. Vérifie le rôle du mot dans la phrase.'));
+              extra.push(note('À toi de rédiger — entraînement libre','Écris trois phrases en anglais sur une chanson engagée ou une cause : une avec un adjectif en -ful ou -less, une avec un adverbe en -ly, et une avec un nom en -ness ou -hood. Vérifie que le mot a la bonne classe grammaticale. Exemples distincts : People marched peacefully. A hopeful message can unite people. Kindness matters.'));
+            }
+            return {...l,blocks:[...l.blocks,...extra],pedagogyRevision:'20261207-final-v1'};
+          }
+          let mathTraining;
+          function reviseExercise(e,i){
+            const qs=structuredClone(e.questions);
+            if(i===1){
+              qs[4].q='Le triangle de départ a des côtés de 4 cm, 5 cm et 6 cm. Le triangle image a des côtés de 6,4 cm, 8 cm et 9,6 cm. Quel est le coefficient qui permet de passer du départ à l’image ?';
+              qs[9].q='La grande voile a une hauteur de 20 m. La petite voile semblable est obtenue avec un coefficient de réduction de 0,4. Quelle est la hauteur de la petite voile ?';
+            }
+            if(i===3){
+              qs[4].q='Dans un autre exercice, un triangle d’aire 10 cm² est réduit avec un coefficient de 0,6. Quelle est l’aire du triangle image ?';
+              qs[7].q='Dans le sens EFG → ABC, quelle longueur est celle du côté de la figure image ?';
+              const k=crypto.randomInt(2,6),correct=String(k*k);
+              qs[9].q='Dans un autre exercice, une figure est agrandie avec un coefficient de '+k+'. Par quel nombre son aire est-elle multipliée ?';
+              qs[9].options=[correct,String(k),String(2*k+1),String(k*k+1)];
+              if(new Set(qs[9].options).size!==4)qs[9].options[2]=String(k*k+2);
+              qs[9].right=qs[9].options.indexOf(correct);
+              qs[9].why='Pour une aire, le coefficient de longueur est mis au carré : '+k+' × '+k+' = '+correct+'. Multiplier seulement par k correspondrait à une longueur.';
+            }
+            if(i===4){
+              qs[8].q='Quel mot complète correctement la phrase : « ___ garçon arrive en retard. »';
+              qs[8].why='Le mot attendu est le déterminant démonstratif masculin singulier placé devant « garçon ». Le pronom réfléchi se place devant un verbe ; les déterminants au pluriel ne conviennent pas ici.';
+              qs[6].q='Quelle ponctuation sépare correctement la subordonnée circonstancielle placée en tête de cette phrase ?';
+            }
+            if(i===5){
+              qs[0].q='ABC et EFG sont deux triangles équilatéraux de côtés respectifs 3 cm et 5 cm. Ces triangles sont-ils semblables ? Saisis seulement « oui » ou « non ». Sur ton cahier, rédige une justification en citant la propriété des angles.';
+              qs[1].q='Quel est le coefficient de réduction pour passer de EFG (5 cm) à ABC (3 cm) ? Saisis uniquement le coefficient (nombre décimal ou fraction exacte). Sur ton cahier, écris le calcul.';
+              const related=mathTraining?.questions?.[0];
+              if(related?.diagramSvg)for(const q of qs){q.diagramSvg=related.diagramSvg;q.diagramAlt=related.diagramAlt;}
+            }
+            const mcs=qs.filter(q=>q.type==='mc');
+            if(mcs.length){
+              const positions=shuffle(Array.from({length:mcs.length},(_,n)=>n%4));
+              mcs.forEach((q,j)=>{
+                const correct=q.options[q.right],others=shuffle(q.options.filter((_,k)=>k!==q.right));
+                others.splice(positions[j],0,correct);q.options=others;q.right=positions[j];
+              });
+            }
+            return {...e,questions:qs,pedagogyRevision:'20261207-final-v1'};
+          }
+          (async()=>{
+            const boot=fs.readFileSync('boot.js','utf8');
+            const key=boot.split('const DEFAULT_FIREBASE_CONFIG=')[1]?.match(/apiKey\s*:\s*['"]([^'"]+)['"]/)?.[1];
+            assert(key&&process.env.P_EMAIL&&process.env.P_PASS);
+            const auth=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:process.env.P_EMAIL,password:process.env.P_PASS,returnSecureToken:true})});
+            if(!auth.ok)throw Error('auth-'+auth.status);
+            const {idToken}=await auth.json();assert(idToken);
+            async function call(action,payload={}){
+              const r=await fetch(origin+'/api/tim',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+idToken},body:JSON.stringify({action,payload})});
+              const j=await r.json();if(!r.ok||!j.data)throw Error('api-'+action+'-'+r.status+'-'+String(j.error||'unknown'));return j.data;
+            }
+            const report=await call('getParentReport');
+            assert(Array.isArray(report.attempts));
+            const attempted=new Set(report.attempts.map(a=>a.id)),plans=[];
+            for(const [collection,ids] of [['lessons',lessonIds],['exercises',exerciseIds]]){
+              for(let i=0;i<ids.length;i++){
+                const id=ids[i],r=await call('parentCourseDocument',{collection,id,operation:'read'});
+                assert(r.value?.id===id&&r.value.timEntBatch===true&&r.value.replacesId);
+                if(collection==='exercises'&&i===1)mathTraining=r.value;
+                if(r.value.pedagogyRevision==='20261207-final-v1'){console.log(collection,i+1,'déjà finalisé');continue;}
+                if(collection==='exercises'&&(attempted.has(id)||attempted.has(r.value.replacesId))){console.log(collection,i+1,'copie historique conservée');continue;}
+                const value=collection==='lessons'?reviseLesson(r.value,i):reviseExercise(r.value,i);
+                if(collection==='exercises'){
+                  assert(value.questions.length===(i===5?2:10));
+                  for(const q of value.questions){
+                    assert(q.q.trim()&&q.why.trim().length>=30);
+                    if(q.type==='mc')assert(q.options.length===4&&new Set(q.options).size===4&&Number.isInteger(q.right)&&q.right>=0&&q.right<4);
+                  }
+                }
+                plans.push({collection,id,expected:JSON.stringify(r.value),value,index:i+1});
+              }
+            }
+            console.log('documents validés avant publication',plans.length);
+            for(const {collection,id,expected,value,index} of plans){
+              if(collection==='exercises'){
+                const latest=await call('getParentReport');
+                if(latest.attempts.some(a=>a.id===id||a.id===value.replacesId)){console.log(collection,index,'copie rendue pendant contrôle, non modifiée');continue;}
+              }
+              const saved=await call('parentCourseDocument',{collection,id,operation:'update',expected,value});
+              assert.deepEqual(saved.value,value);
+              console.log(collection,index,'mis à jour et relu');
+            }
+            console.log('finalisation contrôlée sans validation de copie');
+          })().catch(e=>{console.log('arrêt contrôlé',e.message?.startsWith('api-')||e.message?.startsWith('auth-')?e.message:'contrôle de sécurité ou intégrité échoué');process.exitCode=1;});
+          JS
