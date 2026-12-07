@@ -69,12 +69,21 @@ jobs:
                     const ls=c.lessons.filter(l=>l.timEntBatch===true&&l.date===date);
                     const ids=new Set(ls.map(l=>l.id));
                     const ex=c.exercises.filter(e=>e.timEntBatch===true&&ids.has(e.lesson));
-                    return {role:{parent:window.__TIM_PARENT===true,guest:window.__TIM_GUEST===true,fallback:window.__TIM_READONLY_FALLBACK===true},lessons:ls.map(l=>({id:l.id,kind:l.kind,subject:l.subject,entId:l.entId,steps:l.help?.steps?.length||0})),exercises:ex.map(e=>({id:e.id,kind:e.kind,n:e.questions?.length||0})),guestQuestions:window.__TIM_GUEST?ex.flatMap(e=>e.questions||[]):[]};
+                    return {role:{parent:window.__TIM_PARENT===true,guest:window.__TIM_GUEST===true,fallback:window.__TIM_READONLY_FALLBACK===true},lessons:ls.map(l=>({id:l.id,kind:l.kind,subject:l.subject,entId:l.entId,steps:l.help?.steps?.length||0,reinforced:!!l.replacesId,blocks:(l.blocks||[]).length,heading:l.blocks?.[1]?.h||''})),exercises:ex.map(e=>({id:e.id,kind:e.kind,n:e.questions?.length||0,reinforced:!!e.replacesId,subject:e.subject,lesson:e.lesson,diagrams:(e.questions||[]).filter(q=>q.diagramSvg).length})),guestQuestions:window.__TIM_GUEST?ex.flatMap(e=>e.questions||[]):[]};
                   },date);
-                  const r={role:role==='parent'?x.role.parent&&!x.role.guest:role==='tim'?!x.role.parent&&!x.role.guest&&!x.role.fallback:x.role.guest,lessons:x.lessons.length,bis:x.lessons.filter(l=>l.kind==='bis').length,exercises:x.exercises.length,questions:x.exercises.reduce((a,e)=>a+e.n,0),safeGuest:role==='invite'?safe(x.guestQuestions):null,ui:[],api,blocked};
-                  for(const l of x.lessons.filter(l=>l.kind==='bis')){
+                  const r={role:role==='parent'?x.role.parent&&!x.role.guest:role==='tim'?!x.role.parent&&!x.role.guest&&!x.role.fallback:x.role.guest,lessons:x.lessons.length,bis:x.lessons.filter(l=>l.kind==='bis').length,exercises:x.exercises.length,questions:x.exercises.reduce((a,e)=>a+e.n,0),safeGuest:role==='invite'?safe(x.guestQuestions):null,ui:[],api,blocked,reinforcedLessons:x.lessons.filter(l=>l.reinforced).length,reinforcedExercises:x.exercises.filter(e=>e.reinforced).length};
+                  for(const l of x.lessons.filter(l=>l.kind==='bis'&&l.reinforced)){
                     const ent=x.lessons.find(z=>z.entId===l.entId&&z.kind==='ent')||l;
                     try{
+                      const placement=await page.evaluate(({subject,id})=>{
+                        if(typeof renderMatiere!=='function')return null;
+                        if(typeof page==='function')page('matieres');
+                        renderMatiere(subject);
+                        const panel=document.querySelector('#tim-ent-batch-lessons');
+                        const course=window.__TIM_DATA.lessons.find(z=>z.id===id);
+                        const title=String(course?.title||'').replace(/^(?:Cours ENT|Leçon BIS|Trace ENT|Devoir ENT)\s*[—–:-]\s*/i,'');
+                        return !!panel&&!!title&&panel.textContent.includes(title);
+                      },{subject:l.subject,id:ent.id});
                       await page.evaluate(id=>window.openLesson(id),ent.id);
                       const detail=page.locator('#lesson-detail.active');await detail.waitFor({state:'visible',timeout:8000});
                       const tabs=await detail.locator('.lesson-tabs button').allTextContents();
@@ -82,8 +91,35 @@ jobs:
                       const bis=await detail.evaluate(root=>{const p=root.querySelector('.tim-ent-unified-panel');return {visible:!!p&&!!p.innerText.trim(),audio:!!p?.querySelector('.tim-lesson-audio'),steps:p?.querySelectorAll('ol li').length||0,examples:[...p?.querySelectorAll('h3')||[]].some(h=>h.textContent.includes('Exemples guidés')),layout:[...root.querySelectorAll('.lesson-tabs button')].every(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1;})};});
                       await detail.getByRole('button',{name:'Je n’ai pas compris',exact:true}).click({timeout:8000});
                       const help=await detail.locator('.tim-ent-unified-panel').evaluate(p=>({steps:p.querySelectorAll('ol li').length,audio:!!p.querySelector('.tim-lesson-audio')}));
-                      r.ui.push({tabs:tabs.length,bis,help});
+                      const enriched=await detail.evaluate((root,id)=>{
+                        const lesson=window.__TIM_DATA.lessons.find(z=>z.id===id);
+                        return !!lesson&&root.innerText.includes(lesson.help.simple);
+                      },l.id);
+                      await detail.getByRole('button',{name:'Entraînement / Exercices',exact:true}).click({timeout:8000});
+                      await detail.getByRole('button',{name:'Évaluation de la leçon',exact:true}).click({timeout:8000});
+                      const linked=await detail.evaluate((root,id)=>{
+                        const es=window.__TIM_DATA.exercises.filter(e=>e.lesson===id&&e.kind==='training');
+                        return es.length>0&&es.every(e=>root.innerText.includes(e.title));
+                      },l.id);
+                      r.ui.push({subject:l.subject,placement,tabs:tabs.length,bis,help,enriched,linked});
                     }catch{r.ui.push({error:'ouverture ou rubrique indisponible'});}
+                  }
+                  r.exerciseScreens=[];
+                  for(const e of x.exercises.filter(e=>e.reinforced)){
+                    try{
+                      await page.evaluate(id=>window.openExercise(id,{skipOpening:true}),e.id);
+                      const detail=page.locator('#exercise-detail.active');await detail.waitFor({state:'visible',timeout:8000});
+                      await detail.locator('.ent-question-figure').evaluateAll(imgs=>imgs.forEach(img=>img.loading='eager'));
+                      await page.waitForFunction(()=>[...document.querySelectorAll('#exercise-detail .ent-question-figure')].every(i=>i.complete),null,{timeout:6000}).catch(()=>{});
+                      const stats=await detail.evaluate(root=>{
+                        const imgs=[...root.querySelectorAll('.ent-question-figure')];
+                        return {rows:root.querySelectorAll('.q').length,images:imgs.length,loaded:imgs.filter(i=>i.complete&&i.naturalWidth>0).length,
+                          fits:imgs.every(i=>{const b=i.getBoundingClientRect();return b.width>0&&b.left>=-1&&b.right<=innerWidth+1;}),
+                          answerFields:root.querySelectorAll('.q input,.q textarea').length,
+                          guestPreview:!!root.querySelector('.guest-preview')};
+                      });
+                      r.exerciseScreens.push({subject:e.subject,kind:e.kind,expected:e.n,expectedDiagrams:e.diagrams,...stats});
+                    }catch{r.exerciseScreens.push({subject:e.subject,kind:e.kind,error:'ouverture indisponible'});}
                   }
                   r.blocked=blocked;
                   results[role]={r,ids:x.lessons.map(l=>l.id).sort(),ex:x.exercises.map(e=>e.id).sort()};
