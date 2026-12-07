@@ -300,19 +300,19 @@
   // Une seule échelle pour les deux figures, deux zones séparées.
   const scale=Math.min(210/extent,126/high);
   const {fig,svg,caption}=base('imported-pair','Deux triangles, construits à la même échelle avec les mesures de l’énoncé');
-  svg.setAttribute('viewBox','0 0 400 400');
-  svg.firstElementChild.nextElementSibling?.setAttribute('height','398');
+  svg.setAttribute('viewBox','0 0 400 440');
+  svg.firstElementChild.nextElementSibling?.setAttribute('height','438');
   const labelSide=(p,r,text,out)=>{
    const dx=r[0]-p[0],dy=r[1]-p[1],len=Math.hypot(dx,dy);
    const x=(p[0]+r[0])/2+out*(-dy/len)*20,y=(p[1]+r[1])/2+out*(dx/len)*20;
    paint(svg,'text',{x,y:y+4,'text-anchor':'middle','font-size':15,'font-weight':650,fill:'#183a58'},text);
   };
   geometry.forEach((s,i)=>{
-   const baseline=174+i*194,offset=200-(Math.min(0,s.x)+Math.max(s.base,s.x))*scale/2;
+   const baseline=166+i*238,offset=200-(Math.min(0,s.x)+Math.max(s.base,s.x))*scale/2;
    const a=[offset,baseline],b=[offset+s.x*scale,baseline-s.y*scale],c=[offset+s.base*scale,baseline];
    const color=i?'#247b69':'#265d8c';
    paint(svg,'path',{d:'M'+a.join(',')+' L'+b.join(',')+' L'+c.join(',')+' Z',fill:i?'#e1f3ed':'#e5f1fc',stroke:color,'stroke-width':2.8,'stroke-linejoin':'round'});
-   paint(svg,'text',{x:200,y:18+i*194,'text-anchor':'middle','font-size':15,'font-weight':700,fill:'#183a58'},s.name);
+   paint(svg,'text',{x:200,y:20+i*224,'text-anchor':'middle','font-size':15,'font-weight':700,fill:'#183a58'},s.name);
    const units=s.unit?' '+s.unit:'';
    labelSide(a,c,(mode==='sails'?'Base : ':'')+fmt(s.base)+units,1);
    if(mode==='sails'){
@@ -321,7 +321,7 @@
     const n=Math.min(12,s.base*scale*.18),foot=[b[0],a[1]];
     paint(svg,'line',{x1:b[0],y1:b[1],x2:foot[0],y2:foot[1],stroke:'#c0772b','stroke-width':2,'stroke-dasharray':'5 3'});
     paint(svg,'path',{d:'M'+foot[0]+','+(foot[1]-n)+' h'+n+' v'+n,fill:'none',stroke:'#c0772b','stroke-width':2});
-    if(s.heightKnown)labelSide(foot,b,'H : '+fmt(s.height)+units,1);
+    if(s.heightKnown)paint(svg,'text',{x:a[0]-12,y:(b[1]+foot[1])/2+4,'text-anchor':'end','font-size':15,'font-weight':650,fill:'#183a58'},'H : '+fmt(s.height)+units);
    }else{
     label(svg,s.letters[0],a,-13,15);label(svg,s.letters[1],b,0,-12);label(svg,s.letters[2],c,13,15);
     if(mode==='sss'){labelSide(a,b,fmt(s.left)+units,-1);labelSide(b,c,fmt(s.right)+units,-1);}
