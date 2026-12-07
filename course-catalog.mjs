@@ -25,6 +25,15 @@ export function mergeCourseContent(main, additions, options={}){
   const canonical=aliases.get(e.lesson);
   if(canonical)exercises.set(id,{...e,lesson:canonical});
  }
+ // Compatibilité avec les anciens catalogues visiteurs qui omettaient
+ // replacesId : le couple de références doit exister et être cohérent.
+ for(const [id,e] of exercises){
+  const revision=/^(TRN|BDENT|EXENT)R_([a-f0-9]{20})$/.exec(id);
+  if(!revision||e.timEntBatch!==true||e.replacesId)continue;
+  const prior=exercises.get(revision[1]+'_'+revision[2]);
+  if(prior?.timEntBatch===true&&prior.lesson===e.lesson&&prior.subject===e.subject&&prior.kind===e.kind)
+   exercises.set(id,{...e,replacesId:prior.id});
+ }
  const merged={...main,lessons:[...lessons.values()],exercises:[...exercises.values()]};
  return options.applySpanish?.(merged)||merged;
 }
