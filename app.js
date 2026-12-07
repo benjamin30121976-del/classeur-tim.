@@ -80,6 +80,7 @@ function buildBlock(block){
  if(block.kind==='table'){
   if(block.tableRole==='grid'){
    const holder=E('div','v16-table-scroll'),t=E('table','v16-native-table');
+   if(['Reconnaître le lien entre deux propositions','Les cinq suffixes : classe et sens','Côtés homologues : un exemple construit'].includes(block.h))holder.classList.add('tim-ent-polished-table');
    for(const [i,row] of (block.rows||[]).entries()){const tr=E('tr');for(const cell of row)tr.append(E(i===0?'th':'td','',cell));t.append(tr);}holder.append(t);box.append(holder);
   }else makeExamples(box,block.rows||[]);
  }else if(block.kind==='note')box.append(E('div','v16-prewrap',block.body||''));
