@@ -43,7 +43,7 @@ jobs:
             if(live){
               let ready=false;
               for(let i=0;i<24;i++){
-                try{const response=await fetch(origin+'/?audit='+Date.now(),{cache:'no-store'});const body=await response.text();if(response.ok&&body.includes('ent-revision=20261207-v2')){ready=true;break;}}catch{}
+                try{const response=await fetch(origin+'/?audit='+Date.now(),{cache:'no-store'});const body=await response.text();if(response.ok&&body.includes('ent-revision=20261207-v3')){ready=true;break;}}catch{}
                 await new Promise(resolve=>setTimeout(resolve,5000));
               }
               if(!ready)throw Error('version de production non confirmée');
@@ -112,15 +112,16 @@ jobs:
                       const subjectKey={'Français':'fr','Anglais':'en','Mathématiques':'ma'}[l.subject];
                       const table=detail.locator('.block:has(table)').last();
                       if(await table.count()){
+                        await table.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
                         await table.screenshot({path:'/tmp/tim-visu/'+role+'-'+subjectKey+'-table.png',animations:'disabled',timeout:8000});
                       }
                       const lessonFigure=detail.locator('.tim-ent-unified-panel img.v16-inline-figure').last();
                       if(l.subject==='Mathématiques'&&await lessonFigure.count()){
-                        await lessonFigure.scrollIntoViewIfNeeded();
+                        await lessonFigure.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
                         await lessonFigure.evaluate(i=>i.decode());
                         await lessonFigure.screenshot({path:'/tmp/tim-visu/'+role+'-ma-cours.png',animations:'disabled'});
                       }
-                      const bis=await detail.evaluate(root=>{const p=root.querySelector('.tim-ent-unified-panel');return {visible:!!p&&!!p.innerText.trim(),tables:p?.querySelectorAll('table').length||0,figures:p?.querySelectorAll('img.v16-inline-figure').length||0,audio:!!p?.querySelector('.tim-lesson-audio'),steps:p?.querySelectorAll('ol li').length||0,examples:[...p?.querySelectorAll('h3')||[]].some(h=>h.textContent.includes('Exemples guidés')),layout:[...root.querySelectorAll('.lesson-tabs button')].every(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1;})};});
+                      const bis=await detail.evaluate(root=>{const p=root.querySelector('.tim-ent-unified-panel');return {visible:!!p&&!!p.innerText.trim(),tables:p?.querySelectorAll('table').length||0,polished:p?.querySelectorAll('.tim-ent-polished-table').length||0,figures:p?.querySelectorAll('img.v16-inline-figure').length||0,audio:!!p?.querySelector('.tim-lesson-audio'),steps:p?.querySelectorAll('ol li').length||0,examples:[...p?.querySelectorAll('h3')||[]].some(h=>h.textContent.includes('Exemples guidés')),layout:[...root.querySelectorAll('.lesson-tabs button')].every(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1;})};});
                       await detail.getByRole('button',{name:'Je n’ai pas compris',exact:true}).click({timeout:8000});
                       const help=await detail.locator('.tim-ent-unified-panel').evaluate(p=>({steps:p.querySelectorAll('ol li').length,audio:!!p.querySelector('.tim-lesson-audio')}));
                       const enriched=await detail.evaluate((root,id)=>{
@@ -161,7 +162,7 @@ jobs:
                         return {rows:root.querySelectorAll('.q').length,images:imgs.length,loaded:imgs.filter(i=>i.tagName==='IMG'?i.complete&&i.naturalWidth>0:!!i.querySelector('svg')).length,
                           fits,
                           answerFields:root.querySelectorAll('.q input,.q textarea').length,
-                          guestPreview:!!root.querySelector('.guest-preview'),rebuilt:root.querySelectorAll('[data-diagram-kind="imported-pair"]').length};
+                          guestPreview:!!root.querySelector('.guest-preview'),rebuilt:root.querySelectorAll('[data-diagram-kind="imported-pair"]').length,spaced:[...root.querySelectorAll('[data-diagram-kind="imported-pair"] svg')].every(s=>s.getAttribute('viewBox')==='0 0 400 440')};
                       });
                       const subjectKey={'Français':'fr','Anglais':'en','Mathématiques':'ma'}[e.subject];
                       const q=detail.locator('.q:visible').first();
@@ -175,6 +176,7 @@ jobs:
                         for(let i=0;i<count;i++){
                           const figure=detail.locator('.ent-question-figure').nth(i);
                           await figure.evaluate(f=>{const row=f.closest('.q');const form=row?.closest('.quiz-one');if(form)form.querySelectorAll('.q').forEach(q=>q.classList.toggle('quiz-current',q===row));});
+                          await figure.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
                           await figure.screenshot({path:'/tmp/tim-visu/'+role+'-ma-'+e.kind+'-figure-'+i+'.png',animations:'disabled',timeout:8000});
                         }
                       }
@@ -191,7 +193,7 @@ jobs:
               const same=keys.every(k=>results[k])&&keys.every(k=>JSON.stringify(results[k].ids)===JSON.stringify(results.parent.ids)&&JSON.stringify(results[k].ex)===JSON.stringify(results.parent.ex));
               console.log('catalogues_import_identiques',same);
               if(!results.parent?.r.grading||results.parent.r.grading.length!==6||results.parent.r.grading.some(g=>!g.allCorrect||!g.allWrong||!g.fraction||!g.balanced))process.exitCode=1;
-              if(!same||keys.some(k=>!results[k].r.role||results[k].r.reinforcedLessons!==3||results[k].r.ui.some(x=>!x.placement||!x.enriched||!x.bis?.audio||!x.bis?.layout||!x.bis?.tables||(x.subject==='Mathématiques'&&!x.bis?.figures)||!x.linked)||results[k].r.reinforcedExercises!==6||results[k].r.ui.length!==3||results[k].r.exerciseScreens.length!==6||results[k].r.exerciseScreens.some(x=>x.rows!==x.expected||x.loaded!==x.expectedDiagrams||!x.fits||(k==='invite'&&(x.answerFields!==0||!x.guestPreview)))))process.exitCode=1;
+              if(!same||keys.some(k=>!results[k].r.role||results[k].r.reinforcedLessons!==3||results[k].r.ui.some(x=>!x.placement||!x.enriched||!x.bis?.audio||!x.bis?.layout||!x.bis?.tables||!x.bis?.polished||(x.subject==='Mathématiques'&&!x.bis?.figures)||!x.linked)||results[k].r.reinforcedExercises!==6||results[k].r.ui.length!==3||results[k].r.exerciseScreens.length!==6||results[k].r.exerciseScreens.some(x=>x.rows!==x.expected||x.loaded!==x.expectedDiagrams||!x.fits||!x.spaced||(k==='invite'&&(x.answerFields!==0||!x.guestPreview)))))process.exitCode=1;
             }finally{await b.close();}
           })().catch(()=>{console.log('audit interrompu');process.exitCode=1;});
           JS
