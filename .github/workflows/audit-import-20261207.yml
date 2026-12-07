@@ -15,6 +15,13 @@ jobs:
       T_EMAIL: ${{ secrets.TIM_STUDENT_EMAIL }}
       T_PASS: ${{ secrets.TIM_STUDENT_PASSWORD }}
     steps:
+      - uses: actions/checkout@v4
+      - name: Tests unitaires et syntaxe
+        run: |
+          node --check app.js
+          node --check maths-geometry-general.js
+          node --check worker/server.mjs
+          node --test worker/test/course-catalog-parity.test.mjs
       - run: npm install --prefix /tmp/tim-audit --no-audit --no-fund playwright && /tmp/tim-audit/node_modules/.bin/playwright install --with-deps chromium
       - name: Audit sans ecriture et sans donnees personnelles dans les journaux
         env:
@@ -22,6 +29,8 @@ jobs:
         run: |
           node <<'JS'
           const {chromium}=require('playwright');
+          const fs=require('node:fs');
+          const patched=new Set(['/app.js','/course-catalog.mjs','/maths-geometry-general.js']);
           const origin='https://classeur-tim-v16.pages.dev';
           const date='2026-12-07';
           const roles=[['parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS],['invite','#guest-enter']];
@@ -39,6 +48,7 @@ jobs:
                 try{
                   await ctx.route('**/*',async r=>{
                     const req=r.request(),u=new URL(req.url()),m=req.method();
+                    if(m==='GET'&&u.origin===origin&&patched.has(u.pathname))return r.fulfill({body:fs.readFileSync('.'+u.pathname),contentType:'text/javascript'});
                     if(['GET','HEAD','OPTIONS'].includes(m))return r.continue();
                     if(u.origin===origin&&u.pathname==='/api/tim'){
                       let a;try{a=req.postDataJSON().action}catch{}
@@ -69,7 +79,7 @@ jobs:
                     const ls=c.lessons.filter(l=>l.timEntBatch===true&&l.date===date);
                     const ids=new Set(ls.map(l=>l.id));
                     const ex=c.exercises.filter(e=>e.timEntBatch===true&&ids.has(e.lesson));
-                    return {role:{parent:window.__TIM_PARENT===true,guest:window.__TIM_GUEST===true,fallback:window.__TIM_READONLY_FALLBACK===true},lessons:ls.map(l=>({id:l.id,kind:l.kind,subject:l.subject,entId:l.entId,steps:l.help?.steps?.length||0,reinforced:!!l.replacesId,blocks:(l.blocks||[]).length,heading:l.blocks?.[1]?.h||''})),exercises:ex.map(e=>({id:e.id,kind:e.kind,n:e.questions?.length||0,reinforced:!!e.replacesId,subject:e.subject,lesson:e.lesson,diagrams:(e.questions||[]).filter(q=>q.diagramSvg).length})),guestQuestions:window.__TIM_GUEST?ex.flatMap(e=>e.questions||[]):[]};
+                    return {role:{parent:window.__TIM_PARENT===true,guest:window.__TIM_GUEST===true,fallback:window.__TIM_READONLY_FALLBACK===true},lessons:ls.map(l=>({id:l.id,kind:l.kind,subject:l.subject,entId:l.entId,steps:l.help?.steps?.length||0,reinforced:!!l.revisionId||!!l.replacesId,blocks:(l.blocks||[]).length,heading:l.blocks?.[1]?.h||''})),exercises:ex.map(e=>({id:e.id,kind:e.kind,n:e.questions?.length||0,reinforced:!!e.replacesId||/^(TRN|BDENT|EXENT)R_/.test(e.id),subject:e.subject,lesson:e.lesson,diagrams:(e.questions||[]).filter(q=>q.diagramSvg).length})),guestQuestions:window.__TIM_GUEST?ex.flatMap(e=>e.questions||[]):[]};
                   },date);
                   const r={role:role==='parent'?x.role.parent&&!x.role.guest:role==='tim'?!x.role.parent&&!x.role.guest&&!x.role.fallback:x.role.guest,lessons:x.lessons.length,bis:x.lessons.filter(l=>l.kind==='bis').length,exercises:x.exercises.length,questions:x.exercises.reduce((a,e)=>a+e.n,0),safeGuest:role==='invite'?safe(x.guestQuestions):null,ui:[],api,blocked,reinforcedLessons:x.lessons.filter(l=>l.reinforced).length,reinforcedExercises:x.exercises.filter(e=>e.reinforced).length};
                   for(const l of x.lessons.filter(l=>l.kind==='bis'&&l.reinforced)){
@@ -109,14 +119,14 @@ jobs:
                     try{
                       await page.evaluate(id=>window.openExercise(id,{skipOpening:true}),e.id);
                       const detail=page.locator('#exercise-detail.active');await detail.waitFor({state:'visible',timeout:8000});
-                      await detail.locator('.ent-question-figure').evaluateAll(imgs=>imgs.forEach(img=>img.loading='eager'));
-                      await page.waitForFunction(()=>[...document.querySelectorAll('#exercise-detail .ent-question-figure')].every(i=>i.complete),null,{timeout:6000}).catch(()=>{});
+                      await detail.locator('img.ent-question-figure').evaluateAll(imgs=>imgs.forEach(img=>img.loading='eager'));
+                      await page.waitForFunction(()=>[...document.querySelectorAll('#exercise-detail img.ent-question-figure')].every(i=>i.complete),null,{timeout:6000}).catch(()=>{});
                       const stats=await detail.evaluate(root=>{
                         const imgs=[...root.querySelectorAll('.ent-question-figure')];
-                        return {rows:root.querySelectorAll('.q').length,images:imgs.length,loaded:imgs.filter(i=>i.complete&&i.naturalWidth>0).length,
+                        return {rows:root.querySelectorAll('.q').length,images:imgs.length,loaded:imgs.filter(i=>i.tagName==='IMG'?i.complete&&i.naturalWidth>0:!!i.querySelector('svg')).length,
                           fits:imgs.every(i=>{const b=i.getBoundingClientRect();return b.width>0&&b.left>=-1&&b.right<=innerWidth+1;}),
                           answerFields:root.querySelectorAll('.q input,.q textarea').length,
-                          guestPreview:!!root.querySelector('.guest-preview')};
+                          guestPreview:!!root.querySelector('.guest-preview'),rebuilt:root.querySelectorAll('[data-diagram-kind="imported-pair"]').length};
                       });
                       r.exerciseScreens.push({subject:e.subject,kind:e.kind,expected:e.n,expectedDiagrams:e.diagrams,...stats});
                     }catch{r.exerciseScreens.push({subject:e.subject,kind:e.kind,error:'ouverture indisponible'});}
@@ -130,6 +140,7 @@ jobs:
               const keys=['parent','tim','invite'];
               const same=keys.every(k=>results[k])&&keys.every(k=>JSON.stringify(results[k].ids)===JSON.stringify(results.parent.ids)&&JSON.stringify(results[k].ex)===JSON.stringify(results.parent.ex));
               console.log('catalogues_import_identiques',same);
+              if(!same||keys.some(k=>!results[k].r.role||results[k].r.reinforcedLessons!==3||results[k].r.ui.some(x=>!x.enriched||!x.bis?.audio||!x.linked)))process.exitCode=1;
             }finally{await b.close();}
           })().catch(()=>{console.log('audit interrompu');process.exitCode=1;});
           JS
