@@ -288,7 +288,7 @@
   }
   if(shapes.length!==2||shapes.some(x=>!x||!positive(x.base)))return null;
   const geometry=shapes.map(s=>{
-   if(mode==='sails')return positive(s.height)?{...s,x:0,y:s.height}:null;
+   if(mode==='sails')return positive(s.height)?{...s,x:s.base*0.25,y:s.height}:null;
    if(!positive(s.left)||!positive(s.right)||s.left+s.right<=s.base||s.left+s.base<=s.right||s.right+s.base<=s.left)return null;
    const x=(s.left*s.left+s.base*s.base-s.right*s.right)/(2*s.base);
    const y=Math.sqrt(Math.max(0,s.left*s.left-x*x));
@@ -318,9 +318,10 @@
    if(mode==='sails'){
     // Le trait vertical est la hauteur du triangle ; la mesure cherchée
     // n'est pas inscrite sur la deuxième figure.
-    const n=12;
-    paint(svg,'path',{d:'M'+a[0]+','+(a[1]-n)+' h'+n+' v'+n,fill:'none',stroke:'#c0772b','stroke-width':2});
-    if(s.heightKnown)labelSide(a,b,'H : '+fmt(s.height)+units,-1);
+    const n=Math.min(12,s.base*scale*.18),foot=[b[0],a[1]];
+    paint(svg,'line',{x1:b[0],y1:b[1],x2:foot[0],y2:foot[1],stroke:'#c0772b','stroke-width':2,'stroke-dasharray':'5 3'});
+    paint(svg,'path',{d:'M'+foot[0]+','+(foot[1]-n)+' h'+n+' v'+n,fill:'none',stroke:'#c0772b','stroke-width':2});
+    if(s.heightKnown)labelSide(foot,b,'H : '+fmt(s.height)+units,1);
    }else{
     label(svg,s.letters[0],a,-13,15);label(svg,s.letters[1],b,0,-12);label(svg,s.letters[2],c,13,15);
     if(mode==='sss'){labelSide(a,b,fmt(s.left)+units,-1);labelSide(b,c,fmt(s.right)+units,-1);}
@@ -328,7 +329,7 @@
      // Trois longueurs égales, donc mêmes marques (donnée, pas résultat).
      for(const [p,r] of [[a,b],[b,c],[c,a]]){
       const dx=r[0]-p[0],dy=r[1]-p[1],d=Math.hypot(dx,dy),mx=(p[0]+r[0])/2,my=(p[1]+r[1])/2;
-      segment(svg,[mx+dy/d*5,my-dx/d*5],[mx-dy/d*5,my+dx/d*5],color,2);
+      for(const shift of (i?[-3,3]:[0]))segment(svg,[mx+dx/d*shift+dy/d*5,my+dy/d*shift-dx/d*5],[mx+dx/d*shift-dy/d*5,my+dy/d*shift+dx/d*5],color,2);
      }
     }
    }
