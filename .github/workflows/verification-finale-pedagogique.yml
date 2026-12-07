@@ -1,0 +1,170 @@
+name: Vérification finale pédagogique ENT
+on:
+  workflow_dispatch:
+  push:
+    branches: [finalisation-pedagogique-20261207]
+    paths: ['.github/workflows/verification-finale-pedagogique.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      P_EMAIL: ${{ secrets.TIM_PARENT_EMAIL }}
+      P_PASS: ${{ secrets.TIM_PARENT_PASSWORD }}
+      T_EMAIL: ${{ secrets.TIM_STUDENT_EMAIL }}
+      T_PASS: ${{ secrets.TIM_STUDENT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests unitaires et syntaxe
+        run: |
+          node --check app.js
+          node --check maths-geometry-general.js
+          node --check worker/server.mjs
+          node --test worker/test/course-catalog-parity.test.mjs worker/test/school-homework-submit.test.mjs
+      - run: npm install --prefix /tmp/tim-audit --no-audit --no-fund playwright && /tmp/tim-audit/node_modules/.bin/playwright install --with-deps chromium
+      - name: Audit sans ecriture et sans donnees personnelles dans les journaux
+        env:
+          NODE_PATH: /tmp/tim-audit/node_modules
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const fs=require('node:fs');
+          const live=true;
+          const patched=new Set(live?[]:['/app.js','/course-catalog.mjs','/maths-geometry-general.js']);
+          const origin='https://classeur-tim-v16.pages.dev';
+          const date='2026-12-07';
+          const roles=[['parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS],['invite','#guest-enter']];
+          const allowed=new Set(['guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','getTimCourseContent','getMixedChallengePlan','getSpanishDailyMissions','getParentBonus']);
+          const bad=/^(right|also|why|expected|answer|answers|answerkeys?|solution|solutions|correction|corrections|explanation|rubric|correct|iscorrect|correctanswer|correctindex|feedback|accepted|parts|answerparts|email|uid|studentid|token)$/i;
+          const safe=x=>!x||typeof x!=='object'||Object.entries(x).every(([k,v])=>!bad.test(k)&&safe(v));
+          (async()=>{
+            if(live){
+              let ready=false;
+              for(let i=0;i<24;i++){
+                try{const response=await fetch(origin+'/?audit='+Date.now(),{cache:'no-store'});const body=await response.text();if(response.ok&&body.includes('ent-revision=20261207-v2')){ready=true;break;}}catch{}
+                await new Promise(resolve=>setTimeout(resolve,5000));
+              }
+              if(!ready)throw Error('version de production non confirmée');
+            }
+            const b=await chromium.launch();
+            const results={};
+            try{
+              for(const [role,button,email,pass] of roles){
+                if(role!=='invite'&&!(email&&pass)){console.log(role,'configuration absente');continue;}
+                const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+                let blocked=0,api=[];
+                try{
+                  await ctx.route('**/*',async r=>{
+                    const req=r.request(),u=new URL(req.url()),m=req.method();
+                    if(m==='GET'&&u.origin===origin&&patched.has(u.pathname))return r.fulfill({body:fs.readFileSync('.'+u.pathname),contentType:'text/javascript'});
+                    if(['GET','HEAD','OPTIONS'].includes(m))return r.continue();
+                    if(u.origin===origin&&u.pathname==='/api/tim'){
+                      let a;try{a=req.postDataJSON().action}catch{}
+                      if(allowed.has(a))return r.continue();
+                    }
+                    if(u.hostname==='identitytoolkit.googleapis.com'&&/accounts:(signInWithPassword|lookup)$/.test(u.pathname))return r.continue();
+                    if(u.hostname==='securetoken.googleapis.com'&&u.pathname==='/v1/token')return r.continue();
+                    if(u.hostname==='firestore.googleapis.com'&&(/Listen\/channel$|documents:(batchGet|runQuery)$/.test(u.pathname)))return r.continue();
+                    blocked++;return r.abort();
+                  });
+                  const page=await ctx.newPage();
+                  page.on('response',r=>{if(r.url()===origin+'/api/tim'){try{const a=r.request().postDataJSON().action;if(['guestCourseCatalog','getTimCourseContent'].includes(a))api.push([a,r.status()]);}catch{}}});
+                  const response=await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:30000});
+                  await page.locator(button).click({timeout:10000});
+                  if(role!=='invite'){
+                    await page.locator('#login-email').fill(email);
+                    await page.locator('#login-password').fill(pass);
+                    await page.locator('#login-button').click();
+                  }
+                  await page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:35000});
+                  const intro=page.locator('#intro-screen');
+                  if(await intro.isVisible().catch(()=>false)){
+                    for(const id of ['#intro-skip','#intro-silent'])if(await page.locator(id).isVisible().catch(()=>false)){await page.locator(id).click();break;}
+                    await intro.waitFor({state:'hidden',timeout:15000}).catch(()=>{});
+                  }
+                  const x=await page.evaluate(date=>{
+                    const c=window.__TIM_DATA;
+                    const ls=c.lessons.filter(l=>l.timEntBatch===true&&l.date===date);
+                    const ids=new Set(ls.map(l=>l.id));
+                    const ex=c.exercises.filter(e=>e.timEntBatch===true&&ids.has(e.lesson));
+                    return {role:{parent:window.__TIM_PARENT===true,guest:window.__TIM_GUEST===true,fallback:window.__TIM_READONLY_FALLBACK===true},lessons:ls.map(l=>({id:l.id,kind:l.kind,subject:l.subject,entId:l.entId,steps:l.help?.steps?.length||0,reinforced:!!l.revisionId||!!l.replacesId,blocks:(l.blocks||[]).length,heading:l.blocks?.[1]?.h||''})),exercises:ex.map(e=>({id:e.id,kind:e.kind,n:e.questions?.length||0,reinforced:!!e.replacesId||/^(TRN|BDENT|EXENT)R_/.test(e.id),subject:e.subject,lesson:e.lesson,diagrams:(e.questions||[]).filter(q=>q.diagramSvg).length})),guestQuestions:window.__TIM_GUEST?ex.flatMap(e=>e.questions||[]):[]};
+                  },date);
+                  const r={role:role==='parent'?x.role.parent&&!x.role.guest:role==='tim'?!x.role.parent&&!x.role.guest&&!x.role.fallback:x.role.guest,lessons:x.lessons.length,bis:x.lessons.filter(l=>l.kind==='bis').length,exercises:x.exercises.length,questions:x.exercises.reduce((a,e)=>a+e.n,0),safeGuest:role==='invite'?safe(x.guestQuestions):null,ui:[],api,blocked,reinforcedLessons:x.lessons.filter(l=>l.reinforced).length,reinforcedExercises:x.exercises.filter(e=>e.reinforced).length};
+                  for(const l of x.lessons.filter(l=>l.kind==='bis'&&l.reinforced)){
+                    const ent=x.lessons.find(z=>z.entId===l.entId&&z.kind==='ent')||l;
+                    try{
+                      const placement=await page.evaluate(({subject,id})=>{
+                        if(typeof renderMatiere!=='function')return null;
+                        if(typeof page==='function')page('matieres');
+                        renderMatiere(subject);
+                        const panel=document.querySelector('#tim-ent-batch-lessons');
+                        const course=window.__TIM_DATA.lessons.find(z=>z.id===id);
+                        const title=String(course?.title||'').replace(/^(?:Cours ENT|Leçon BIS|Trace ENT|Devoir ENT)\s*[—–:-]\s*/i,'');
+                        return !!panel&&!!title&&panel.textContent.includes(title);
+                      },{subject:l.subject,id:ent.id});
+                      await page.evaluate(id=>window.openLesson(id),ent.id);
+                      const detail=page.locator('#lesson-detail.active');await detail.waitFor({state:'visible',timeout:8000});
+                      const tabs=await detail.locator('.lesson-tabs button').allTextContents();
+                      await detail.getByRole('button',{name:'Leçon BIS',exact:true}).click({timeout:8000});
+                      const bis=await detail.evaluate(root=>{const p=root.querySelector('.tim-ent-unified-panel');return {visible:!!p&&!!p.innerText.trim(),tables:p?.querySelectorAll('table').length||0,figures:p?.querySelectorAll('img.v16-inline-figure').length||0,audio:!!p?.querySelector('.tim-lesson-audio'),steps:p?.querySelectorAll('ol li').length||0,examples:[...p?.querySelectorAll('h3')||[]].some(h=>h.textContent.includes('Exemples guidés')),layout:[...root.querySelectorAll('.lesson-tabs button')].every(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1;})};});
+                      await detail.getByRole('button',{name:'Je n’ai pas compris',exact:true}).click({timeout:8000});
+                      const help=await detail.locator('.tim-ent-unified-panel').evaluate(p=>({steps:p.querySelectorAll('ol li').length,audio:!!p.querySelector('.tim-lesson-audio')}));
+                      const enriched=await detail.evaluate((root,id)=>{
+                        const lesson=window.__TIM_DATA.lessons.find(z=>z.id===id);
+                        return !!lesson&&root.innerText.includes(lesson.help.simple);
+                      },l.id);
+                      await detail.getByRole('button',{name:'Entraînement / Exercices',exact:true}).click({timeout:8000});
+                      await detail.getByRole('button',{name:'Évaluation de la leçon',exact:true}).click({timeout:8000});
+                      const linked=await detail.evaluate((root,id)=>{
+                        const es=window.__TIM_DATA.exercises.filter(e=>e.lesson===id&&e.kind==='training'&&visibleEntExercise(e));
+                        return es.length>0&&es.every(e=>root.innerText.includes(e.title));
+                      },l.id);
+                      r.ui.push({subject:l.subject,placement,tabs:tabs.length,bis,help,enriched,linked});
+                    }catch{r.ui.push({error:'ouverture ou rubrique indisponible'});}
+                  }
+                  r.exerciseScreens=[];
+                  if(role==='parent'){
+                    const {grade}=await import('./functions/grading.mjs');
+                    const exercises=await page.evaluate(()=>window.__TIM_DATA.exercises.filter(e=>/^(TRN|BDENT|EXENT)R_[a-f0-9]{20}$/.test(e.id)&&e.timEntBatch===true));
+                    r.grading=exercises.map(e=>{const key={questions:e.questions.map(q=>({right:q.right,also:q.also,why:q.why}))};const yes=e.questions.map(q=>String(q.right));const no=e.questions.map(q=>q.type==='mc'?String((q.right+1)%q.options.length):'réponse erronée');const g=grade(e,key,yes),w=grade(e,key,no);let fraction=true;if(e.kind==='school'){fraction=grade(e,key,['oui','3/5']).score===2;}return {kind:e.kind,subject:e.subject,total:g.total,allCorrect:g.score===g.total,allWrong:w.score===0,fraction,balanced:e.questions.every(q=>q.type==='mc')?new Set(e.questions.map(q=>q.right)).size===4:true};});
+                  }
+                  for(const e of x.exercises.filter(e=>e.reinforced)){
+                    try{
+                      await page.evaluate(id=>window.openExercise(id,{skipOpening:true}),e.id);
+                      const detail=page.locator('#exercise-detail.active');await detail.waitFor({state:'visible',timeout:8000});
+                      await detail.locator('img.ent-question-figure').evaluateAll(imgs=>imgs.forEach(img=>img.loading='eager'));
+                      await page.waitForFunction(()=>[...document.querySelectorAll('#exercise-detail img.ent-question-figure')].every(i=>i.complete),null,{timeout:6000}).catch(()=>{});
+                      const stats=await detail.evaluate(root=>{
+                        const imgs=[...root.querySelectorAll('.ent-question-figure')];
+                        const rows=[...root.querySelectorAll('.quiz-one .q')],current=rows.find(q=>q.classList.contains('quiz-current'));
+                        const fits=imgs.every(i=>{
+                          const owner=i.closest('.q');
+                          if(rows.length)rows.forEach(q=>q.classList.toggle('quiz-current',q===owner));
+                          const b=i.getBoundingClientRect();
+                          return b.width>0&&b.left>=-1&&b.right<=innerWidth+1;
+                        });
+                        if(rows.length)rows.forEach(q=>q.classList.toggle('quiz-current',q===current));
+                        return {rows:root.querySelectorAll('.q').length,images:imgs.length,loaded:imgs.filter(i=>i.tagName==='IMG'?i.complete&&i.naturalWidth>0:!!i.querySelector('svg')).length,
+                          fits,
+                          answerFields:root.querySelectorAll('.q input,.q textarea').length,
+                          guestPreview:!!root.querySelector('.guest-preview'),rebuilt:root.querySelectorAll('[data-diagram-kind="imported-pair"]').length};
+                      });
+                      r.exerciseScreens.push({subject:e.subject,kind:e.kind,expected:e.n,expectedDiagrams:e.diagrams,...stats});
+                    }catch{r.exerciseScreens.push({subject:e.subject,kind:e.kind,error:'ouverture indisponible'});}
+                  }
+                  r.blocked=blocked;
+                  results[role]={r,ids:x.lessons.map(l=>l.id).sort(),ex:x.exercises.map(e=>e.id).sort()};
+                  console.log(role,JSON.stringify(r));
+                }catch{console.log(role,JSON.stringify({error:'connexion ou catalogue indisponible',api,blocked}));}
+                finally{await ctx.close();}
+              }
+              const keys=['parent','tim','invite'];
+              const same=keys.every(k=>results[k])&&keys.every(k=>JSON.stringify(results[k].ids)===JSON.stringify(results.parent.ids)&&JSON.stringify(results[k].ex)===JSON.stringify(results.parent.ex));
+              console.log('catalogues_import_identiques',same);
+              if(!results.parent?.r.grading||results.parent.r.grading.length!==6||results.parent.r.grading.some(g=>!g.allCorrect||!g.allWrong||!g.fraction||!g.balanced))process.exitCode=1;
+              if(!same||keys.some(k=>!results[k].r.role||results[k].r.reinforcedLessons!==3||results[k].r.ui.some(x=>!x.placement||!x.enriched||!x.bis?.audio||!x.bis?.layout||!x.bis?.tables||(x.subject==='Mathématiques'&&!x.bis?.figures)||!x.linked)||results[k].r.reinforcedExercises!==6||results[k].r.ui.length!==3||results[k].r.exerciseScreens.length!==6||results[k].r.exerciseScreens.some(x=>x.rows!==x.expected||x.loaded!==x.expectedDiagrams||!x.fits||(k==='invite'&&(x.answerFields!==0||!x.guestPreview)))))process.exitCode=1;
+            }finally{await b.close();}
+          })().catch(()=>{console.log('audit interrompu');process.exitCode=1;});
+          JS
