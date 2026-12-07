@@ -154,12 +154,27 @@ async function submitExercise(db,uid,payload){
   }else evaluated=spanishSource?gradeSpanishDailyMission(spanishSource,answers):grade(exercise,key,answers);
  }catch{throw new ApiFault(400,'invalid-answers');}
  const transaction=await db.transaction();
+ // Un lot rectificatif ENT ne doit pas créer une seconde récompense.
+ // Le contrôle est ciblé sur le format stable des références de ces lots.
+ const originalEntMatch=exercise.timEntBatch===true&&['training','homework-bonus','school'].includes(exercise.kind)&&/^(TRN|BDENT|EXENT)_([a-f0-9]{20})$/.exec(id);
+ const revisedEntMatch=exercise.timEntBatch===true&&['training','homework-bonus','school'].includes(exercise.kind)&&/^(TRN|BDENT|EXENT)R_([a-f0-9]{20})$/.exec(id);
+ const priorEntId=revisedEntMatch&&exercise.replacesId===revisedEntMatch[1]+'_'+revisedEntMatch[2]?exercise.replacesId:null;
+ if(originalEntMatch){
+  const revisionId=originalEntMatch[1]+'R_'+originalEntMatch[2];
+  const stored=await db.get('exercises/'+revisionId,transaction);
+  let replacement=stored;
+  if(typeof stored?.payloadJson==='string'){try{replacement=JSON.parse(stored.payloadJson);}catch{throw new ApiFault(409,'exercise-invalid');}}
+  if(replacement?.id===revisionId&&replacement.timEntBatch===true&&replacement.replacesId===id&&replacement.kind===exercise.kind&&replacement.subject===exercise.subject)
+   throw new ApiFault(409,'exercise-replaced');
+ }
  const alternateSundayId=id==='SUNDAY_BILAN_20261115'?'SUNDAY_20261115':id==='SUNDAY_20261115'?'SUNDAY_BILAN_20261115':null;
- const [publicRecord,privateRecord,xpRecord,alternateSundayRecord]=await Promise.all([
+ const [publicRecord,privateRecord,xpRecord,alternateSundayRecord,priorEntRecord,priorEntPrivate]=await Promise.all([
   db.get('attempts/'+id,transaction),db.get('privateAttempts/'+id,transaction),db.get('xpState/tim',transaction),
-  alternateSundayId?db.get('attempts/'+alternateSundayId,transaction):Promise.resolve(null)
+  alternateSundayId?db.get('attempts/'+alternateSundayId,transaction):Promise.resolve(null),
+  priorEntId?db.get('attempts/'+priorEntId,transaction):Promise.resolve(null),
+  priorEntId?db.get('privateAttempts/'+priorEntId,transaction):Promise.resolve(null)
  ]);
- if(publicRecord||privateRecord||alternateSundayRecord)throw new ApiFault(409,'already-exists');
+ if(publicRecord||privateRecord||alternateSundayRecord||priorEntRecord||priorEntPrivate)throw new ApiFault(409,'already-exists');
  const today=parisDate(new Date()),week=xpPeriodStart(today),state=xpRecord||{};
  const current=state.date===today?state:{earned:0,lost:0,bonus:0};
  const weekEarned=state.week===week?Number(state.weekEarned||0):0;
@@ -1509,8 +1524,8 @@ export async function handleRequest(request,env){
     const catalog=await authenticatedTimCourse(TIM_UID,request,async()=>courseContent(await firestore(env),TIM_UID));
     // Projection pédagogique uniquement : aucune métadonnée privée ni pièce jointe.
     const pick=(item,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
-    const cleanLesson=l=>pick(l,['id','title','subject','chapter','date','blocks','help','replacesId','savedAt','topic','summary','objectif','kind','timEntBatch','audioPhrases','entId','sourceKind']);
-    const cleanExercise=e=>({...pick(e,['id','title','subject','lesson','category','kind','period','enabled','description','instructions','level','due','homeworkDue','homeworkBonus','realLessons','timEntBatch','publishedAt','questionBank']),questions:(e.questions||[]).map(q=>pick(q,['q','prompt','question','text','statement','enonce','type','options','choices','figure','svg','diagramSvg','diagramAlt','subject']))});
+    const cleanLesson=l=>pick(l,['id','title','subject','chapter','date','blocks','help','replacesId','savedAt','topic','summary','objectif','kind','timEntBatch','audioPhrases','entId','sourceKind','examples','category','teacherOriginal']);
+    const cleanExercise=e=>({...pick(e,['id','title','subject','lesson','category','kind','period','enabled','description','instructions','level','due','homeworkDue','homeworkBonus','realLessons','timEntBatch','publishedAt','questionBank','entHomeworkOriginal','replacesId','linkedHomework']),questions:(e.questions||[]).map(q=>pick(q,['q','prompt','question','text','statement','enonce','type','options','choices','figure','svg','diagramSvg','diagramAlt','subject','fr','translationFr']))});
     const hidden=new Set(['right','also','why','expected','answer','answers','answerkey','answerkeys','solution','solutions','correction','corrections','explanation','rubric','email','uid','userid','studentid','token','attachment','attachments','downloadurl','correct','iscorrect','correctanswer','correctindex','feedback','accepted','parts','answerparts']);
     const scrub=v=>Array.isArray(v)?v.map(scrub):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>!hidden.has(k.toLowerCase())).map(([k,x])=>[k,scrub(x)])):v;
     const project=c=>scrub({lessons:c.lessons.map(cleanLesson),exercises:c.exercises.map(cleanExercise)});

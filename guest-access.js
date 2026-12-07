@@ -9,7 +9,7 @@ go.addEventListener('click',async()=>{
   const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(25000),body:JSON.stringify({action:'guestCourseCatalog'})});
   const {data}=await response.json();
   if(!response.ok||![data?.content?.lessons,data?.content?.exercises,data?.additions?.lessons,data?.additions?.exercises].every(Array.isArray))throw Error('catalogue');
-  const {assembleCourse,browserCourseOptions}=await import('./course-catalog.mjs?v=catalogue-commun-v1');
+  const {assembleCourse,browserCourseOptions}=await import('./course-catalog.mjs?v=catalogue-commun-v2-20261207');
   course=assembleCourse({archive:[],timeline:[],verbs:[],persons:[],vocab:[],skillToRemedy:{},...data.content},data.additions,{...browserCourseOptions(window),mixedPlan:data.mixedChallengePlan});
   if(!course.content.lessons.length)throw Error('catalogue vide');
  }catch(e){document.getElementById('access-status').textContent='Catalogue complet momentanément indisponible. Réessaie dans quelques instants.';return;}
@@ -55,7 +55,7 @@ go.addEventListener('click',async()=>{
  document.querySelectorAll('[data-nav="parent"]').forEach(b=>b.hidden=true);
  document.getElementById('logout-button').textContent='Quitter la visite';
  document.getElementById('logout-button').onclick=()=>location.reload();
- const script=document.createElement('script');script.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204';script.onerror=()=>{document.body.classList.remove('ready');document.getElementById('access').hidden=false;document.getElementById('access-status').textContent='Impossible de charger la visite.';};
+ const script=document.createElement('script');script.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v2';script.onerror=()=>{document.body.classList.remove('ready');document.getElementById('access').hidden=false;document.getElementById('access-status').textContent='Impossible de charger la visite.';};
  script.onload=()=>window.TIM_INTRO_SHOW?.();document.body.append(script);
 });
 })();

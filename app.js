@@ -28,7 +28,10 @@ function page(name){if(name==='parent' && !window.__TIM_PARENT){name='home';}if(
 document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.nav==='exercices'){exerciseSubject='';exerciseGroup='';exerciseMode='';document.getElementById('exercise-search').value='';}page(b.dataset.nav);}));
 function lessonBy(id){return DATA.lessons.find(l=>l.id===id);}
 function exerciseBy(id){return DATA.exercises.find(e=>e.id===id);}
-function quizLabel(q){return q.level==='Rédaction'?'Rédaction : 7 critères vérifiés':q.level+' · '+q.questions.length+' questions';}
+// Présentation uniquement : conserver les références historiques pour les copies.
+function entReplacementFor(ex){return ex?.timEntBatch===true&&DATA.exercises.find(e=>e.timEntBatch===true&&e.replacesId===ex.id&&e.kind===ex.kind&&e.subject===ex.subject&&e.lesson===ex.lesson);}
+function visibleEntExercise(ex){if(ex?.timEntBatch!==true)return true;const prior=ex.replacesId&&exerciseBy(ex.replacesId);if(prior&&attemptFor(prior.id))return !!attemptFor(ex.id);return !entReplacementFor(ex)||!!attemptFor(ex.id);}
+function quizLabel(q){return q.level==='Rédaction'?'Rédaction : 7 critères vérifiés':[q.level,q.questions.length+' questions'].filter(Boolean).join(' · ');}
 function exerciseDescription(ex){const description=safe(ex?.description);if(ex?.homeworkBonus===true){return description.replace(/(?:\s*(?:Barème(?: des)? Bonus devoirs|XP des Bonus devoirs|Maximum de 3 XP bonus par jour|plafond quotidien)[^.]*\.)/gi,'').replace(/10\/10\s*=\s*\+?2 XP[^.]*\./gi,'').trim()+' · Bonus devoirs : 7–10/10 = +1 XP ; 5–6/10 = +0,5 XP ; 0–4/10 = 0 XP ; aucun plafond quotidien.';}return ex?.kind==='training'?description.replace(/0 XP/g,'+1 / +0,5 / 0 XP selon la note'):ex?.kind?description:description.replace(/correction immédiate/gi,'correction après autorisation du parent');}
 function topicSelect(id,arr,sel,handler){const root=clear(document.getElementById(id));root.append(new Option('Tous les thèmes','all'));for(const x of arr)root.append(new Option(x,x));root.value=sel;root.addEventListener('change',()=>handler(root.value));}
 function cardAction(heading,meta,description,onClick,status){const b=E('button','tile');b.type='button';if(status)b.append(badge(status,status==='Terminé'?'green':''));b.append(E('strong','',heading),E('small','',meta));if(description)b.append(E('small','',description));b.append(E('span','end','Ouvrir →'));b.addEventListener('click',onClick);return b;}
@@ -764,7 +767,7 @@ function renderMathOfficialExercises(root,toolbar){
 // Raccorder les entraînements créés depuis les ZIP ENT aux répertoires
 // propres à chaque matière, sans remplacer les parcours historiques.
 function renderEntBatchExerciseIndex(root){
- const extra=DATA.exercises.filter(ex=>ex.timEntBatch===true&&
+ const extra=DATA.exercises.filter(ex=>visibleEntExercise(ex)&&ex.timEntBatch===true&&
    ex.subject===exerciseSubject&&ex.kind==='training'&&!ex.homeworkBonus);
  if(!extra.length)return;
  const box=E('section','panel ent-exercise-imports');
@@ -783,7 +786,7 @@ function renderExerciseIndex(){
  // Ne cacher l'ancienne carte non terminée que si la nouvelle version existe réellement.
  // Les copies terminées restent accessibles ; aucune note ni réponse n'est modifiée.
  const newerNazismBonus=DATA.exercises.some(e=>e.id==='BD1611_HG02'&&e.homeworkBonus===true&&e.questions?.length===10);
- const bases=DATA.exercises.filter(e=>!window.TIM_EXERCISE.challenge(e)&&
+ const bases=DATA.exercises.filter(e=>visibleEntExercise(e)&&!window.TIM_EXERCISE.challenge(e)&&
   !(newerNazismBonus&&e.id==='BD1611_HG01'&&!attemptFor(e.id)));
   const isHomeworkBonus=exerciseMode==='homework-bonus'&&!exerciseSubject;
   const pageTitle=document.querySelector('#exercices .pagehead h2');
@@ -970,12 +973,21 @@ function renderImportedQuestionDiagram(row,ex,q){
    !/<\s*(?:style|a|script|foreignObject|iframe|object|embed|video|audio|image|use|animate|set|feImage)\b/i.test(svg)&&
    !/\b(?:href|xlink:href)\s*=|url\s*\(|@import|javascript:/i.test(svg);
  if(!safe){row.append(notice('Figure de l’exercice indisponible : schéma non validé.'));return;}
+ if((q.subject||ex.subject)==='Mathématiques'){
+  const rebuilt=window.TIM_GEOMETRY_DIAGRAMS?.renderImportedPair?.(q);
+  if(rebuilt){rebuilt.classList.add('ent-question-figure');row.append(rebuilt);return;}
+ }
  const img=E('img','v16-inline-figure ent-question-figure');
  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
  img.alt=alt;img.loading='lazy';
  row.append(img);
 }
 function openExercise(id,options={}){const ex=exerciseBy(id);if(!ex)return;
+ if(ex.timEntBatch===true&&!attemptFor(id)){
+  const prior=ex.replacesId&&exerciseBy(ex.replacesId);
+  if(prior&&attemptFor(prior.id))return openExercise(prior.id,options);
+  const revision=entReplacementFor(ex);if(revision)return openExercise(revision.id,options);
+ }
  // Figures ajoutées en lecture seule : les énoncés/scores Firestore restent intacts.
  const bonusPrompt=(q,i)=>ex.timEntBatch===true?(existing?q.q:timEntClarifiedPrompt(ex,q)):(window.TIM_BONUS_FIGURES?.displayPrompt?.(ex,i,q.q)||q.q);
  const bonusFigure=(place,i)=>{const fig=ex.timEntBatch===true?timEntQuestionFigure(ex,ex.questions[i]):window.TIM_BONUS_FIGURES?.render?.(ex,i);if(fig)place.append(fig);};
@@ -2316,7 +2328,7 @@ function openTimEntGroupedLesson(l){
  const panel=E('section','tim-ent-unified-panel');dest.append(nav,panel);
  const labels=['Leçon ENT','Leçon BIS','Je n’ai pas compris','Entraînement / Exercices'];
  const buttons=[];
- const related=DATA.exercises.filter(e=>group.rows.some(x=>x.id===e.lesson));
+ const related=DATA.exercises.filter(e=>visibleEntExercise(e)&&group.rows.some(x=>x.id===e.lesson));
  function appendDocuments(){
   const seenHashes=new Set();
   const links=timEntDocumentLinks(group,DATA.lessons,window.TIM_ENT_18NOV_IMPORT?.spec||[]);

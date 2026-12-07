@@ -1,17 +1,39 @@
 import {setupMissions} from './missions-v18.mjs?v=defi-du-jour-20261110';
 const syntheticId=id=>/^(TLM|TQM)(0[1-9]|1[0-7])$/.test(String(id));
 const validRevision=id=>/^[A-Za-z][A-Za-z0-9_-]{1,35}$/.test(String(id||''));
-const order=(a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||''))||String(a.id).localeCompare(String(b.id));
+const order=(a,b)=>String(a.savedAt||a.publishedAt||'').localeCompare(String(b.savedAt||b.publishedAt||''))||String(a.id).localeCompare(String(b.id));
 export function mergeCourseContent(main, additions, options={}){
  const byId=items=>new Map(items.filter(x=>x?.id&&!syntheticId(x.id)).map(x=>[x.id,x]));
  const lessons=byId(main.lessons),exercises=byId(main.exercises);
  for(const l of options.bis||[])if(l?.id&&!lessons.has(l.id))lessons.set(l.id,l);
  const revisions=(additions?.lessons||[]).filter(l=>l?.id&&!syntheticId(l.id)&&typeof l.title==='string'&&Array.isArray(l.blocks));
  for(const l of revisions.filter(l=>!l.replacesId))lessons.set(l.id,l);
- for(const l of revisions.filter(l=>validRevision(l.replacesId)).sort(order))
-  lessons.set(l.replacesId,{...l,id:l.replacesId,revisionId:l.id});
+ // Les révisions gardent la référence canonique de la leçon. Les exercices
+ // importés avec une révision peuvent pointer vers son identifiant physique.
+ const aliases=new Map();
+ for(const l of revisions.filter(l=>validRevision(l.replacesId)).sort(order)){
+  const target=aliases.get(l.replacesId)||l.replacesId;
+  aliases.set(l.id,target);
+  const old=lessons.get(target);
+  const resolved={...old,...l,id:target,revisionId:l.id};
+  if(resolved.timEntBatch===true)delete resolved.replacesId;
+  lessons.set(target,resolved);
+ }
  for(const e of additions?.exercises||[])
   if(e?.id&&!syntheticId(e.id)&&typeof e.title==='string'&&Array.isArray(e.questions))exercises.set(e.id,e);
+ for(const [id,e] of exercises){
+  const canonical=aliases.get(e.lesson);
+  if(canonical)exercises.set(id,{...e,lesson:canonical});
+ }
+ // Compatibilité avec les anciens catalogues visiteurs qui omettaient
+ // replacesId : le couple de références doit exister et être cohérent.
+ for(const [id,e] of exercises){
+  const revision=/^(TRN|BDENT|EXENT)R_([a-f0-9]{20})$/.exec(id);
+  if(!revision||e.timEntBatch!==true||e.replacesId)continue;
+  const prior=exercises.get(revision[1]+'_'+revision[2]);
+  if(prior?.timEntBatch===true&&prior.lesson===e.lesson&&prior.subject===e.subject&&prior.kind===e.kind)
+   exercises.set(id,{...e,replacesId:prior.id});
+ }
  const merged={...main,lessons:[...lessons.values()],exercises:[...exercises.values()]};
  return options.applySpanish?.(merged)||merged;
 }
