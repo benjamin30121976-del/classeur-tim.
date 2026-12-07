@@ -1,0 +1,61 @@
+name: Vérifier la notation des documents privés
+on:
+  push:
+    branches: [finalisation-pedagogique-20261207]
+    paths: ['.github/workflows/verification-notation-privee.yml']
+permissions:
+  contents: read
+jobs:
+  finaliser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      P_EMAIL: ${{ secrets.TIM_PARENT_EMAIL }}
+      P_PASS: ${{ secrets.TIM_PARENT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lecture seule et notation simulée
+        run: |
+          node <<'JS'
+          const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+          const origin='https://classeur-tim-v16.pages.dev';
+          const lessonIds=['BISR_1b03147dd33b67586abc','BISR_239a6225b4bc208a1987','BISR_06b88eb8dd1cbc117f30'];
+          const exerciseIds=['TRNR_54fa84dc13aa7b0163ef','TRNR_422cdd9e94b26cbc5cc0','TRNR_00f8dd906aadeaf37d7c','BDENTR_837dbcbf8343763c1625','BDENTR_b9cf2afefa4d2a0b361b','EXENTR_914431d966d37fb58fc2'];
+          (async()=>{
+            const boot=fs.readFileSync('boot.js','utf8');
+            const key=boot.split('const DEFAULT_FIREBASE_CONFIG=')[1]?.match(/apiKey\s*:\s*['"]([^'"]+)['"]/)?.[1];
+            assert(key&&process.env.P_EMAIL&&process.env.P_PASS);
+            const auth=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:process.env.P_EMAIL,password:process.env.P_PASS,returnSecureToken:true})});
+            if(!auth.ok)throw Error('auth-'+auth.status);
+            const {idToken}=await auth.json();assert(idToken);
+            async function call(action,payload={}){
+              const r=await fetch(origin+'/api/tim',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+idToken},body:JSON.stringify({action,payload})});
+              const j=await r.json();if(!r.ok||!j.data)throw Error('api-'+action+'-'+r.status+'-'+String(j.error||'unknown'));return j.data;
+            }
+
+            const {grade}=await import('./functions/grading.mjs');
+            const lessons=[],exercises=[];
+            for(const id of lessonIds){
+              const {value}=await call('parentCourseDocument',{collection:'lessons',id,operation:'read'});
+              assert(value?.id===id&&value.pedagogyRevision==='20261207-final-v1');
+              assert(value.blocks.some(b=>b.kind==='table'));
+              lessons.push(value);
+            }
+            for(const id of exerciseIds){
+              const {value}=await call('parentCourseDocument',{collection:'exercises',id,operation:'read'});
+              assert(value?.id===id&&value.pedagogyRevision==='20261207-final-v1');
+              const key={questions:value.questions.map(q=>({right:q.right,also:q.also,why:q.why}))};
+              const correct=value.questions.map(q=>String(q.right));
+              const incorrect=value.questions.map(q=>q.type==='mc'?String((q.right+1)%q.options.length):'réponse erronée');
+              const g=grade(value,key,correct),w=grade(value,key,incorrect);
+              const fraction=value.kind!=='school'||grade(value,key,['oui','3/5']).score===2;
+              const balanced=value.questions.some(q=>q.type!=='mc')||new Set(value.questions.map(q=>q.right)).size===4;
+              exercises.push({subject:value.subject,kind:value.kind,n:g.total,correct:g.score===g.total,incorrect:w.score===0,fraction,balanced});
+            }
+            console.log('lecons_finales',lessons.length,'schema_cours',lessons.some(l=>l.subject==='Mathématiques'&&l.blocks.some(b=>b.kind==='svg')));
+            console.log('notation_simulee',JSON.stringify(exercises));
+            assert(exercises.length===6&&exercises.reduce((a,e)=>a+e.n,0)===52);
+            assert(exercises.every(e=>e.correct&&e.incorrect&&e.fraction&&e.balanced));
+            console.log('CONTROLE PRIVE REUSSI, aucune soumission');
+          })().catch(e=>{console.log('arrêt contrôlé',e.message?.startsWith('api-')||e.message?.startsWith('auth-')?e.message:'contrôle de sécurité ou intégrité échoué');process.exitCode=1;});
+          JS
