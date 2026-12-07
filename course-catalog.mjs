@@ -8,10 +8,22 @@ export function mergeCourseContent(main, additions, options={}){
  for(const l of options.bis||[])if(l?.id&&!lessons.has(l.id))lessons.set(l.id,l);
  const revisions=(additions?.lessons||[]).filter(l=>l?.id&&!syntheticId(l.id)&&typeof l.title==='string'&&Array.isArray(l.blocks));
  for(const l of revisions.filter(l=>!l.replacesId))lessons.set(l.id,l);
- for(const l of revisions.filter(l=>validRevision(l.replacesId)).sort(order))
-  lessons.set(l.replacesId,{...l,id:l.replacesId,revisionId:l.id});
+ // Les révisions gardent la référence canonique de la leçon. Les exercices
+ // importés avec une révision peuvent pointer vers son identifiant physique.
+ const aliases=new Map();
+ for(const l of revisions.filter(l=>validRevision(l.replacesId)).sort(order)){
+  const target=aliases.get(l.replacesId)||l.replacesId;
+  aliases.set(l.id,target);
+  const old=lessons.get(target);
+  const {replacesId,...revision}=l;
+  lessons.set(target,{...old,...revision,id:target,revisionId:l.id});
+ }
  for(const e of additions?.exercises||[])
   if(e?.id&&!syntheticId(e.id)&&typeof e.title==='string'&&Array.isArray(e.questions))exercises.set(e.id,e);
+ for(const [id,e] of exercises){
+  const canonical=aliases.get(e.lesson);
+  if(canonical)exercises.set(id,{...e,lesson:canonical});
+ }
  const merged={...main,lessons:[...lessons.values()],exercises:[...exercises.values()]};
  return options.applySpanish?.(merged)||merged;
 }
