@@ -195,29 +195,32 @@ jobs:
             }finally{await b.close();}
           })().catch(()=>{console.log('audit interrompu');process.exitCode=1;});
           JS
-      - name: Planche de contrôle visuel anonymisée
+      - name: Planches anonymisées par Chrome sans dépendance image
         if: always()
+        env:
+          NODE_PATH: /tmp/tim-audit/node_modules
         run: |
-          python - <<'PY'
-          import pathlib,base64,io
-          from PIL import Image,ImageDraw
-          root=pathlib.Path('/tmp/tim-visu')
-          for role in ['parent','tim','invite']:
-              files=sorted(root.glob(role+'-*.png'))
-              if not files: continue
-              for n in range(0,len(files),9):
-                  subset=files[n:n+9]
-                  sheet=Image.new('RGB',(960,((len(subset)+2)//3)*360),'#e9edf3')
-                  draw=ImageDraw.Draw(sheet)
-                  for i,p in enumerate(subset):
-                      img=Image.open(p).convert('RGB');img.thumbnail((305,324))
-                      x=(i%3)*320;y=(i//3)*360
-                      sheet.paste(img,(x+(320-img.width)//2,y+24))
-                      draw.text((x+5,y+5),p.stem.replace(role+'-',''),fill='#152a42')
-                  buf=io.BytesIO();sheet.save(buf,format='JPEG',quality=55,optimize=True)
-                  data=base64.b64encode(buf.getvalue()).decode()
-                  key=role+'-'+str(n//9)
-                  for j in range(0,len(data),3500):
-                      print('VISU_CHUNK '+key+' '+str(j//3500)+' '+data[j:j+3500])
-                  print('VISU_END '+key)
-          PY
+          node <<'JS'
+          const fs=require('node:fs'),crypto=require('node:crypto'),{chromium}=require('playwright-core');
+          (async()=>{
+            const root='/tmp/tim-visu';
+            const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+            try{
+              for(const role of ['parent','tim','invite']){
+                const files=fs.readdirSync(root).filter(n=>n.startsWith(role+'-')).sort();
+                const seen=new Set(),unique=files.filter(n=>{const h=crypto.createHash('sha256').update(fs.readFileSync(root+'/'+n)).digest('hex');if(seen.has(h))return false;seen.add(h);return true;});
+                console.log('VISU_COUNTS',role,files.length,unique.length);
+                for(let i=0;i<unique.length;i+=9){
+                  const list=unique.slice(i,i+9);
+                  const p=await b.newPage({viewport:{width:990,height:Math.ceil(list.length/3)*350},deviceScaleFactor:1});
+                  await p.setContent('<style>*{box-sizing:border-box}body{margin:0;background:#e9edf3;font:14px Arial;color:#152a42}.grid{display:grid;grid-template-columns:repeat(3,330px)}section{height:350px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:hidden}img{max-width:314px;max-height:310px;object-fit:contain}</style><div class="grid">'+list.map(n=>'<section><div>'+n.replace(role+'-','').replace('.png','')+'</div><img src="data:image/png;base64,'+fs.readFileSync(root+'/'+n).toString('base64')+'"></section>').join('')+'</div>');
+                  await p.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(x=>x.decode())));
+                  const data=(await p.screenshot({type:'jpeg',quality:42})).toString('base64');
+                  const key=role+'-'+(i/9);
+                  for(let j=0;j<data.length;j+=3500)console.log('VISU_CHUNK '+key+' '+(j/3500)+' '+data.slice(j,j+3500));
+                  console.log('VISU_END '+key);await p.close();
+                }
+              }
+            }finally{await b.close();}
+          })().catch(()=>{console.log('export visuel non abouti');process.exitCode=1;});
+          JS
