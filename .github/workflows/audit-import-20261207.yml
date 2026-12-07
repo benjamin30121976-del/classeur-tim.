@@ -108,7 +108,7 @@ jobs:
                       await detail.getByRole('button',{name:'Entraînement / Exercices',exact:true}).click({timeout:8000});
                       await detail.getByRole('button',{name:'Évaluation de la leçon',exact:true}).click({timeout:8000});
                       const linked=await detail.evaluate((root,id)=>{
-                        const es=window.__TIM_DATA.exercises.filter(e=>e.lesson===id&&e.kind==='training');
+                        const es=window.__TIM_DATA.exercises.filter(e=>e.lesson===id&&e.kind==='training'&&visibleEntExercise(e));
                         return es.length>0&&es.every(e=>root.innerText.includes(e.title));
                       },l.id);
                       r.ui.push({subject:l.subject,placement,tabs:tabs.length,bis,help,enriched,linked});
@@ -123,8 +123,16 @@ jobs:
                       await page.waitForFunction(()=>[...document.querySelectorAll('#exercise-detail img.ent-question-figure')].every(i=>i.complete),null,{timeout:6000}).catch(()=>{});
                       const stats=await detail.evaluate(root=>{
                         const imgs=[...root.querySelectorAll('.ent-question-figure')];
+                        const rows=[...root.querySelectorAll('.quiz-one .q')],current=rows.find(q=>q.classList.contains('quiz-current'));
+                        const fits=imgs.every(i=>{
+                          const owner=i.closest('.q');
+                          if(rows.length)rows.forEach(q=>q.classList.toggle('quiz-current',q===owner));
+                          const b=i.getBoundingClientRect();
+                          return b.width>0&&b.left>=-1&&b.right<=innerWidth+1;
+                        });
+                        if(rows.length)rows.forEach(q=>q.classList.toggle('quiz-current',q===current));
                         return {rows:root.querySelectorAll('.q').length,images:imgs.length,loaded:imgs.filter(i=>i.tagName==='IMG'?i.complete&&i.naturalWidth>0:!!i.querySelector('svg')).length,
-                          fits:imgs.every(i=>{const b=i.getBoundingClientRect();return b.width>0&&b.left>=-1&&b.right<=innerWidth+1;}),
+                          fits,
                           answerFields:root.querySelectorAll('.q input,.q textarea').length,
                           guestPreview:!!root.querySelector('.guest-preview'),rebuilt:root.querySelectorAll('[data-diagram-kind="imported-pair"]').length};
                       });
@@ -140,7 +148,7 @@ jobs:
               const keys=['parent','tim','invite'];
               const same=keys.every(k=>results[k])&&keys.every(k=>JSON.stringify(results[k].ids)===JSON.stringify(results.parent.ids)&&JSON.stringify(results[k].ex)===JSON.stringify(results.parent.ex));
               console.log('catalogues_import_identiques',same);
-              if(!same||keys.some(k=>!results[k].r.role||results[k].r.reinforcedLessons!==3||results[k].r.ui.some(x=>!x.enriched||!x.bis?.audio||!x.linked)))process.exitCode=1;
+              if(!same||keys.some(k=>!results[k].r.role||results[k].r.reinforcedLessons!==3||results[k].r.ui.some(x=>!x.enriched||!x.bis?.audio||!x.linked)||results[k].r.reinforcedExercises!==6||results[k].r.exerciseScreens.some(x=>x.rows!==x.expected||x.loaded!==x.expectedDiagrams||!x.fits||(k==='invite'&&(x.answerFields!==0||!x.guestPreview)))))process.exitCode=1;
             }finally{await b.close();}
           })().catch(()=>{console.log('audit interrompu');process.exitCode=1;});
           JS
