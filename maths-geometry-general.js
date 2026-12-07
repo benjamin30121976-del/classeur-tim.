@@ -244,5 +244,98 @@
   }
   return renderPrompt(prompt,hint,shared);
  }
- window.TIM_GEOMETRY_DIAGRAMS=Object.freeze({render,renderPrompt,displayPrompt,choose});
+
+ // Reconstitue les figures importées dont les mesures sont explicitement
+ // inscrites. Ne dessine jamais une longueur inconnue comme donnée chiffrée.
+ function renderImportedPair(q){
+  if(typeof q?.diagramSvg!=='string'||q.diagramSvg.length>25000)return null;
+  let texts;
+  try{
+   const doc=new DOMParser().parseFromString(q.diagramSvg,'image/svg+xml');
+   if(doc.querySelector('parsererror'))return null;
+   texts=[...doc.querySelectorAll('text')].map(t=>t.textContent.trim());
+  }catch{return null;}
+  const val=s=>Number(s.replace(',','.'));
+  const fmt=n=>String(Math.round(n*1e8)/1e8).replace('.',',');
+  const positive=x=>Number.isFinite(x)&&x>0;
+  let shapes=[],mode='';
+  const names=texts.map(t=>/^Triangle équilatéral ([A-Z]{3})$/i.exec(t)).filter(Boolean);
+  const equi=texts.map(t=>/^([0-9]+(?:[,.][0-9]+)?)\s*(cm|m)$/.exec(t)).filter(Boolean);
+  if(names.length===2&&equi.length===2&&equi[0][2]===equi[1][2]){
+   mode='equilateral';
+   shapes=names.map((m,i)=>({name:m[1],letters:m[1].split(''),base:val(equi[i][1]),left:val(equi[i][1]),right:val(equi[i][1]),unit:equi[i][2],equi:true}));
+  }else{
+   const sides=texts.map(t=>/^([A-Z]{2})\s*=\s*([0-9]+(?:[,.][0-9]+)?)$/.exec(t)).filter(Boolean);
+   if(sides.length===6&&/triangles?/i.test(q.q||'')){
+    const build=rows=>{
+     const letters=[...new Set(rows.flatMap(r=>r[1].split('')))];
+     if(letters.length!==3)return null;
+     const byKey=new Map(rows.map(r=>[r[1].split('').sort().join(''),val(r[2])]));
+     const longest=[...rows].sort((a,b)=>val(b[2])-val(a[2]))[0];
+     const [a,c]=longest[1].split(''),b=letters.find(x=>x!==a&&x!==c);
+     const get=(x,y)=>byKey.get([x,y].sort().join(''));
+     return {name:letters.join(''),letters:[a,b,c],base:get(a,c),left:get(a,b),right:get(b,c),unit:''};
+    };
+    shapes=[build(sides.slice(0,3)),build(sides.slice(3))];mode='sss';
+   }else{
+    const bases=texts.map(t=>/^base\s+([0-9]+(?:[,.][0-9]+)?)\s*(cm|m)$/i.exec(t)).filter(Boolean);
+    const heights=texts.map(t=>/^hauteur\s+([0-9]+(?:[,.][0-9]+)?)\s*(cm|m)$/i.exec(t)).filter(Boolean);
+    if(bases.length===2&&heights.length===1&&bases.every(x=>x[2]===heights[0][2])&&texts.some(t=>/grande voile/i.test(t))&&texts.some(t=>/petite voile/i.test(t))){
+     const w=val(bases[0][1]),h=val(heights[0][1]),w2=val(bases[1][1]);
+     shapes=[{name:'Grande voile',base:w,height:h,unit:bases[0][2],heightKnown:true},{name:'Petite voile',base:w2,height:h*w2/w,unit:bases[0][2],heightKnown:false}];mode='sails';
+    }
+   }
+  }
+  if(shapes.length!==2||shapes.some(x=>!x||!positive(x.base)))return null;
+  const geometry=shapes.map(s=>{
+   if(mode==='sails')return positive(s.height)?{...s,x:0,y:s.height}:null;
+   if(!positive(s.left)||!positive(s.right)||s.left+s.right<=s.base||s.left+s.base<=s.right||s.right+s.base<=s.left)return null;
+   const x=(s.left*s.left+s.base*s.base-s.right*s.right)/(2*s.base);
+   const y=Math.sqrt(Math.max(0,s.left*s.left-x*x));
+   return positive(y)?{...s,x,y}:null;
+  });
+  if(geometry.some(x=>!x))return null;
+  const extent=Math.max(...geometry.map(s=>Math.max(s.base,s.x)-Math.min(0,s.x)));
+  const high=Math.max(...geometry.map(s=>s.y));
+  // Une seule échelle pour les deux figures, deux zones séparées.
+  const scale=Math.min(210/extent,126/high);
+  const {fig,svg,caption}=base('imported-pair','Deux triangles, construits à la même échelle avec les mesures de l’énoncé');
+  svg.setAttribute('viewBox','0 0 400 400');
+  svg.firstElementChild.nextElementSibling?.setAttribute('height','398');
+  const labelSide=(p,r,text,out)=>{
+   const dx=r[0]-p[0],dy=r[1]-p[1],len=Math.hypot(dx,dy);
+   const x=(p[0]+r[0])/2+out*(-dy/len)*20,y=(p[1]+r[1])/2+out*(dx/len)*20;
+   paint(svg,'text',{x,y:y+4,'text-anchor':'middle','font-size':15,'font-weight':650,fill:'#183a58'},text);
+  };
+  geometry.forEach((s,i)=>{
+   const baseline=174+i*194,offset=200-(Math.min(0,s.x)+Math.max(s.base,s.x))*scale/2;
+   const a=[offset,baseline],b=[offset+s.x*scale,baseline-s.y*scale],c=[offset+s.base*scale,baseline];
+   const color=i?'#247b69':'#265d8c';
+   paint(svg,'path',{d:'M'+a.join(',')+' L'+b.join(',')+' L'+c.join(',')+' Z',fill:i?'#e1f3ed':'#e5f1fc',stroke:color,'stroke-width':2.8,'stroke-linejoin':'round'});
+   paint(svg,'text',{x:200,y:18+i*194,'text-anchor':'middle','font-size':15,'font-weight':700,fill:'#183a58'},s.name);
+   const units=s.unit?' '+s.unit:'';
+   labelSide(a,c,(mode==='sails'?'Base : ':'')+fmt(s.base)+units,1);
+   if(mode==='sails'){
+    // Le trait vertical est la hauteur du triangle ; la mesure cherchée
+    // n'est pas inscrite sur la deuxième figure.
+    const n=12;
+    paint(svg,'path',{d:'M'+a[0]+','+(a[1]-n)+' h'+n+' v'+n,fill:'none',stroke:'#c0772b','stroke-width':2});
+    if(s.heightKnown)labelSide(a,b,'H : '+fmt(s.height)+units,-1);
+   }else{
+    label(svg,s.letters[0],a,-13,15);label(svg,s.letters[1],b,0,-12);label(svg,s.letters[2],c,13,15);
+    if(mode==='sss'){labelSide(a,b,fmt(s.left)+units,-1);labelSide(b,c,fmt(s.right)+units,-1);}
+    if(mode==='equilateral'){
+     // Trois longueurs égales, donc mêmes marques (donnée, pas résultat).
+     for(const [p,r] of [[a,b],[b,c],[c,a]]){
+      const dx=r[0]-p[0],dy=r[1]-p[1],d=Math.hypot(dx,dy),mx=(p[0]+r[0])/2,my=(p[1]+r[1])/2;
+      segment(svg,[mx+dy/d*5,my-dx/d*5],[mx-dy/d*5,my+dx/d*5],color,2);
+     }
+    }
+   }
+  });
+  caption.textContent='Figures construites à la même échelle. Justifie les réponses par les propriétés et les calculs.';
+  return fig;
+ }
+
+ window.TIM_GEOMETRY_DIAGRAMS=Object.freeze({render,renderPrompt,displayPrompt,choose,renderImportedPair});
 })();
