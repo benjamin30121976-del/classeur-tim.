@@ -1607,6 +1607,7 @@ function renderParent(){
   if(window.TIM_MATH_PRIVATE_IMPORT?.render)tools.prepend(window.TIM_MATH_PRIVATE_IMPORT.render());
   if(window.TIM_ENT_BATCH?.render)tools.prepend(window.TIM_ENT_BATCH.render());
   if(window.TIM_SPANISH_ENT_EXACT?.renderAdmin){const spanish=E('details','panel');spanish.append(E('summary','','Administration de l’espagnol'));spanish.addEventListener('toggle',()=>{if(spanish.open&&spanish.children.length===1)window.TIM_SPANISH_ENT_EXACT.renderAdmin(spanish);});tools.append(spanish);}
+  if(window.TIM_PHYSIQUE_PATH?.renderAdmin){const physics=E('details','panel');physics.append(E('summary','','Administration de la physique-chimie'));physics.addEventListener('toggle',()=>{if(physics.open&&physics.children.length===1)window.TIM_PHYSIQUE_PATH.renderAdmin(physics,DATA.lessons);});tools.append(physics);}
   const mathImports=E('details','panel');
   mathImports.append(E('summary','','Administration des PDF de mathématiques'));
   if(window.TIM_MATH_PDF_BULK_IMPORT?.render)mathImports.append(window.TIM_MATH_PDF_BULK_IMPORT.render());
@@ -2434,8 +2435,7 @@ function renderMatiere(name,openLessonId=null,openEntId=null){
   return;
  }
  if(name==='Physique-chimie'&&window.TIM_PHYSIQUE_PATH){
-  window.TIM_PHYSIQUE_PATH.render(root,{lessons:DATA.lessons,back:renderMatieres,openLessonId});
-  renderTimEntBatchLessons(root,name);
+  window.TIM_PHYSIQUE_PATH.render(root,{lessons:DATA.lessons,back:renderMatieres,openLessonId,batchGroups:timEntGroups(DATA.lessons.filter(l=>subjectOf(l)==='Physique-chimie')),original:openLesson});
   return;
  }
  if(name==='Anglais'&&window.TIM_ENGLISH_PATH){window.TIM_ENGLISH_PATH.render(root,{lessons:DATA.lessons,back:renderMatieres,openLessonId});renderTimEntBatchLessons(root,name);return;}
