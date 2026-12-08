@@ -67,3 +67,35 @@ test('quota après expiration : conserver le dernier catalogue complet',async()=
  assert.equal(result.catalogueStale,true);
  assert.deepEqual(result.additions,complete().additions);
 });
+
+
+// Contrôles sur le vrai code d'ouverture navigateur, sans réseau ni données privées.
+import {readFileSync} from 'node:fs';
+const boot=readFileSync(new URL('../../boot.js',import.meta.url),'utf8');
+test('le navigateur ne conserve que le dernier catalogue complet de Tim',()=>{
+ const source=boot.slice(boot.indexOf('const TIM_CATALOGUE_KEY='),boot.indexOf('function showTimCourseUnavailable(error)'));
+ const items=new Map();
+ const storage={getItem:k=>items.get(k)||null,setItem:(k,v)=>items.set(k,v)};
+ const user={uid:TIM_UID};
+ const h=Function('sessionStorage','TIM_UID','activeUser',source+';return {isCompleteTimCatalogue,saveTimCatalogue,readTimCatalogue};')(storage,TIM_UID,user);
+ h.saveTimCatalogue(complete());
+ const saved=h.readTimCatalogue();
+ assert.ok(saved);
+ h.saveTimCatalogue({...complete(),additionsIncomplete:true});
+ h.saveTimCatalogue({...complete(),catalogueStale:true,content:{lessons:[],exercises:[]}});
+ assert.deepEqual(h.readTimCatalogue(),saved);
+ user.uid=PARENT_UID;
+ assert.equal(h.readTimCatalogue(),null);
+});
+test('les catalogues passent par le serveur actuel, et non par le service historique en cas de panne de status',()=>{
+ assert.match(boot,/const catalogueCall=name==='getTimCourseContent'\|\|name==='getParentCourseContent'/);
+ assert.match(boot,/if\(!catalogueCall&&!await cloudflareReady\(\)\)/);
+ assert.doesNotMatch(boot,/workerReady=false/);
+});
+test('le mode de secours protège les validations et ne relit pas l historique indisponible',()=>{
+ assert.match(boot,/window\.__TIM_READONLY_FALLBACK=payload\.catalogueStale===true/);
+ assert.match(boot,/else if\(!window\.__TIM_READONLY_FALLBACK\)\{\s*try\{await parentOpenStep\('Historique Tim'/);
+ assert.match(boot,/Retour au choix des comptes/);
+ assert.match(boot,/if\(sessionOpening\)return sessionOpening/);
+ assert.match(boot,/sessionStorage\.removeItem\(TIM_CATALOGUE_KEY\)/);
+});
