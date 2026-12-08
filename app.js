@@ -292,7 +292,7 @@ function openLesson(id){const l=lessonBy(id);if(!l)return;
  const links=exact.length?exact:same;
  const originals=bis?links.filter(x=>!isBisLesson(x)):[l];
  const explanations=bis?[l]:links.filter(isBisLesson);
- dest.append(button('← Retour au sommaire',()=>{dest.classList.remove('active');document.getElementById('lesson-index').classList.remove('hide');scrollTop();},'plain back'));
+ dest.append(button(subjectOf(l)==='Mathématiques'?'← Retour aux mathématiques':'← Retour au sommaire',()=>{if(subjectOf(l)==='Mathématiques'){page('matieres');renderMatiere('Mathématiques');return;}dest.classList.remove('active');document.getElementById('lesson-index').classList.remove('hide');scrollTop();},'plain back'));
  dest.append(E('h2','',l.title),E('p','meta',subjectOf(l)+' · '+(l.date||chapterOf(l))));
  const nav=E('div','lesson-tabs tim-lesson-tabs');nav.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0';
  const panel=E('section','panel');dest.append(nav,panel);
@@ -1467,7 +1467,7 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
       const close=button('Fermer l’aperçu',()=>{disposePdf();URL.revokeObjectURL(url);clear(preview);},'plain');preview.append(close);
      }catch(e){preview.textContent='Ouverture impossible : '+(e.message||e);}finally{open.disabled=false;}
     },'plain');controls.append(open);
-    if(window.__TIM_PARENT&&api.setGuestVisibility&&item.mime==='application/pdf'&&!(targetKind==='lesson'&&targetId==='L05')){
+    if(!options.readOnly&&window.__TIM_PARENT&&api.setGuestVisibility&&item.mime==='application/pdf'&&!(targetKind==='lesson'&&targetId==='L05')){
      const visible=item.guestVisible!==false;
      const share=button(visible?'Retirer de la visite':'Partager avec les invités',async()=>{
       if(!visible&&!confirm('Rendre ce PDF accessible à toute personne qui visite le site ? Vérifie qu’il ne contient ni données personnelles ni corrigés.'))return;
@@ -1477,7 +1477,7 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
      },'plain');
      controls.append(share);
     }
-    if(window.__TIM_PARENT){controls.append(button('Supprimer',async()=>{
+    if(!options.readOnly&&window.__TIM_PARENT){controls.append(button('Supprimer',async()=>{
      if(!confirm('Supprimer définitivement « '+item.fileName+' » ?'))return;
      try{await api.remove(item);await refresh();}catch(e){alert('Suppression impossible : '+(e.message||e));}
     },'plain'));}
@@ -1491,7 +1491,8 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
      if(item.mime==='application/pdf'){
       if(window.TIM_PHYSICS_INLINE_PDF?.createFullInline){
        embedded.append(window.TIM_PHYSICS_INLINE_PDF.createFullInline(
-        {target:targetId,fileName},'Document ENT original complet — '+fileName));
+        {target:targetId,fileName},'Document ENT original complet — '+fileName,
+        (options.readOnly||subjectOf(lessonBy(targetId))==='Mathématiques')?item:null));
       }else{
        // Ne JAMAIS transformer silencieusement le PDF en un simple bouton.
        embedded.append(E('p','lesson-caution',
@@ -1597,6 +1598,10 @@ function renderParent(){
  // L'import privé des évaluations est la première action de l'espace Parent.
  if(window.TIM_MATH_PRIVATE_IMPORT?.render)root.prepend(window.TIM_MATH_PRIVATE_IMPORT.render());
  if(window.TIM_ENT_BATCH?.render)root.prepend(window.TIM_ENT_BATCH.render());
+ const mathImports=E('details','panel');mathImports.append(E('summary','','Administration des PDF de mathématiques'));
+ if(window.TIM_MATH_PDF_BULK_IMPORT?.render)mathImports.append(window.TIM_MATH_PDF_BULK_IMPORT.render());
+ if(window.TIM_MATH_ENT_PDF_IMPORT?.render)mathImports.append(window.TIM_MATH_ENT_PDF_IMPORT.render());
+ if(mathImports.children.length>1)root.append(mathImports);
  root.append(notice('Les devoirs officiels restent ceux de l’ENT ; le classeur permet de consulter le suivi des exercices de Tim.','note info'));
 }
 
@@ -2430,14 +2435,13 @@ function renderMatiere(name,openLessonId=null,openEntId=null){
  if(name==='Français'&&window.TIM_FR_PATH){window.TIM_FR_PATH.render(root,{back:renderMatieres,openLessonId});renderTimEntBatchLessons(root,name);return;}
   if(name==='Mathématiques'&&window.TIM_MATH_PATH){
   window.TIM_MATH_PATH.render(root,{
-   lessons:DATA.lessons.filter(l=>l.timEntBatch!==true),exercises:DATA.exercises.filter(e=>e.timEntBatch!==true),openLessonId,openEntId,
+   lessons:DATA.lessons.filter(l=>l.timEntBatch!==true),exercises:DATA.exercises.filter(e=>e.timEntBatch!==true),batchGroups:timEntGroups(DATA.lessons.filter(l=>subjectOf(l)==='Mathématiques')),openLessonId,openEntId,
    back:renderMatieres,original:openLesson,exercise:openExercise,
-   renderBlock:buildBlock,mountAttachments:id=>makeAttachmentPanel('lesson',id,{inlineRequired:true}),renderFigures:loadInlineLessonFigures,
+   renderBlock:buildBlock,mountAttachments:id=>makeAttachmentPanel('lesson',id,{inlineRequired:true,readOnly:true}),renderFigures:loadInlineLessonFigures,
    task:id=>window.__TIM_BRIDGE.mathTrainingTask(id),
    submit:(id,answers,bankVersion)=>window.__TIM_BRIDGE.mathTrainingSubmit(id,answers,bankVersion),
    progress:()=>window.__TIM_BRIDGE.mathTrainingProgress()
   });
-  renderTimEntBatchLessons(root,name);
   return;
  }
  root.append(button('← Toutes les matières',renderMatieres,'matter-back'),E('h2','',name));

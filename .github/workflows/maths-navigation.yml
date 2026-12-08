@@ -1,0 +1,38 @@
+name: Rangement mathématiques - non-régression
+on:
+  pull_request:
+    paths:
+      - 'maths-parcours.js'
+      - 'maths-parcours.css'
+      - 'app.js'
+      - 'physique-chimie-inline-pdf.js'
+      - 'worker/test/maths-navigation.test.mjs'
+      - '.github/workflows/maths-navigation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'maths-parcours.js'
+      - 'maths-parcours.css'
+      - 'app.js'
+      - 'physique-chimie-inline-pdf.js'
+      - 'worker/test/maths-navigation.test.mjs'
+      - '.github/workflows/maths-navigation.yml'
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Vérifier les modules
+        run: |
+          node --check maths-parcours.js
+          node --check app.js
+          node --check physique-chimie-inline-pdf.js
+          node --check boot.js
+          node --check guest-access.js
+      - name: Tester le rangement et les liens historiques
+        run: node --test worker/test/maths-navigation.test.mjs

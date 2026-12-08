@@ -42,11 +42,12 @@ async function lookup(ref){
  if(!entry)throw Error('Ce PDF n’a pas encore été trouvé dans les fichiers privés importés.');
  return entry;
 }
-async function load(ref){
- const k=fileKey(ref);
+async function load(ref,listedFile=null){
+ // Les fichiers invités ne proviennent que de la liste filtrée par guestPdfList.
+ const k=(window.__TIM_GUEST?'guest:':'account:')+fileKey(ref)+(listedFile?.id?'/'+listedFile.id:'');
  if(cache.has(k))return cache.get(k);
  const p=(async()=>{
-  const meta=await lookup(ref),blob=await window.__TIM_BRIDGE.attachments.read(meta);
+  const meta=listedFile||await lookup(ref),blob=await window.__TIM_BRIDGE.attachments.read(meta);
   if(!blob||blob.size<20)throw Error('Le fichier PDF est vide.');
   if(!window.pdfjsLib)throw Error('Le moteur de lecture PDF n’a pas été chargé.');
   window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.2.146/build/pdf.worker.min.js';
@@ -170,7 +171,7 @@ function originalFiles(id,container,metadata){
 /* Toutes les pages originales se lisent directement par défilement.
    Chargement paresseux des canvases : pas de bouton, pas de copie publique,
    pas d'extraction de texte, aucun changement des données privées. */
-function createFullInline(ref,title){
+function createFullInline(ref,title,listedFile=null){
  const card=E('section','pc-inline-pdf pc-inline-full-document');
  card.style.cssText=css.card;
  const heading=E('h4','',title||'Document original intégral du professeur');
@@ -178,7 +179,7 @@ function createFullInline(ref,title){
  const status=E('p','','Préparation des pages originales…');
  status.style.cssText=css.message;card.append(status);
  const pages=E('div','pc-pdf-all-pages');card.append(pages);
- if(!available()){
+ if(!available()&&!(window.__TIM_GUEST&&listedFile?.id&&window.__TIM_BRIDGE?.attachments?.read)){
   status.textContent='Document privé : connecte-toi en tant que Tim ou Parent.';
   return card;
  }
@@ -215,7 +216,7 @@ function createFullInline(ref,title){
   if(started||!card.isConnected)return;
   started=true;
   try{
-   const {pdf}=await load(ref);
+   const {pdf}=await load(ref,listedFile);
    status.textContent=pdf.numPages+' page(s) originales, ci-dessous dans l’ordre, sans bouton.';
    const obs=('IntersectionObserver' in window)?new IntersectionObserver(entries=>{
     entries.forEach(x=>{
