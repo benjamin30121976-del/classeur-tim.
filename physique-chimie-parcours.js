@@ -88,7 +88,7 @@ const HELP={
  ['Pourquoi ne peut-on pas changer H₂O ?','Le petit chiffre fait partie de la formule : si tu le modifies, tu changes la substance.','On peut écrire 2 H₂O, mais on ne remplace pas H₂O par H₂O₂.']]
 };
 const FILES=['Chapitre 1 — Atomes, molécules et ions (PDF, 14 pages)','Chapitre 1 — Atomes, molécules et ions (PowerPoint)','Ce que je dois savoir pour le contrôle n° 1 (PDF)','Évaluation formative — contrôle n° 2 (PDF)','Tableau des molécules (PDF)'];
-let root=null,opts={},all=[],cards=[],activeId=null;
+let root=null,opts={},all=[],cards=[],activeId=null,returnToChapter=null;
 const E=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=String(txt);return e;};
 const style=(node,css)=>{node.style.cssText=css;return node};
 const safe=s=>String(s??'');
@@ -105,7 +105,7 @@ function section(parent,title,copy){
 }
 function originalPanel(slot,id,mode){
  slot.replaceChildren();
- const docs=entOf(id),work=dueOf(id);
+ const docs=/^PCENT/.test(id)?[byId(id)].filter(Boolean):entOf(id),work=/^PCENT/.test(id)?HOMEWORK.filter(h=>h.topic===byId(id)?.chapter):dueOf(id);
  if(mode==='course'){
   slot.append(E('h3','','Le PDF original du professeur'));
   slot.append(E('p','', 'Les documents originaux associés à la leçon sont affichés ici. La leçon BIS et les exercices disposent de leurs propres onglets.'));
@@ -114,10 +114,10 @@ function originalPanel(slot,id,mode){
   slot.append(E('p','', 'Les exercices ENT fidèlement recopiés à partir des PDF sont réalisables directement ci-dessous. Le document original reste visible pour vérifier l’énoncé.'));
  }
  if(mode==='exercises'){
-  if(['PC_BIS01','PC_BIS02','PC_BIS03'].includes(id)&&window.TIM_PHYSICS_ENT?.renderDirectory){
+  if(['PC_BIS01','PC_BIS02','PC_BIS03','PCENT6390168'].includes(id)&&window.TIM_PHYSICS_ENT?.renderDirectory){
    const realEnt=E('section','pc-ent-lesson-directory');
    slot.append(realEnt);
-   window.TIM_PHYSICS_ENT.renderDirectory(realEnt,{showUnavailable:false});
+   window.TIM_PHYSICS_ENT.renderDirectory(realEnt,{showUnavailable:false,ids:id==='PC_BIS03'?['PC_ENT_MOLECULES']:['PC_ENT_CTRL1']});
   }else{
    slot.append(E('p','','Aucun énoncé complet d’exercice ENT n’a été retrouvé pour cette sous-leçon. Les exercices manquants du manuel ne sont pas inventés.'));
   }
@@ -233,7 +233,7 @@ function buildLesson(id){
  const l=byId(id),t=l?.teaching;
  if(!t)return E('p','','Cette leçon BIS n’est pas encore vérifiée.');
  const layout=E('div','tim-es-reading');
- const back=button('← Choisir une autre leçon',showList,'tim-es-back');
+ const back=button('← Choisir une autre leçon',()=>returnToChapter?returnToChapter():showList(),'tim-es-back');
  back.style.cssText='margin:7px 0 13px;min-height:40px;background:#eef3fb!important;border:1px solid #bbcce1!important;color:#2d4d77!important;padding:8px 12px;border-radius:9px;font-weight:700';
  layout.append(back);
  const sheet=E('article','tim-es-course-sheet');
@@ -325,7 +325,7 @@ function buildLesson(id){
  const free=E('p','','Aucun entraînement libre distinct disponible dans cette fiche.');
  const subChoices=[['Exercices du professeur','school'],['Évaluation de la leçon','evaluation'],['Entraînement libre','free']];
  for(const [label,key] of subChoices)sub.append(button(label,()=>select('exercises',key),'spx-quick-link tim-es-quick-link'));
- layout.replaceChildren(back,menu,sub,original,sheet,help,extra,exerciseSection,free);
+ layout.replaceChildren(menu,sub,original,sheet,help,extra,exerciseSection,free);
  function select(tab,kind='menu'){
   const isOriginal=tab==='ent'||(tab==='exercises'&&kind==='school');
   sheet.hidden=extra.hidden=tab!=='bis';
@@ -365,79 +365,112 @@ function archives(){
  if(window.TIM_PHYSICS_DOCUMENTS?.parentImport)inside.append(window.TIM_PHYSICS_DOCUMENTS.parentImport());
  a.append(inside);return a;
 }
-function render(container,options={}){
- root=container;opts=options;all=Array.isArray(options.lessons)?options.lessons.filter(x=>x.subject==='Physique-chimie'):[];
- cards=[];activeId=null;root.replaceChildren();
- const back=button('← Toutes les matières',()=>options.back?.());
- back.style.cssText='min-height:43px;display:inline-flex;align-items:center;justify-content:center;background:#28458e!important;color:#fff!important;font-weight:800;padding:9px 13px;border-radius:10px;cursor:pointer;border:1px solid #28458e';
- root.append(back);
- const heading=E('h2','','Physique-chimie — Mes leçons');heading.style.cssText='margin:18px 0 9px;color:inherit;font-size:24px';
- root.append(heading);
- const intro=E('p','','Choisis une leçon : elle s’ouvre et tu peux la lire directement.');
- intro.style.cssText='font-size:16px;color:inherit;line-height:1.6;margin:5px 0 16px';root.append(intro);
- const explain=E('p','pc-quiz-intro',window.__TIM_PARENT
-  ?'Compte Parent : les 21 exercices BIS sont consultables et réalisables en mode essai, avec correction, sans toucher aux notes ni aux XP de Tim.'
-  :'Exercices BIS interactifs : 21 exercices, avec saisie des réponses directement dans le classeur. Les PDF du professeur restent des documents à consulter.');
- explain.style.cssText='font-size:15px;line-height:1.6;margin:8px 0 10px;padding:12px;border:1px solid #bed1e5;background:#eff5fc;color:#233f61;border-radius:12px';
- root.append(explain);
- const access=button('Voir les 21 exercices interactifs de physique-chimie',()=>{
-  const nav=document.querySelector('[data-nav="exercices"]');
-  if(!nav)return;
-  nav.click();
-  const options=[...document.querySelectorAll('#exercise-list button.matter-card')];
-  const target=options.find(x=>x.textContent?.includes('Physique-chimie'));
-  if(target)target.click();
- },'spx-quick-link tim-es-quick-link');
- access.style.cssText='display:block;width:100%;margin:8px 0 17px;padding:13px;min-height:51px;text-align:center';
- root.append(access);
- const entSection=E('section','pc-ent-main');
- entSection.style.cssText='border:1px solid #b7c8df;border-radius:13px;background:#eef4fb;color:#213c60;padding:13px;margin:17px 0';
- entSection.append(E('h3','','Exercices ENT originaux · 2 fiches à remplir'));
- const entArea=E('div','pc-ent-main-directory');
- if(window.TIM_PHYSICS_ENT?.renderDirectory)window.TIM_PHYSICS_ENT.renderDirectory(entArea);
- else entArea.append(E('p','','Les exercices ENT interactifs ne sont pas disponibles.'));
- entSection.append(entArea);
- root.append(entSection);
 
- for(const [i,id] of ORDER.entries()){
-  const l=byId(id);if(!l)continue;
-  const card=E('details','tim-es-lesson');
-  card.dataset.pcLesson=id;
-  card.style.cssText='border:1px solid #c6d1e8;border-radius:14px;margin:12px 0;background:#f7f9ff;color:#273448;overflow:hidden';
-  const label=E('summary','','Leçon '+(i+1)+' — '+(TITLES[id]||l.title));
-  label.style.cssText='display:block;cursor:pointer;font-weight:850;line-height:1.55;padding:17px 14px;color:#263a83;font-size:17px;overflow-wrap:anywhere';
-  const inner=E('div','tim-es-card-inner');inner.style.cssText='padding:0 13px 18px';
-  card.append(label,inner);
-  card.addEventListener('toggle',()=>{if(card.open&&activeId!==id)showCard(id,false);else if(!card.open&&activeId===id)showList();});
-  cards.push(card);root.append(card);
- }
- const results=E('details','tim-es-results');
- results.append(E('summary','','Mes résultats et corrections'));
- const stat=E('div');stat.style.cssText='padding:12px;color:#293d59;line-height:1.6;background:#fff';
- stat.append(E('p','','Ouvre ce panneau pour consulter les notes et corrections de physique-chimie.'));
- results.append(stat);
- results.addEventListener('toggle',()=>{if(results.open){
-  if(window.TIM_PHYSICS_TRAINING?.renderProgress)window.TIM_PHYSICS_TRAINING.renderProgress(stat);
-  else stat.textContent='Le suivi des résultats n’est pas disponible.';
- }});
- root.append(results);
- const entResults=E('details','pc-ent-results');
- entResults.append(E('summary','','Mes résultats et corrections — exercices ENT du professeur'));
- const entSlot=E('div','pc-ent-saved-copies');
- entSlot.append(E('p','','Ouvre cette partie pour consulter les copies ENT validées par Tim.'));
- entResults.append(entSlot);
- entResults.addEventListener('toggle',()=>{
-  if(entResults.open){
-   if(window.TIM_PHYSICS_ENT?.renderProgress)window.TIM_PHYSICS_ENT.renderProgress(entSlot);
-   else entSlot.textContent='Suivi des exercices ENT momentanément indisponible.';
-  }
- });
- root.append(entResults);
- if(window.__TIM_PARENT&&!window.__TIM_GUEST)root.append(archives());
- if(options.openLessonId){
-  const target=/^PC_BIS/.test(options.openLessonId)?options.openLessonId:ORDER.find(id=>(ASSOCIATED[id]||[]).includes(options.openLessonId));
-  if(target)showCard(target,false);
- }
+const CHAPTERS=['Atomes et noyau','Ions et tests','Molécules et formules','Graphiques et mesures','Réactions chimiques','Acidité et pH','Révisions et évaluations','Archives ENT — séances sans thème identifié'];
+function chapterIndex(value){
+ const t=String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ if(/evaluation|controle|revision/.test(t))return 6;
+ if(/acidite|(?:^|\W)ph(?:\W|$)|solution acide|solution basique/.test(t))return 5;
+ if(/reaction|equation|metal.*acide|transformation chimique/.test(t))return 4;
+ if(/graphique|mesure/.test(t))return 3;
+ if(/molecule|formule/.test(t))return 2;
+ if(/ion|precipite/.test(t))return 1;
+ if(/atome|noyau|electron|proton/.test(t))return 0;
+ return 7;
 }
-window.TIM_PHYSIQUE_PATH={render};
+function directory(lessons,batch=[]){
+ const map=new Map(lessons.filter(l=>l.subject==='Physique-chimie'&&!l.timEntBatch).map(l=>[l.id,l]));
+ const associated=new Set(Object.values(ASSOCIATED).flat());
+ const result=[];
+ for(const id of ORDER){const l=map.get(id);if(l)result.push({id,title:TITLES[id]||l.title,group:chapterIndex(l.chapter),kind:'bis',date:l.date||''});}
+ for(const l of map.values()){
+  if(ORDER.includes(l.id)||associated.has(l.id))continue;
+  result.push({id:l.id,title:l.title,group:chapterIndex(l.chapter||l.title),kind:'source',date:l.date||''});
+ }
+ for(const g of batch){
+  if(!g.first?.id||result.some(r=>r.id===g.first.id))continue;
+  result.push({id:g.first.id,title:g.title,group:chapterIndex(g.chapter||g.title),kind:'batch',date:g.date||'',batch:g});
+ }
+ return result;
+}
+function resultPanel(){
+ const panel=E('details','tim-es-results');
+ panel.append(E('summary','','Mes résultats et corrections'));
+ const stat=E('div'),entStat=E('div');panel.append(stat,entStat);
+ let loaded=false;
+ panel.addEventListener('toggle',()=>{if(!panel.open||loaded)return;loaded=true;
+  window.TIM_PHYSICS_TRAINING?.renderProgress(stat);
+  window.TIM_PHYSICS_ENT?.renderProgress(entStat);
+ });
+ return panel;
+}
+function render(container,options={}){
+ root=container;opts=options;all=(options.lessons||[]).filter(x=>x.subject==='Physique-chimie');cards=[];activeId=null;
+ const rows=directory(all,options.batchGroups||[]);
+ const groups=CHAPTERS.map((name,i)=>({name,rows:rows.filter(r=>r.group===i)}));
+ function frame(title,description,backText,backAction){
+  window.TIM_LESSON_FOCUS?.reset();
+  root.replaceChildren();
+  const host=E('div','spx math-path physics-unified-path');
+  const hero=E('section','spx-hero');hero.append(E('h2','',title),E('p','',description));
+  host.append(hero,button(backText,backAction,'spx-back'));root.append(host);
+  return host;
+ }
+ function home(){
+  const host=frame('Physique-chimie','Choisis ton chapitre, puis ta leçon.','← Toutes les matières',options.back);
+  const list=E('div','math-chapter-list');
+  groups.forEach((g,i)=>{
+   if(!g.rows.length)return;
+   const b=button('',()=>category(i),'math-chapter-entry');b.dataset.pcGroup=String(i);
+   b.append(E('strong','',g.name),E('span','',g.rows.length+' fiche'+(g.rows.length>1?'s':'')+' →'));
+   list.append(b);
+  });
+  host.append(list);
+ }
+ function category(i){
+  const g=groups[i],host=frame(g.name,'Les leçons et séances de ce chapitre.','← Tous les chapitres',home);
+  const list=E('div','math-lesson-list');
+  for(const row of g.rows){
+   const b=button('',()=>openRow(row),'math-lesson-entry');b.dataset.pcStudy=row.id;
+   b.append(E('strong','',row.title),E('span','math-lesson-description',row.kind==='bis'?'Cours ENT et leçon BIS':(readable(row.date)||'Date non précisée')+' · Séance ENT'),E('span','math-lesson-open','Ouvrir la fiche →'));list.append(b);
+  }
+  host.append(list);
+  if(i===6&&!window.__TIM_GUEST)host.append(resultPanel());
+ }
+ function openRow(row){
+  if(row.kind==='batch'){options.original?.(row.id);return;}
+  returnToChapter=()=>category(row.group);
+  const host=frame(row.title,row.kind==='bis'?'Leçon de physique-chimie':readable(row.date),'← Retour aux leçons',returnToChapter);
+  if(row.kind==='bis'){
+   host.append(buildLesson(row.id));return;
+  }
+  const nav=E('nav','spx-quick-links tim-lesson-tabs'),panel=E('section','spx-panel');
+  host.append(nav,panel);
+  const labels=[['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']];
+  function select(key){
+   [...nav.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(labels[i][0]===key)));
+   panel.replaceChildren();
+   if(key==='ent'){originalPanel(panel,row.id,'course');return;}
+   if(key==='exercises'){
+    const sub=E('div','spx-quick-links'),body=E('div');panel.append(sub,body);
+    sub.append(button('Exercices du professeur',()=>originalPanel(body,row.id,'exercises'),'spx-quick-link'),
+     button('Évaluation de la leçon',()=>body.replaceChildren(E('p','','Aucune évaluation BIS distincte n’est associée à cette séance.')),'spx-quick-link'),
+     button('Entraînement libre',()=>body.replaceChildren(E('p','','Aucun entraînement libre distinct n’est associé à cette séance.')),'spx-quick-link'));
+    return;
+   }
+   panel.append(E('p','','Aucune leçon BIS distincte n’est associée à cette séance ENT.'));
+  }
+  labels.forEach(([key,label])=>nav.append(button(label,()=>select(key),'spx-quick-link')));
+  select('ent');
+ }
+ const requested=rows.find(r=>r.id===options.openLessonId||r.batch?.rows.some(l=>l.id===options.openLessonId));
+ const mapped=ORDER.find(id=>(ASSOCIATED[id]||[]).includes(options.openLessonId));
+ if(requested)openRow(requested);else if(mapped&&rows.some(r=>r.id===mapped))openRow(rows.find(r=>r.id===mapped));else home();
+}
+function renderAdmin(container,lessons=[]){
+ if(!window.__TIM_PARENT||window.__TIM_GUEST)return;
+ const previous=all;
+ try{all=lessons.filter(x=>x.subject==='Physique-chimie');container.append(archives());}finally{all=previous;}
+}
+window.TIM_PHYSIQUE_PATH={render,renderAdmin,directory};
 })();

@@ -124,7 +124,7 @@ function modelBuilder(field,index,answers,onUpdate){
 async function mount(id,host){
  host.replaceChildren();
  if(!IDS.includes(id)){setStatus(host,'Fiche ENT inconnue.');return;}
- if(guest()){setStatus(host,'Les exercices originaux et les résultats sont réservés aux comptes Parent et Tim.');return;}
+ if(guest()){if(window.TIM_GUEST_QUESTIONS)return window.TIM_GUEST_QUESTIONS(id,host);setStatus(host,'Énoncé momentanément indisponible.');return;}
  if(!api()?.physicsEntTask){setStatus(host,'Le service privé des exercices ENT n’est pas connecté.');return;}
  setStatus(host,'Chargement de la fiche du professeur…');
  let result;
@@ -240,12 +240,12 @@ async function mount(id,host){
  onChange();
  host.append(submit,resultSlot);
 }
-function renderDirectory(host,{showUnavailable=true}={}){
+function renderDirectory(host,{showUnavailable=true,ids=IDS}={}){
  host.replaceChildren();
  const heading=E('h3','','Exercices ENT du professeur — à remplir');
  host.append(heading);
- host.append(E('p','', 'Deux fiches originales entièrement récupérées : tu peux répondre dans le classeur, obtenir ta note, les corrections et les XP.'));
- for(const id of IDS){
+ host.append(E('p','',guest()?'Consulte les énoncés originaux sans les valider.':'Fiches originales à remplir dans le classeur.'));
+ for(const id of IDS.filter(id=>ids.includes(id))){
   const row=E('section','pc-ent-official-card');row.style.cssText=paper;
   row.append(E('h4','',TITLES[id]));
   row.append(E('p','',id==='PC_ENT_CTRL1'?'Fiche de contrôle : 8 questions du professeur, 10 réponses à noter.':'Tableau officiel : 7 molécules, 12 cases à remplir et des boules colorées pour construire les modèles.'));

@@ -67,15 +67,14 @@ async function openFile(file,button,kind='view',row=null){
 }
 async function lessonFiles(id,slot){
  slot.replaceChildren();
- if(window.__TIM_GUEST){message(slot,'Les documents originaux sont réservés aux comptes Tim et Parent.');return;}
  const api=bridge();if(!api){message(slot,'Le lecteur privé n’est pas disponible.');return;}
- const targets=ASSOCIATION[id]||[];
+ const targets=ASSOCIATION[id]||(/^PCENT/.test(id)?[id]:[]);
  if(!targets.length){message(slot,'Aucune pièce jointe originale n’est associée à cette leçon dans la collecte ENT.');return;}
  message(slot,'Recherche des documents originaux dans le classeur privé…');
  try{
-  const files=(await Promise.all(targets.map(id=>api.list('lesson',id)))).flat();
+  const files=(await Promise.all(targets.map(async target=>(await api.list('lesson',target)).map(file=>({...file,documentTarget:target}))))).flat();
   slot.replaceChildren();
-  if(!files.length){message(slot,'Les documents ENT sont récupérés, mais pas encore importés dans le lecteur privé. Le compte Parent peut les importer depuis son archive ZIP, sans quitter le classeur.');return;}
+  if(!files.length){message(slot,'Aucun document original accessible pour cette séance.');return;}
   for(const file of files){
    const isPdf=(file.mime||'').includes('pdf')||/\.pdf$/i.test(file.fileName||'');
    const row=E('div','pc-doc-row');
@@ -84,8 +83,8 @@ async function lessonFiles(id,slot){
    row.append(E('strong','',title+(file.title||file.fileName)));
    const err=E('p');err.style.cssText='color:#a34c42;font-size:13px';
    if(isPdf){
-    if(window.TIM_PHYSICS_INLINE_PDF?.originalFiles){
-     window.TIM_PHYSICS_INLINE_PDF.originalFiles(id,row,[file]);
+    if(window.TIM_PHYSICS_INLINE_PDF?.createFullInline){
+     row.append(window.TIM_PHYSICS_INLINE_PDF.createFullInline({target:file.documentTarget,fileName:file.fileName},'Document du professeur — '+(file.title||file.fileName),file));
     }else{
      row.append(E('p','','Le lecteur intégré du PDF est indisponible.'));
     }

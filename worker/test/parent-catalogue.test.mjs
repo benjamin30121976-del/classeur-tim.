@@ -58,3 +58,28 @@ test('le suivi Parent est contenu dans sa page et ne déborde pas sur les matiè
  assert.match(xp,/const placeholder=notice\(/);
  assert.doesNotMatch(xp,/const notice=/);
 });
+
+
+test('physique : catalogue commun, sept BIS conservées et nouvelles séances intégrées',()=>{
+ const W={};
+ const pack=fs.readFileSync(new URL('../../physique-chimie-pack.js',import.meta.url),'utf8');
+ const src=fs.readFileSync(new URL('../../physique-chimie-parcours.js',import.meta.url),'utf8');
+ Function('window',pack)(W);Function('window',src)(W);
+ const rows=W.TIM_PHYSIQUE_PATH.directory(W.TIM_PHYSIQUE_PACK.lessons,[{first:{id:'TEST_ACIDITE'},title:'Acidité et pH',chapter:'Acidité et pH'}]);
+ assert.equal(rows.filter(r=>r.kind==='bis').length,7);
+ assert.equal(rows.length,11);
+ assert.equal(rows.find(r=>r.id==='TEST_ACIDITE').group,5);
+ assert.equal(rows.find(r=>r.id==='PCENT6390168').group,6);
+ assert.equal(rows.filter(r=>r.group===7).length,2);
+ const app=fs.readFileSync(new URL('../../app.js',import.meta.url),'utf8');
+ assert.match(app,/TIM_PHYSIQUE_PATH\.render\(root,\{lessons:DATA\.lessons,back:renderMatieres,openLessonId,batchGroups:/);
+ assert.match(app,/TIM_PHYSIQUE_PATH\.renderAdmin\(physics,DATA\.lessons\)/);
+});
+test('physique : PDF dans la leçon et énoncés ENT sans correction pour le visiteur',()=>{
+ const docs=fs.readFileSync(new URL('../../physique-chimie-documents.js',import.meta.url),'utf8');
+ const exercises=fs.readFileSync(new URL('../../physique-chimie-ent-exercices.js',import.meta.url),'utf8');
+ const server=fs.readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
+ assert.match(docs,/createFullInline\(\{target:file\.documentTarget,fileName:file\.fileName\}/);
+ assert.match(exercises,/return window\.TIM_GUEST_QUESTIONS\(id,host\)/);
+ assert.match(server,/task\.fields\.map\(f=>\(\{prompt:f\.label,type:'text'\}\)\)/);
+});
