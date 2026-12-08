@@ -10,7 +10,7 @@ function reset(){
  if(active){active.querySelector(':scope > .tim-reading-return')?.remove();active=null;}
 }
 function select(card){
- if(!root?.contains(card)||!card.open||card.closest('[hidden]'))return;
+ if(!root?.contains(card)||!card.open||card.closest('[hidden],.spanish-unified-path'))return;
  if(active===card)return;
  reset();active=card;
  card.classList.add('tim-reading-card');
@@ -31,13 +31,13 @@ function install(){
   const card=event.target;
   if(!(card instanceof HTMLElement)||!card.matches(CARD))return;
   // Une sous-fiche interne n'est pas une nouvelle leçon.
-  if(card.parentElement?.closest(CARD))return;
+  if(card.parentElement?.closest(CARD)||card.closest('.spanish-unified-path'))return;
   if(card.open)select(card);else if(active===card)reset();
  },true);
  const observer=new MutationObserver(()=>{
   if(active&&!root.contains(active))reset();
   if(!active){
-   const card=[...root.querySelectorAll(CARD+'[open]')].find(n=>!n.parentElement?.closest(CARD)&&!n.closest('[hidden]')&&n.getClientRects().length);
+   const card=[...root.querySelectorAll(CARD+'[open]')].find(n=>!n.parentElement?.closest(CARD)&&!n.closest('[hidden],.spanish-unified-path')&&n.getClientRects().length);
    if(card)select(card);
   }
  });
