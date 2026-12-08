@@ -1689,12 +1689,12 @@ function makeXPPanel(){
  const guest=Boolean(window.__TIM_GUEST),st=guest?null:xpInfo(),week=Math.max(0,Number(st?.week)||0);
  const cap=Math.min(75,week),value=week.toLocaleString('fr-FR');
  const carry=window.TIM_XP.xpCarryActive(parisDay(new Date()));
- const notice=xpBarExceptionNotice();
+ const xpNotice=xpBarExceptionNotice();
  const wrapper=E('section','xp-showcase');
  const top=E('div','xp-showcase-top');
  top.append(E('div','xp-showcase-title',carry?'MES XP CONSERVÉS':'MES XP DE LA SEMAINE'),E('strong','xp-current-count',guest?'OBJECTIF : 75 XP':value+' / 75 XP'));
  wrapper.append(top);
- if(notice)wrapper.append(E('p','xp-explainer',notice));
+ if(xpNotice)wrapper.append(E('p','xp-explainer',xpNotice));
  const art=E('div','xp-illustration');
  const picture=E('img','xp-illustration-img');
  picture.src='./assets/barre-xp-original.png';
