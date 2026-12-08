@@ -48,3 +48,13 @@ test('pas de commandes de gestion dans les leçons, accès maintenu dans adminis
  assert.match(boot,/cloudCallable\('getParentCourseContent'\)/);
  assert.match(boot,/payload\?\.additionsIncomplete===true/);
 });
+test('le suivi Parent est contenu dans sa page et ne déborde pas sur les matières',()=>{
+ const app=fs.readFileSync(new URL('../../app.js',import.meta.url),'utf8');
+ const boot=fs.readFileSync(new URL('../../boot.js',import.meta.url),'utf8');
+ assert.match(boot,/getElementById\('parent'\)\.append\(panel\)/);
+ assert.match(boot,/getElementById\('parent'\)\.prepend\(banner\)/);
+ assert.doesNotMatch(boot,/getElementById\('account-strip'\)\.after\((panel|banner)\)/);
+ const xp=app.slice(app.indexOf('function makeXPPanel(){'),app.indexOf('function refreshXPHeader'));
+ assert.match(xp,/const placeholder=notice\(/);
+ assert.doesNotMatch(xp,/const notice=/);
+});
