@@ -138,3 +138,41 @@ test('anglais libre : navigation séparée, aucune validation ni écriture de r�
  assert.match(client,/bridge\(\)\.englishFreeGrade/);
  assert.match(server,/if\(data\.action==='gradeEnglishFreePractice'\)return respond\(\{data:await gradeEnglishFreePractice\(null,uid/);
 });
+
+
+test('menu Exercices compact : quatre accès distincts, mêmes matières pour les trois profils',()=>{
+ const app=fs.readFileSync(new URL('../../app.js',import.meta.url),'utf8');
+ const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');
+ const pack=fs.readFileSync(new URL('../../anglais-pack.js',import.meta.url),'utf8');
+ const start=app.indexOf("  document.getElementById('exercise-count').textContent='';\n  root.className='exercise-home-menu';");
+ const end=app.indexOf("  });return;\n }\n finder.classList.remove('hide')",start)+5;
+ assert.ok(start>=0&&end>start);
+ const section=app.slice(start,end);
+ assert.doesNotMatch(section,/freeEntDailyPanel|bonusMissionPanel/);
+ class N{
+  constructor(t,c='',v=''){this.tag=t;this.className=c;this.textContent=v;this.children=[];this.classList={add(){}};}
+  append(...ns){this.children.push(...ns);}
+  addEventListener(_e,fn){this.onclick=fn;}
+ }
+ const E=(t,c,v)=>new N(t,c,v),root=new N('root'),count=new N('p'),document={getElementById:()=>count};
+ const W={};Function('window',pack)(W);
+ const run=Function('root','document','E','DATA','SCHOOL_SUBJECTS','window','bases','englishSeriesFor','renderExerciseIndex','scrollTop',
+  "let exerciseSubject='',exerciseMode='',exerciseGroup='',bonusCatalogSubject='';"+section+";return {getMode:()=>exerciseMode,getSubject:()=>exerciseSubject};");
+ for(const role of ['Parent','Tim','Visiteur']){
+  root.children=[];W.__TIM_PARENT=role==='Parent';W.__TIM_GUEST=role==='Visiteur';
+  const h=run(root,document,E,{exercises:Array.from({length:21},()=>({timEntBatch:true,kind:'daily',category:'challenge',questions:Array(10).fill({})}))},['Espagnol','Mathématiques','Physique-chimie','Anglais','SVT'],W,[],b=>Array(['EN_BIS01','EN_BIS02'].includes(b.id)?3:1).fill('test'),()=>{},()=>{});
+  const menu=root.children[0].children[1].children;
+  assert.equal(menu.length,4);
+  assert.equal(root.children[1].children[1].children.length,5);
+  for(const [i,mode] of ['school-all','homework-bonus','daily-free','bonus-mission'].entries()){
+   menu[i].onclick();assert.equal(h.getMode(),mode);
+  }
+  const english=root.children[1].children[1].children[3];
+  assert.equal(english.children[2].textContent,'20 exercice(s) disponible(s)');
+  english.onclick();assert.equal(h.getSubject(),'Anglais');
+ }
+ assert.ok(html.includes('#exercise-list.tim-daily-directory{grid-template-columns:minmax(0,1fr)!important}'));
+ assert.ok(html.includes('#exercise-list .ent-free-daily-panel .tile strong{color:#fff!important'));
+ assert.match(app,/const free=\/\^ENF_L0\[1-8\]_01\$\/\.test\(id\)/);
+ assert.ok(app.includes("openEnglishTrainingFromExercises('ENF_L'+lesson.id.slice(-2)+'_01'"));
+});
