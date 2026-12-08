@@ -124,7 +124,7 @@ function modelBuilder(field,index,answers,onUpdate){
 async function mount(id,host){
  host.replaceChildren();
  if(!IDS.includes(id)){setStatus(host,'Fiche ENT inconnue.');return;}
- if(guest()){setStatus(host,'Les exercices originaux et les résultats sont réservés aux comptes Parent et Tim.');return;}
+ if(guest()){if(window.TIM_GUEST_QUESTIONS)return window.TIM_GUEST_QUESTIONS(id,host);setStatus(host,'Énoncé momentanément indisponible.');return;}
  if(!api()?.physicsEntTask){setStatus(host,'Le service privé des exercices ENT n’est pas connecté.');return;}
  setStatus(host,'Chargement de la fiche du professeur…');
  let result;
