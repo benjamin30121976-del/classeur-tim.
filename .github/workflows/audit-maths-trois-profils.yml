@@ -1,0 +1,116 @@
+name: Audit lecture seule maths trois profils
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/audit-maths-trois-profils.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Installer Chromium
+        run: |
+          npm install --prefix /tmp/tim-math-audit --no-audit --no-fund playwright
+          /tmp/tim-math-audit/node_modules/.bin/playwright install --with-deps chromium
+      - name: Examiner la production sans soumettre d'exercice
+        env:
+          NODE_PATH: /tmp/tim-math-audit/node_modules
+          P_EMAIL: ${{ secrets.TIM_PARENT_EMAIL }}
+          P_PASS: ${{ secrets.TIM_PARENT_PASSWORD }}
+          T_EMAIL: ${{ secrets.TIM_TIM_EMAIL || secrets.TIM_STUDENT_EMAIL || secrets.TIM_EMAIL }}
+          T_PASS: ${{ secrets.TIM_TIM_PASSWORD || secrets.TIM_STUDENT_PASSWORD || secrets.TIM_PASSWORD }}
+        run: |
+          node <<'AUDIT'
+          const {chromium}=require('playwright');
+          const origin='https://classeur-tim-v16.pages.dev';
+          const roles=[['Parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['Tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS],['Invité','#guest-enter']];
+          (async()=>{
+           const browser=await chromium.launch({headless:true});
+           const results={};
+           for(const [role,button,email,pass] of roles){
+            const ctx=await browser.newContext({viewport:{width:390,height:844},locale:'fr-FR',isMobile:true,hasTouch:true,deviceScaleFactor:1});
+            const page=await ctx.newPage();
+            let stage='configuration';const result={role,ok:false};
+            try{
+             if(role!=='Invité'&&!(email&&pass))throw Error('configuration absente');
+             stage='chargement';
+             await page.goto(origin+'/?audit-maths=20261208',{waitUntil:'domcontentloaded',timeout:30000});
+             result.version=await page.locator('script[src*="maths-parcours.js"]').getAttribute('src');
+             stage='connexion';await page.locator(button).click({timeout:10000});
+             if(role!=='Invité'){
+              await page.locator('#login-email').fill(email);
+              await page.locator('#login-password').fill(pass);
+              await page.locator('#login-button').click();
+             }
+             await page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.TIM_PEDAGOGY_NAVIGATE==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:35000});
+             result.auth=await page.evaluate(()=>({parent:!!window.__TIM_PARENT,guest:!!window.__TIM_GUEST}));
+             if(result.auth.parent!==(role==='Parent')||result.auth.guest!==(role==='Invité'))throw Error('role incorrect');
+             const intro=page.locator('#intro-screen');
+             if(await intro.isVisible()){
+              await page.locator('#intro-silent').click({timeout:5000}).catch(()=>{});
+              await intro.waitFor({state:'hidden',timeout:15000}).catch(()=>{});
+             }
+             stage='sommaire';
+             await page.locator('[data-nav="matieres"]').first().click({timeout:10000});
+             await page.locator('.matter-card').filter({has:page.locator('strong',{hasText:'Mathématiques'})}).click({timeout:10000});
+             const root=page.locator('#matieres-content');
+             const chapters=root.locator('[data-math-group]');
+             await chapters.first().waitFor({timeout:10000});
+             result.home=await root.evaluate(el=>({chapters:[...el.querySelectorAll('[data-math-group]')].map(b=>({id:b.dataset.mathGroup,title:b.querySelector('strong').textContent.trim(),count:b.querySelector('span').textContent.trim()})),obsolete:/Dernier cours ENT|Nouveaux cours ENT et entraînements|Exercices ENT originaux à remplir|importer les 17 PDF/.test(el.innerText),overflow:el.scrollWidth>el.clientWidth+3,whiteText:[...el.querySelectorAll('.math-chapter-entry strong')].some(n=>getComputedStyle(n).color==='rgb(255, 255, 255)')}));
+             result.catalog=await page.evaluate(()=>({lessons:window.__TIM_DATA.lessons.filter(x=>x.subject==='Mathématiques').map(x=>x.id).sort(),exercises:window.__TIM_DATA.exercises.filter(x=>x.subject==='Mathématiques').map(x=>x.id).sort()}));
+             result.chapters=[];
+             for(const c of result.home.chapters){
+              stage='chapitre '+c.id;
+              await root.locator('[data-math-group="'+c.id+'"]').click({timeout:8000});
+              await root.locator('.math-lesson-list').waitFor({timeout:8000});
+              const rows=await root.locator('.math-lesson-entry').evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.mathStudy||n.dataset.mathBatch||n.dataset.mathOpenOriginal,title:n.querySelector('strong')?.textContent.trim()})));
+              result.chapters.push({id:c.id,rows});
+              await root.locator('[data-math-back]').click({timeout:8000});
+             }
+             stage='leçon et PDF';await root.locator('[data-math-group="3"]').click();
+             await root.locator('[data-math-study="MBIS14"]').click();
+             await root.locator('[data-study-content]').waitFor();
+             result.tabs=await root.locator('.tim-lesson-tabs button').allTextContents();
+             const documentPanel=root.locator('.attachment-panel').first();
+             if(await documentPanel.count()){
+              await documentPanel.locator('.attachment-list').waitFor({timeout:10000}).catch(()=>{});
+              await page.waitForFunction(()=>{const p=document.querySelector('#matieres-content .attachment-panel');return p&&!p.innerText.includes('Chargement des pièces jointes');},null,{timeout:12000}).catch(()=>{});
+              result.pdf={listed:await documentPanel.locator('.attachment-row').count(),inline:await documentPanel.locator('.pc-inline-full-document').count(),status:await documentPanel.locator('p.small').first().textContent().catch(()=>null)};
+              const pdf=documentPanel.locator('.pc-inline-full-document').first();
+              if(await pdf.count()){
+               await pdf.scrollIntoViewIfNeeded();
+               await page.waitForFunction(()=>{const el=document.querySelector('#matieres-content .pc-inline-full-document');return el&&(el.querySelector('.pc-pdf-page')||/Impossible de charger|Document privé/.test(el.textContent));},null,{timeout:15000}).catch(()=>{});
+               const first=pdf.locator('.pc-pdf-page').first();
+               if(await first.count())await first.scrollIntoViewIfNeeded().catch(()=>{});
+               await page.waitForFunction(()=>document.querySelector('#matieres-content .pc-pdf-page[data-rendered="1"]'),null,{timeout:12000}).catch(()=>{});
+               result.pdf.pages=await pdf.locator('.pc-pdf-page').count();
+               result.pdf.rendered=await pdf.locator('.pc-pdf-page[data-rendered="1"]').count();
+               result.pdf.error=await pdf.evaluate(n=>/Impossible de charger|Document privé/.test(n.textContent));
+              }
+             }
+             await root.getByRole('button',{name:'Leçon BIS',exact:true}).click();
+             result.bis=await root.locator('.math-reading-lesson').isVisible();
+             await root.getByRole('button',{name:'Je n’ai pas compris',exact:true}).click();
+             result.help=await root.locator('.math-help-page').isVisible();
+             await root.getByRole('button',{name:'Entraînement / Exercices',exact:true}).click();
+             await root.getByRole('button',{name:'Exercices du professeur',exact:true}).click();
+             result.school=await root.locator('.math-ent-entry').count();
+             result.ok=!result.home.obsolete&&!result.home.overflow&&result.bis&&result.help&&result.school>0;
+            }catch(e){result.stage=stage;result.failure=e?.name==='TimeoutError'?'délai de chargement dépassé':'contrôle interrompu';}
+            results[role]=result;
+            // Aucun titre privé de cours, aucune note, aucun identifiant de compte, aucun PDF dans les logs.
+            console.log('AUDIT_ROLE '+JSON.stringify({role,ok:result.ok,version:result.version,stage:result.stage,failure:result.failure,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.chapters?.map(c=>({id:c.id,count:c.rows.length})),tabs:result.tabs,pdf:result.pdf,bis:result.bis,help:result.help,school:result.school}));
+            await ctx.close();
+           }
+           const parent=results.Parent;
+           for(const role of ['Tim','Invité']){
+            const other=results[role];
+            const compare=(a,b)=>a&&b?{missing:a.filter(x=>!b.includes(x)).length,extra:b.filter(x=>!a.includes(x)).length}:null;
+            console.log('AUDIT_COMPARE '+JSON.stringify({role,home:parent.home&&other.home?JSON.stringify(parent.home.chapters)===JSON.stringify(other.home.chapters):null,lessonDiff:compare(parent.catalog?.lessons,other.catalog?.lessons),exerciseDiff:compare(parent.catalog?.exercises,other.catalog?.exercises),navigationDiff:compare(parent.chapters?.flatMap(c=>c.rows.map(r=>c.id+':'+r.id)),other.chapters?.flatMap(c=>c.rows.map(r=>c.id+':'+r.id)))}));
+           }
+           await browser.close();
+           if(Object.values(results).some(r=>!r.ok))process.exitCode=1;
+          })().catch(()=>{console.error('Audit navigateur interrompu');process.exitCode=1});
+          AUDIT
