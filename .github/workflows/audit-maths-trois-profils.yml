@@ -1,4 +1,4 @@
-name: Audit lecture seule maths trois profils
+name: Audit lecture seule espagnol trois profils
 on:
   pull_request:
     branches: [main]
@@ -27,108 +27,94 @@ jobs:
           const origin='https://classeur-tim-v16.pages.dev';
           const roles=[['Parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['Tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS],['Invité','#guest-enter']];
           (async()=>{
-           let live=false;for(let i=0;i<12;i++){try{const html=await (await fetch(origin+'/?deployment-check='+i,{cache:'no-store'})).text();if(html.includes('parent-pages-v2')){live=true;break;}}catch{}await new Promise(r=>setTimeout(r,5000));}if(!live)throw Error('version Parent absente');console.log('AUDIT_PRODUCTION_VERSION parent-pages-v2');
+           let live=false;for(let i=0;i<15;i++){try{const html=await (await fetch(origin+'/?espagnol-check='+i,{cache:'no-store'})).text();if(html.includes('espagnol-rangement-20261208')){live=true;break;}}catch{}await new Promise(r=>setTimeout(r,5000));}
+           if(!live)throw Error('version espagnol absente');
+           console.log('AUDIT_PRODUCTION_VERSION espagnol-rangement-20261208');
            const browser=await chromium.launch({headless:true});
            const results={};
            for(const [role,button,email,pass] of roles){
-            const ctx=await browser.newContext({viewport:{width:390,height:844},locale:'fr-FR',deviceScaleFactor:1,serviceWorkers:'block'});
-            await ctx.route('**/*',async route=>{const req=route.request(),u=new URL(req.url()),method=req.method();if(['GET','HEAD','OPTIONS'].includes(method))return route.continue();if(u.origin===origin&&u.pathname==='/api/tim'){try{const a=req.postDataJSON().action;if(/^get[A-Z]/.test(a)||['guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','familySpanishLegacyTask'].includes(a))return route.continue();}catch{}return route.abort();}if(u.hostname==='identitytoolkit.googleapis.com'&&/accounts:(signInWithPassword|lookup)$/.test(u.pathname))return route.continue();if(u.hostname==='securetoken.googleapis.com'&&u.pathname==='/v1/token')return route.continue();if(u.hostname==='firestore.googleapis.com'&&(/Listen\/channel$|documents:(batchGet|runQuery)$/.test(u.pathname)))return route.continue();return route.abort();});
-            const page=await ctx.newPage();
-            let stage='configuration';const result={role,ok:false};let authStatus=0,courseStatus=0;const errors=[];const responses=[];
-            page.on('pageerror',e=>errors.push({name:e.name,message:String(e.message||'').slice(0,200),source:String(e.stack||'').split('\n').slice(1,3).join(' ').replace(/https?:\/\/[^\s)]+\?/g,'[script]?').slice(0,240)}));
-            page.on('response',resp=>{const u=new URL(resp.url());if(u.origin!==origin||u.pathname!=='/api/tim')return;try{const a=resp.request().postDataJSON().action;if(/^get[A-Z]/.test(a))responses.push({action:a,status:resp.status()});}catch{}});
-            page.on('response',resp=>{const u=new URL(resp.url());if(u.hostname==='identitytoolkit.googleapis.com'&&u.pathname.endsWith(':signInWithPassword'))authStatus=resp.status();if(u.origin===origin&&u.pathname==='/api/tim'){try{if(['getTimCourseContent','getParentCourseContent'].includes(resp.request().postDataJSON().action))courseStatus=resp.status();}catch{}}});
+            const ctx=await browser.newContext({viewport:{width:390,height:844},locale:'fr-FR',serviceWorkers:'block'});
+            await ctx.route('**/*',async route=>{
+             const req=route.request(),u=new URL(req.url()),method=req.method();
+             if(['GET','HEAD','OPTIONS'].includes(method))return route.continue();
+             if(u.origin===origin&&u.pathname==='/api/tim'){
+              try{const a=req.postDataJSON().action;if(/^get[A-Z]/.test(a)||['guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','guestSpanishLessonPdfs','familySpanishLegacyTask'].includes(a))return route.continue();}catch{}return route.abort();
+             }
+             if(u.hostname==='identitytoolkit.googleapis.com'&&/accounts:(signInWithPassword|lookup)$/.test(u.pathname))return route.continue();
+             if(u.hostname==='securetoken.googleapis.com'&&u.pathname==='/v1/token')return route.continue();
+             if(u.hostname==='firestore.googleapis.com'&&(/Listen\/channel$|documents:(batchGet|runQuery)$/.test(u.pathname)))return route.continue();
+             return route.abort();
+            });
+            const page=await ctx.newPage();const result={role,ok:false,errors:[]};
+            let stage='connexion';
+            page.on('pageerror',e=>result.errors.push(e.name));
             try{
-             if(role!=='Invité'&&!(email&&pass))throw Error('configuration absente');
-             stage='chargement';
              await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:30000});
-             result.version=await page.locator('script[src*="maths-parcours.js"]').getAttribute('src');
-             stage='connexion';await page.locator(button).click({timeout:10000});
-             if(role!=='Invité'){
-              await page.locator('#login-email').fill(email);
-              await page.locator('#login-password').fill(pass);
-              await page.locator('#login-button').click();
-             }
+             await page.locator(button).click({timeout:10000});
+             if(role!=='Invité'){if(!(email&&pass))throw Error('configuration absente');await page.locator('#login-email').fill(email);await page.locator('#login-password').fill(pass);await page.locator('#login-button').click();}
              await page.locator('body.ready').waitFor({timeout:45000});
-             stage='initialisation application';await page.waitForFunction(()=>typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:15000});
+             await page.waitForFunction(()=>typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:15000});
              result.auth=await page.evaluate(()=>({parent:!!window.__TIM_PARENT,guest:!!window.__TIM_GUEST}));
-             if(result.auth.parent!==(role==='Parent')||result.auth.guest!==(role==='Invité'))throw Error('role incorrect');
-             const intro=page.locator('#intro-screen');
-             if(await intro.isVisible()){
-              await page.locator('#intro-silent').click({timeout:5000}).catch(()=>{});
-              await intro.waitFor({state:'hidden',timeout:15000}).catch(()=>{});
-             }
-             stage='sommaire';
-             stage='navigation matières'; await page.locator('[data-nav="matieres"]').filter({visible:true}).first().click({timeout:12000});
-             stage='carte mathématiques'; await page.locator('.matter-card').filter({hasText:'Mathématiques'}).first().click({timeout:12000});
+             if(result.auth.parent!==(role==='Parent')||result.auth.guest!==(role==='Invité'))throw Error('profil incorrect');
+             const intro=page.locator('#intro-screen');if(await intro.isVisible()){await page.locator('#intro-silent').click({timeout:5000}).catch(()=>{});await intro.waitFor({state:'hidden',timeout:15000}).catch(()=>{});}
+             stage='sommaire';await page.locator('[data-nav="matieres"]').filter({visible:true}).first().click({timeout:10000});
+             await page.locator('.matter-card').filter({hasText:'Espagnol'}).first().click({timeout:10000});
              const root=page.locator('#matieres-content');
-             const chapters=root.locator('[data-math-group]');
-             await chapters.first().waitFor({timeout:10000});
-             stage='lecture du sommaire'; result.home=await root.evaluate(el=>({chapters:[...el.querySelectorAll('[data-math-group]')].map(b=>({id:b.dataset.mathGroup,title:b.querySelector('strong')?.textContent.trim()||'',count:b.querySelector('span')?.textContent.trim()||''})),obsolete:/Dernier cours ENT|Nouveaux cours ENT et entraînements|Exercices ENT originaux à remplir|importer les 17 PDF/.test(el.innerText),overflow:el.scrollWidth>el.clientWidth+3,whiteText:[...el.querySelectorAll('.math-chapter-entry strong')].some(n=>getComputedStyle(n).color==='rgb(255, 255, 255)')}));
-             result.catalog=await page.evaluate(()=>({lessons:window.__TIM_DATA.lessons.filter(x=>x.subject==='Mathématiques').map(x=>x.id).sort(),exercises:window.__TIM_DATA.exercises.filter(x=>x.subject==='Mathématiques').map(x=>x.id).sort()}));
-             result.chapters=[];
+             await root.locator('[data-es-group]').first().waitFor({timeout:10000});
+             result.home=await root.evaluate(el=>({chapters:[...el.querySelectorAll('[data-es-group]')].map(b=>({id:b.dataset.esGroup,title:b.querySelector('strong').textContent.trim(),count:b.querySelector('span').textContent.trim()})),overflow:el.scrollWidth>el.clientWidth+3,oldPanels:el.querySelectorAll('.ent-es-archive-parent,.tim-ent18-import-tools,.tim-es-chronological,#tim-ent-batch-lessons').length,globalPanel:document.querySelector('#parent-corrections')?.checkVisibility()||false}));
+             result.groups=[];
              for(const c of result.home.chapters){
-              stage='chapitre '+c.id;
-              await root.locator('[data-math-group="'+c.id+'"]').click({timeout:8000});
-              await root.locator('.math-lesson-list').waitFor({timeout:8000});
-              const rows=await root.locator('.math-lesson-entry').evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.mathStudy||n.dataset.mathBatch||n.dataset.mathOpenOriginal,title:n.querySelector('strong')?.textContent.trim()})));
-              result.chapters.push({id:c.id,rows});
-              await root.locator('[data-math-back]').click({timeout:8000});
+              stage='chapitre '+c.id;await root.locator('[data-es-group="'+c.id+'"]').click();
+              await root.locator('[data-es-study]').first().waitFor({timeout:10000});
+              result.groups.push({id:c.id,rows:await root.locator('[data-es-study]').evaluateAll(nodes=>nodes.map(n=>n.dataset.esStudy))});
+              await root.locator('.spx-back').first().click();
              }
-             stage='leçon et PDF';await root.locator('[data-math-group="3"]').click();
-             await root.locator('[data-math-study="MBIS14"]').click();
-             await root.locator('[data-study-content]').waitFor();
-             result.tabs=await root.locator('.tim-lesson-tabs button').allTextContents();
-             result.globalPanel=await page.locator('#parent-corrections:visible, #parent-history-state:visible').count();
-             const documentPanel=root.locator('.attachment-panel').first();
-             if(await documentPanel.count()){
-              await documentPanel.locator('.attachment-list').waitFor({timeout:10000}).catch(()=>{});
-              await page.waitForFunction(()=>{const p=document.querySelector('#matieres-content .attachment-panel');return p&&!p.innerText.includes('Chargement des pièces jointes');},null,{timeout:12000}).catch(()=>{});
-              result.pdf={listed:await documentPanel.locator('.attachment-row').count(),inline:await documentPanel.locator('.pc-inline-full-document').count(),status:await documentPanel.locator('p.small').first().textContent().catch(()=>null)};
-              const pdf=documentPanel.locator('.pc-inline-full-document').first();
-              if(await pdf.count()){
-               await pdf.scrollIntoViewIfNeeded();
-               await page.waitForFunction(()=>{const el=document.querySelector('#matieres-content .pc-inline-full-document');return el&&(el.querySelector('.pc-pdf-page')||/Impossible de charger|Document privé/.test(el.textContent));},null,{timeout:15000}).catch(()=>{});
-               const first=pdf.locator('.pc-pdf-page').first();
+             result.catalog=await page.evaluate(()=>({lessons:window.__TIM_DATA.lessons.filter(x=>x.subject==='Espagnol').map(x=>x.id).sort(),exercises:window.__TIM_DATA.exercises.filter(x=>x.subject==='Espagnol').map(x=>x.id).sort()}));
+             result.probes=[];
+             for(const id of ['10099~6400501','10099~6400554','10099~6400537','10099~6400507']){
+              stage='fiche '+id;
+              const group=result.groups.find(g=>g.rows.includes(id));if(!group)throw Error('fiche absente');
+              await root.locator('[data-es-group="'+group.id+'"]').click();
+              await root.locator('[data-es-study="'+id+'"]').click();
+              await root.locator('.tim-lesson-tabs').first().waitFor({timeout:10000});
+              const nav=root.locator('.tim-lesson-tabs').first();
+              const probe={id,tabs:await nav.locator('button').allTextContents()};
+              // Laisser les documents se monter sans enregistrer aucune tentative.
+              await page.waitForFunction(()=>document.querySelector('#matieres-content .pc-inline-full-document')||/Aucun PDF|Aucune fiche|non importé|non encore importé|indisponible/.test(document.querySelector('#matieres-content')?.innerText||''),null,{timeout:7000}).catch(()=>{});
+              const inline=root.locator('.pc-inline-full-document');
+              probe.pdfs=await inline.count();
+              if(probe.pdfs){
+               await inline.first().scrollIntoViewIfNeeded().catch(()=>{});
+               await page.waitForFunction(()=>document.querySelector('#matieres-content .pc-pdf-page'),null,{timeout:10000}).catch(()=>{});
+               probe.pdfPages=await inline.first().locator('.pc-pdf-page').count();
+               const first=inline.first().locator('.pc-pdf-page').first();
                if(await first.count())await first.scrollIntoViewIfNeeded().catch(()=>{});
-               await page.waitForFunction(()=>document.querySelector('#matieres-content .pc-pdf-page[data-rendered="1"]'),null,{timeout:12000}).catch(()=>{});
-               result.pdf.pages=await pdf.locator('.pc-pdf-page').count();
-               result.pdf.rendered=await pdf.locator('.pc-pdf-page[data-rendered="1"]').count();
-               result.pdf.error=await pdf.evaluate(n=>/Impossible de charger|Document privé/.test(n.textContent));
+               await page.waitForFunction(()=>document.querySelector('#matieres-content .pc-pdf-page[data-rendered="1"]'),null,{timeout:10000}).catch(()=>{});
+               probe.rendered=await inline.first().locator('.pc-pdf-page[data-rendered="1"]').count();
               }
+              await nav.getByRole('button',{name:'Leçon BIS',exact:true}).click();
+              probe.bis=await root.getByRole('heading',{name:/Leçon BIS|À quoi sert cette leçon|comprendre|je comprends/i}).first().isVisible().catch(()=>false);
+              await nav.getByRole('button',{name:'Je n’ai pas compris',exact:true}).click();
+              probe.help=await root.getByText(/Choisis ce qui te bloque|Je n’ai pas compris|Je repère d’abord la personne/, {exact:false}).last().isVisible().catch(()=>false);
+              await nav.getByRole('button',{name:'Entraînement / Exercices',exact:true}).click();
+              await root.getByRole('button',{name:'Évaluation de la leçon',exact:true}).click();
+              probe.exercises=await root.getByRole('button',{name:/^Exercice (0?[1-3]) —/}).count();
+              probe.admin=await root.getByRole('button',{name:/^(Supprimer|Retirer de la visite|Partager avec les invités|Installer cette fiche PDF privée)$/}).count();
+              result.probes.push(probe);
+              await root.locator('.spx-back').first().click();
+              await root.locator('.spx-back').first().click();
              }
-             result.adminInLesson=await root.getByRole('button',{name:/^(Supprimer|Retirer de la visite|Partager avec les invités)$/}).count();
-             await root.getByRole('button',{name:'Leçon BIS',exact:true}).click();
-             result.bis=await root.locator('.math-reading-lesson').isVisible();
-             await root.getByRole('button',{name:'Je n’ai pas compris',exact:true}).click();
-             result.help=await root.locator('.math-help-page').isVisible();
-             await root.getByRole('button',{name:'Entraînement / Exercices',exact:true}).click();
-             await root.getByRole('button',{name:'Exercices du professeur',exact:true}).click();
-             result.school=await root.locator('.math-ent-entry').count();
-             if(role==='Parent'){
-              stage='administration';await page.locator('[data-nav="parent"]').filter({visible:true}).first().click({timeout:8000});
-              const admin=page.locator('#parent-content .parent-admin-section');
-              await admin.waitFor({timeout:8000});
-              result.adminCollapsed=await admin.evaluate(el=>!el.open);
-              result.adminOutside=await page.locator('#parent-content .parent-admin-tools').count()===1;
-              await admin.locator('summary').first().click();
-              await admin.getByText('Gérer les documents de ce cours ou exercice',{exact:true}).waitFor({timeout:8000});
-              result.adminAvailable=true;
-             }
-             result.ok=!result.home.obsolete&&!result.home.overflow&&result.bis&&result.help&&result.school>0&&result.adminInLesson===0&&result.globalPanel===0&&(role!=='Parent'||(result.adminCollapsed&&result.adminOutside&&result.adminAvailable));
-            }catch(e){result.stage=stage;result.failure=e?.name==='TimeoutError'?'délai de chargement dépassé':String(e?.name||'Error');result.accessStatus=await page.locator('#access-status').textContent().catch(()=>null);result.debug=await page.evaluate(()=>({ready:document.body.classList.contains('ready'),parent:!!window.__TIM_PARENT,data:!!window.__TIM_DATA,lessons:window.__TIM_DATA?.lessons?.length||0,openLesson:typeof window.openLesson,navigate:typeof window.TIM_PEDAGOGY_NAVIGATE,appLoaded:!!document.querySelector('script[src*="/app.js"]')})).catch(()=>null);result.detail=String(e?.message||'').split('\n')[0].replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'[masqué]').slice(0,200);}
+             result.ok=!result.home.overflow&&!result.home.oldPanels&&!result.home.globalPanel&&result.probes.every(p=>p.tabs.length===4&&p.exercises===3&&p.admin===0);
+            }catch(e){result.stage=stage;result.failure=e.name;result.detail=String(e.message||'').split('\n')[0].replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'[masqué]').slice(0,160);}
             results[role]=result;
-            // Aucun titre privé de cours, aucune note, aucun identifiant de compte, aucun PDF dans les logs.
-            console.log('AUDIT_ROLE '+JSON.stringify({role,ok:result.ok,version:result.version,stage:result.stage,failure:result.failure,detail:result.detail,accessStatus:result.accessStatus,debug:result.debug,errors:errors.map(e=>({name:e.name,message:e.message.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'[masqué]'),source:e.source})),responses,authStatus,courseStatus,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.chapters?.map(c=>({id:c.id,count:c.rows.length})),tabs:result.tabs,pdf:result.pdf,bis:result.bis,help:result.help,school:result.school,globalPanel:result.globalPanel,adminInLesson:result.adminInLesson,adminCollapsed:result.adminCollapsed,adminOutside:result.adminOutside,adminAvailable:result.adminAvailable}));
+            console.log('ES_AUDIT '+JSON.stringify({role,ok:result.ok,stage:result.stage,failure:result.failure,detail:result.detail,errors:result.errors,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.groups?.map(g=>({id:g.id,count:g.rows.length})),probes:result.probes}));
             await ctx.close();
            }
-           const parent=results.Parent;
            for(const role of ['Tim','Invité']){
-            const other=results[role];
-            const compare=(a,b)=>a&&b?{missing:a.filter(x=>!b.includes(x)).length,extra:b.filter(x=>!a.includes(x)).length}:null;
-            console.log('AUDIT_COMPARE '+JSON.stringify({role,home:parent.home&&other.home?JSON.stringify(parent.home.chapters)===JSON.stringify(other.home.chapters):null,lessonDiff:compare(parent.catalog?.lessons,other.catalog?.lessons),exerciseDiff:compare(parent.catalog?.exercises,other.catalog?.exercises),navigationDiff:compare(parent.chapters?.flatMap(c=>c.rows.map(r=>c.id+':'+r.id)),other.chapters?.flatMap(c=>c.rows.map(r=>c.id+':'+r.id))),sameOrder:parent.chapters&&other.chapters?JSON.stringify(parent.chapters.map(c=>c.rows.map(r=>r.id)))===JSON.stringify(other.chapters.map(c=>c.rows.map(r=>r.id))):null}));
+            const a=results.Parent,b=results[role];
+            const compare=(x,y)=>x&&y?{missing:x.filter(i=>!y.includes(i)).length,extra:y.filter(i=>!x.includes(i)).length}:null;
+            console.log('ES_COMPARE '+JSON.stringify({role,home:a.home&&b.home?JSON.stringify(a.home.chapters)===JSON.stringify(b.home.chapters):null,lessons:compare(a.catalog?.lessons,b.catalog?.lessons),exercises:compare(a.catalog?.exercises,b.catalog?.exercises),navigation:compare(a.groups?.flatMap(g=>g.rows),b.groups?.flatMap(g=>g.rows)),sameOrder:a.groups&&b.groups?JSON.stringify(a.groups)===JSON.stringify(b.groups):null}));
            }
-           await browser.close();
-           if(Object.values(results).some(r=>!r.ok))process.exitCode=1;
+           await browser.close();if(Object.values(results).some(r=>!r.ok))process.exitCode=1;
           })().catch(()=>{console.error('Audit navigateur interrompu');process.exitCode=1});
           AUDIT
