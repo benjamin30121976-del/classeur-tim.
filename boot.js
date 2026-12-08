@@ -1520,7 +1520,7 @@ async function startSession(user){
  if(isParent){
   const panel=document.createElement('section');panel.id='parent-corrections';panel.style.cssText='margin:16px auto;padding:16px;max-width:850px;border:1px solid #6788b2;border-radius:16px;background:#14253e;color:white';
   panel.innerHTML='<h2>Résultats et copies de Tim</h2><p id="pending-corrections-status">Chargement…</p><div id="pending-corrections-list"></div>';
-  document.getElementById('account-strip').after(panel);
+  document.getElementById('parent').append(panel);
   const refreshCorrections=async()=>{
    // Fonction locale également exercée par le test existant du suivi Parent.
    const formatCompletedAt=value=>{
@@ -1887,11 +1887,11 @@ async function startSession(user){
   const banner=document.createElement('p');banner.id='parent-history-state';banner.setAttribute('role','status');
   banner.textContent=window.__TIM_PARENT_HISTORY==='loading'?'Chargement des résultats de Tim. Les cours et exercices sont déjà ouverts.':'Résultats de Tim indisponibles pour le moment. Les cours et exercices restent consultables.';
   banner.style.cssText='padding:10px;text-align:center;background:#ffe08e;color:#172638';
-  document.getElementById('account-strip').after(banner);
+  document.getElementById('parent').prepend(banner);
  }
  document.querySelectorAll('[data-nav="parent"]').forEach(el=>el.hidden=!isParent);
  document.getElementById('logout-button').onclick=()=>signOut(auth);
- const sc=document.createElement('script');sc.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
+ const sc=document.createElement('script');sc.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
  sc.addEventListener('load',()=>{try{if(document.querySelector('.mission-hero'))window.TIM_INTRO_SHOW?.();}catch(e){console.warn('Animation d’ouverture indisponible :',e);}});
  document.body.append(sc);appLoaded=true;
 }
