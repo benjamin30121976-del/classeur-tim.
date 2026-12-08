@@ -27,9 +27,9 @@ jobs:
           const origin='https://classeur-tim-v16.pages.dev';
           const roles=[['Parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['Tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS],['Invité','#guest-enter']];
           (async()=>{
-           let live=false;for(let i=0;i<15;i++){try{const html=await (await fetch(origin+'/?espagnol-check='+i,{cache:'no-store'})).text();if(html.includes('espagnol-rangement-20261208')){live=true;break;}}catch{}await new Promise(r=>setTimeout(r,5000));}
+           let live=false;for(let i=0;i<15;i++){try{const html=await (await fetch(origin+'/?espagnol-check='+i,{cache:'no-store'})).text();if(html.includes('retour-20261208')){live=true;break;}}catch{}await new Promise(r=>setTimeout(r,5000));}
            if(!live)throw Error('version espagnol absente');
-           console.log('AUDIT_PRODUCTION_VERSION espagnol-rangement-20261208');
+           console.log('AUDIT_PRODUCTION_VERSION retour-20261208');
            const browser=await chromium.launch({headless:true});
            const results={};
            for(const [role,button,email,pass] of roles){
@@ -67,7 +67,7 @@ jobs:
               stage='chapitre '+c.id;await root.locator('[data-es-group="'+c.id+'"]').click();
               await root.locator('[data-es-study]').first().waitFor({timeout:10000});
               result.groups.push({id:c.id,rows:await root.locator('[data-es-study]').evaluateAll(nodes=>nodes.map(n=>n.dataset.esStudy))});
-              await root.locator('.spx-back').first().click();
+              await root.locator('.spx-back').first().click({timeout:8000});
              }
              result.catalog=await page.evaluate(()=>({lessons:window.__TIM_DATA.lessons.filter(x=>x.subject==='Espagnol').map(x=>x.id).sort(),exercises:window.__TIM_DATA.exercises.filter(x=>x.subject==='Espagnol').map(x=>x.id).sort()}));
              result.probes=[];
@@ -78,7 +78,7 @@ jobs:
               await root.locator('[data-es-study="'+id+'"]').click();
               await root.locator('.tim-lesson-tabs').first().waitFor({timeout:10000});
               const nav=root.locator('.tim-lesson-tabs').first();
-              const probe={id,tabs:await nav.locator('button').allTextContents()};
+              const probe={id,tabs:await nav.locator('button').allTextContents(),backVisible:await root.locator('.spx-back').first().isVisible()};
               // Laisser les documents se monter sans enregistrer aucune tentative.
               await page.waitForFunction(()=>document.querySelector('#matieres-content .pc-inline-full-document')||/Aucun PDF|Aucune fiche|non importé|non encore importé|indisponible/.test(document.querySelector('#matieres-content')?.innerText||''),null,{timeout:7000}).catch(()=>{});
               const inline=root.locator('.pc-inline-full-document');
@@ -101,10 +101,10 @@ jobs:
               probe.exercises=await root.getByRole('button',{name:/^Exercice (0?[1-3]) —/}).count();
               probe.admin=await root.getByRole('button',{name:/^(Supprimer|Retirer de la visite|Partager avec les invités|Installer cette fiche PDF privée)$/}).count();
               result.probes.push(probe);
-              await root.locator('.spx-back').first().click();
-              await root.locator('.spx-back').first().click();
+              await root.locator('.spx-back').first().click({timeout:8000});
+              await root.locator('.spx-back').first().click({timeout:8000});
              }
-             result.ok=!result.home.overflow&&!result.home.oldPanels&&!result.home.globalPanel&&result.probes.every(p=>p.tabs.length===4&&p.exercises===3&&p.admin===0);
+             result.ok=!result.home.overflow&&!result.home.oldPanels&&!result.home.globalPanel&&result.probes.every(p=>p.tabs.length===4&&p.exercises===3&&p.admin===0&&p.backVisible);
             }catch(e){result.stage=stage;result.failure=e.name;result.detail=String(e.message||'').split('\n')[0].replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'[masqué]').slice(0,160);}
             results[role]=result;
             console.log('ES_AUDIT '+JSON.stringify({role,ok:result.ok,stage:result.stage,failure:result.failure,detail:result.detail,errors:result.errors,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.groups?.map(g=>({id:g.id,count:g.rows.length})),probes:result.probes}));
