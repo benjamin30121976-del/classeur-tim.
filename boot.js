@@ -1873,7 +1873,7 @@ async function startSession(user){
  }
  document.querySelectorAll('[data-nav="parent"]').forEach(el=>el.hidden=!isParent);
  document.getElementById('logout-button').onclick=()=>signOut(auth);
- const sc=document.createElement('script');sc.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
+ const sc=document.createElement('script');sc.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
  sc.addEventListener('load',()=>{try{if(document.querySelector('.mission-hero'))window.TIM_INTRO_SHOW?.();}catch(e){console.warn('Animation d’ouverture indisponible :',e);}});
  document.body.append(sc);appLoaded=true;
 }
