@@ -1606,6 +1606,7 @@ function renderParent(){
   if(window.__TIM_BRIDGE?.diagnose)parentAdminPanels(tools);
   if(window.TIM_MATH_PRIVATE_IMPORT?.render)tools.prepend(window.TIM_MATH_PRIVATE_IMPORT.render());
   if(window.TIM_ENT_BATCH?.render)tools.prepend(window.TIM_ENT_BATCH.render());
+  if(window.TIM_SPANISH_ENT_EXACT?.renderAdmin){const spanish=E('details','panel');spanish.append(E('summary','','Administration de l’espagnol'));spanish.addEventListener('toggle',()=>{if(spanish.open&&spanish.children.length===1)window.TIM_SPANISH_ENT_EXACT.renderAdmin(spanish);});tools.append(spanish);}
   const mathImports=E('details','panel');
   mathImports.append(E('summary','','Administration des PDF de mathématiques'));
   if(window.TIM_MATH_PDF_BULK_IMPORT?.render)mathImports.append(window.TIM_MATH_PDF_BULK_IMPORT.render());
@@ -2423,8 +2424,7 @@ function renderMatiere(name,openLessonId=null,openEntId=null){
  setMatieresSelectionHeader(false);
  const root=clear(document.getElementById('matieres-content'));
  if(name==='Espagnol'&&window.TIM_SPANISH_ENT_EXACT){
-  Promise.resolve(window.TIM_SPANISH_ENT_EXACT.render(root,{back:renderMatieres,openLessonId}))
-   .then(()=>renderTimEntBatchLessons(root,name))
+  Promise.resolve(window.TIM_SPANISH_ENT_EXACT.render(root,{back:renderMatieres,openLessonId,batchGroups:timEntGroups(DATA.lessons.filter(l=>subjectOf(l)==='Espagnol')),original:openLesson}))
    .catch(e=>root.append(E('p','notice','Espagnol indisponible : '+e.message)));
   return;
  }
