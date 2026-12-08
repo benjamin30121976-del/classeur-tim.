@@ -25,15 +25,17 @@ jobs:
           node <<'AUDIT'
           const {chromium}=require('playwright');
           const origin='https://classeur-tim-v16.pages.dev';
-          const roles=[['Parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS]];
+          const roles=[['Parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['Tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS],['Invité','#guest-enter']];
           (async()=>{
+           let live=false;for(let i=0;i<12;i++){try{const html=await (await fetch(origin+'/?deployment-check='+i,{cache:'no-store'})).text();if(html.includes('parent-commun-20261208')){live=true;break;}}catch{}await new Promise(r=>setTimeout(r,5000));}if(!live)throw Error('version Parent absente');console.log('AUDIT_PRODUCTION_VERSION parent-commun-20261208');
            const browser=await chromium.launch({headless:true});
            const results={};
            for(const [role,button,email,pass] of roles){
-            const ctx=await browser.newContext({viewport:{width:390,height:844},locale:'fr-FR',deviceScaleFactor:1});
+            const ctx=await browser.newContext({viewport:{width:390,height:844},locale:'fr-FR',deviceScaleFactor:1,serviceWorkers:'block'});
+            await ctx.route('**/*',async route=>{const req=route.request(),u=new URL(req.url()),method=req.method();if(['GET','HEAD','OPTIONS'].includes(method))return route.continue();if(u.origin===origin&&u.pathname==='/api/tim'){try{const a=req.postDataJSON().action;if(/^get[A-Z]/.test(a)||['guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','familySpanishLegacyTask'].includes(a))return route.continue();}catch{}return route.abort();}if(u.hostname==='identitytoolkit.googleapis.com'&&/accounts:(signInWithPassword|lookup)$/.test(u.pathname))return route.continue();if(u.hostname==='securetoken.googleapis.com'&&u.pathname==='/v1/token')return route.continue();if(u.hostname==='firestore.googleapis.com'&&(/Listen\/channel$|documents:(batchGet|runQuery)$/.test(u.pathname)))return route.continue();return route.abort();});
             const page=await ctx.newPage();
             let stage='configuration';const result={role,ok:false};let authStatus=0,courseStatus=0;
-            page.on('response',resp=>{const u=new URL(resp.url());if(u.hostname==='identitytoolkit.googleapis.com'&&u.pathname.endsWith(':signInWithPassword'))authStatus=resp.status();if(u.origin===origin&&u.pathname==='/api/tim'){try{if(resp.request().postDataJSON().action==='getTimCourseContent')courseStatus=resp.status();}catch{}}});
+            page.on('response',resp=>{const u=new URL(resp.url());if(u.hostname==='identitytoolkit.googleapis.com'&&u.pathname.endsWith(':signInWithPassword'))authStatus=resp.status();if(u.origin===origin&&u.pathname==='/api/tim'){try{if(['getTimCourseContent','getParentCourseContent'].includes(resp.request().postDataJSON().action))courseStatus=resp.status();}catch{}}});
             try{
              if(role!=='Invité'&&!(email&&pass))throw Error('configuration absente');
              stage='chargement';
@@ -91,6 +93,7 @@ jobs:
                result.pdf.error=await pdf.evaluate(n=>/Impossible de charger|Document privé/.test(n.textContent));
               }
              }
+             result.adminInLesson=await root.getByRole('button',{name:/^(Supprimer|Retirer de la visite|Partager avec les invités)$/}).count();
              await root.getByRole('button',{name:'Leçon BIS',exact:true}).click();
              result.bis=await root.locator('.math-reading-lesson').isVisible();
              await root.getByRole('button',{name:'Je n’ai pas compris',exact:true}).click();
@@ -98,18 +101,28 @@ jobs:
              await root.getByRole('button',{name:'Entraînement / Exercices',exact:true}).click();
              await root.getByRole('button',{name:'Exercices du professeur',exact:true}).click();
              result.school=await root.locator('.math-ent-entry').count();
-             result.ok=!result.home.obsolete&&!result.home.overflow&&result.bis&&result.help&&result.school>0;
+             if(role==='Parent'){
+              stage='administration';await page.locator('[data-nav="parent"]').filter({visible:true}).first().click({timeout:8000});
+              const admin=page.locator('#parent-content .parent-admin-section');
+              await admin.waitFor({timeout:8000});
+              result.adminCollapsed=await admin.evaluate(el=>!el.open);
+              result.adminOutside=await page.locator('#parent-content .parent-admin-tools').count()===1;
+              await admin.locator('summary').first().click();
+              await admin.getByText('Gérer les documents de ce cours ou exercice',{exact:true}).waitFor({timeout:8000});
+              result.adminAvailable=true;
+             }
+             result.ok=!result.home.obsolete&&!result.home.overflow&&result.bis&&result.help&&result.school>0&&result.adminInLesson===0&&(role!=='Parent'||(result.adminCollapsed&&result.adminOutside&&result.adminAvailable));
             }catch(e){result.stage=stage;result.failure=e?.name==='TimeoutError'?'délai de chargement dépassé':String(e?.name||'Error');result.accessStatus=await page.locator('#access-status').textContent().catch(()=>null);result.detail=String(e?.message||'').split('\n')[0].replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'[masqué]').slice(0,200);}
             results[role]=result;
             // Aucun titre privé de cours, aucune note, aucun identifiant de compte, aucun PDF dans les logs.
-            console.log('AUDIT_ROLE '+JSON.stringify({role,ok:result.ok,version:result.version,stage:result.stage,failure:result.failure,detail:result.detail,accessStatus:result.accessStatus,authStatus,courseStatus,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.chapters?.map(c=>({id:c.id,count:c.rows.length})),tabs:result.tabs,pdf:result.pdf,bis:result.bis,help:result.help,school:result.school}));
+            console.log('AUDIT_ROLE '+JSON.stringify({role,ok:result.ok,version:result.version,stage:result.stage,failure:result.failure,detail:result.detail,accessStatus:result.accessStatus,authStatus,courseStatus,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.chapters?.map(c=>({id:c.id,count:c.rows.length})),tabs:result.tabs,pdf:result.pdf,bis:result.bis,help:result.help,school:result.school,adminInLesson:result.adminInLesson,adminCollapsed:result.adminCollapsed,adminOutside:result.adminOutside,adminAvailable:result.adminAvailable}));
             await ctx.close();
            }
            const parent=results.Parent;
-           for(const role of []){
+           for(const role of ['Tim','Invité']){
             const other=results[role];
             const compare=(a,b)=>a&&b?{missing:a.filter(x=>!b.includes(x)).length,extra:b.filter(x=>!a.includes(x)).length}:null;
-            console.log('AUDIT_COMPARE '+JSON.stringify({role,home:parent.home&&other.home?JSON.stringify(parent.home.chapters)===JSON.stringify(other.home.chapters):null,lessonDiff:compare(parent.catalog?.lessons,other.catalog?.lessons),exerciseDiff:compare(parent.catalog?.exercises,other.catalog?.exercises),navigationDiff:compare(parent.chapters?.flatMap(c=>c.rows.map(r=>c.id+':'+r.id)),other.chapters?.flatMap(c=>c.rows.map(r=>c.id+':'+r.id)))}));
+            console.log('AUDIT_COMPARE '+JSON.stringify({role,home:parent.home&&other.home?JSON.stringify(parent.home.chapters)===JSON.stringify(other.home.chapters):null,lessonDiff:compare(parent.catalog?.lessons,other.catalog?.lessons),exerciseDiff:compare(parent.catalog?.exercises,other.catalog?.exercises),navigationDiff:compare(parent.chapters?.flatMap(c=>c.rows.map(r=>c.id+':'+r.id)),other.chapters?.flatMap(c=>c.rows.map(r=>c.id+':'+r.id))),sameOrder:parent.chapters&&other.chapters?JSON.stringify(parent.chapters.map(c=>c.rows.map(r=>r.id)))===JSON.stringify(other.chapters.map(c=>c.rows.map(r=>r.id))):null}));
            }
            await browser.close();
            if(Object.values(results).some(r=>!r.ok))process.exitCode=1;
