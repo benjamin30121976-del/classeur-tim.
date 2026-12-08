@@ -105,3 +105,11 @@
 .math-path [data-study-content] .math-reading-section{color:#223b59}
 .math-path .math-ent-entry p,.math-path .attachment-panel p{color:#304d6c}
 @media(max-width:600px){.math-path .math-chapter-entry strong{font-size:16px}.math-path .math-chapter-entry span{font-size:12px}.math-path .spx-back{min-height:44px}}
+
+/* Présentation commune des chapitres, couleur de matière conservée. */
+.spanish-unified-path .spx-hero{background:#a82e42;border-color:#e4b7c1}
+.spanish-unified-path .tim-es-lesson{margin:0!important;min-width:0}
+.spanish-unified-path .tim-es-lesson>summary[hidden]{display:none!important}
+.spanish-unified-path .spanish-unified-detail{min-width:0}
+.spanish-unified-path .tim-lesson-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.spanish-unified-path .tim-lesson-tabs button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
