@@ -55,7 +55,7 @@ go.addEventListener('click',async()=>{
  document.querySelectorAll('[data-nav="parent"]').forEach(b=>b.hidden=true);
  document.getElementById('logout-button').textContent='Quitter la visite';
  document.getElementById('logout-button').onclick=()=>location.reload();
- const script=document.createElement('script');script.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2&es=espagnol-rangement-20261208&pc=physique-rangement-20261208&en=anglais-rangement-20261208';script.onerror=()=>{document.body.classList.remove('ready');document.getElementById('access').hidden=false;document.getElementById('access-status').textContent='Impossible de charger la visite.';};
+ const script=document.createElement('script');script.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2&es=espagnol-rangement-20261208&pc=physique-rangement-20261208&en=anglais-rangement-20261208&free=anglais-libre-20261208';script.onerror=()=>{document.body.classList.remove('ready');document.getElementById('access').hidden=false;document.getElementById('access-status').textContent='Impossible de charger la visite.';};
  script.onload=()=>window.TIM_INTRO_SHOW?.();document.body.append(script);
 });
 })();
