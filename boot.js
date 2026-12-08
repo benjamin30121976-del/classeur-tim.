@@ -16,6 +16,7 @@ const status=document.getElementById('access-status');
 const form=document.getElementById('login-form');
 const button=document.getElementById('login-button');
 let auth,db,functionsApi,activeUser,appLoaded=false,unsubscribe=null;
+let sessionOpening=null;
 // Le suivi espagnol peut réutiliser UNE FOIS les lectures faites à l'ouverture.
 // Jamais de cache persistant des notes, des tentatives ou des corrections.
 let nextSpanishProgressSnapshot=null;
@@ -27,14 +28,17 @@ async function cloudflareReady(){
  if(workerReady!==null)return workerReady;
  try{
   const response=await fetch('/api/status',{cache:'no-store'});
-  if(!response.ok)return workerReady=false;
+  if(!response.ok)return false;
   const json=await response.json();
-  return workerReady=json.platform==='cloudflare-pages'&&json.available===true;
- }catch{return workerReady=false;}
+  if(json.platform==='cloudflare-pages'&&json.available===true){workerReady=true;return true;}
+  return false;
+ }catch{return false;}
 }
 async function protectedCall(name,data={}){
  if(window.__TIM_READONLY_FALLBACK&&activeUser?.uid===TIM_UID&&!/^(get|familySpanishLegacyTask$)/.test(name))throw Error('Lecture seule : validation indisponible.');
- if(!await cloudflareReady())return httpsCallable(functionsApi,name)(data);
+ // Les catalogues sont toujours servis par la route Cloudflare actuelle.
+ const catalogueCall=name==='getTimCourseContent'||name==='getParentCourseContent';
+ if(!catalogueCall&&!await cloudflareReady())return httpsCallable(functionsApi,name)(data);
  if(!activeUser)throw Error('Compte Firebase non connecté.');
  const token=await activeUser.getIdToken();
  const response=await fetch('/api/tim',{
@@ -81,7 +85,21 @@ const message=(msg,good=false)=>{status.textContent=msg;status.classList.toggle(
 // Ne jamais ouvrir un faux compte Tim à partir du catalogue Invité quand
 // les cours privés ne sont pas entièrement chargés. Aucun contenu ni XP
 // n'est perdu : on reste sur la connexion, avec un nouvel essai explicite.
-function showTimCourseUnavailable(){
+const TIM_CATALOGUE_KEY='tim-complete-catalogue-v2';
+function isCompleteTimCatalogue(payload){
+ return !!payload&&payload.additionsIncomplete!==true&&Array.isArray(payload.content?.lessons)&&
+ Array.isArray(payload.content?.exercises)&&Array.isArray(payload.additions?.lessons)&&Array.isArray(payload.additions?.exercises);
+}
+function saveTimCatalogue(payload){
+ if(activeUser?.uid!==TIM_UID||!isCompleteTimCatalogue(payload)||payload.catalogueStale===true)return;
+ // Copie limitée à l'onglet authentifié. Aucun historique, note, XP ni jeton ajouté.
+ try{sessionStorage.setItem(TIM_CATALOGUE_KEY,JSON.stringify({content:payload.content,additions:payload.additions,additionsIncomplete:false}));}catch{}
+}
+function readTimCatalogue(){
+ if(activeUser?.uid!==TIM_UID)return null;
+ try{const saved=JSON.parse(sessionStorage.getItem(TIM_CATALOGUE_KEY)||'null');return isCompleteTimCatalogue(saved)?saved:null;}catch{return null;}
+}
+function showTimCourseUnavailable(error){
  window.__TIM_READONLY_FALLBACK=false;
  window.__TIM_ADDONS_INCOMPLETE=true;
  window.__TIM_DATA=null;
@@ -102,11 +120,15 @@ function showTimCourseUnavailable(){
     try{if(activeUser?.uid===TIM_UID)await startSession(activeUser);}
     finally{retry.disabled=false;retry.textContent='Réessayer de charger mes cours';}
    });
-   box.append(title,detail,retry);access.append(box);
+   const back=document.createElement('button');back.type='button';back.textContent='Retour au choix des comptes';
+   back.style.cssText='display:block;width:100%;margin-top:12px;padding:12px;border:1px solid #aebfe0;border-radius:10px;background:transparent;color:#fff';
+   back.onclick=async()=>{selectedRole=null;box.remove();form.hidden=true;roleChoices.hidden=false;await signOut(auth).catch(()=>{});message('Choisis Invité, Tim ou Parent.',true);};
+   box.append(title,detail,retry,back);access.append(box);
  }
  form.hidden=true;
  access.hidden=false;
- message('Impossible de charger les données complètes de Tim. Vérifie la disponibilité du service puis réessaie.');
+ const code=String(error?.code||'').replace(/^functions\//,'');
+ message(code&&/^[a-z0-9-]{1,60}$/.test(code)?'Catalogue indisponible ('+code+').':'Catalogue momentanément indisponible.');
 }
 // Firestore Standard does not accept an array directly inside another array.
 // Wrap only those inner arrays as a map; restore them after reading the document.
@@ -614,7 +636,14 @@ function showImport(){
  if(!document.getElementById('import-logout')){const out=document.createElement('button');out.id='import-logout';out.textContent='Se déconnecter';out.onclick=()=>signOut(auth);access.append(out);}
  message('Aucun cours n’est encore publié. Import réservé au compte parent.',true);
 }
-async function startSession(user){
+function startSession(user){
+ // Le clic et la notification Firebase ne doivent pas ouvrir deux catalogues à la fois.
+ if(sessionOpening)return sessionOpening;
+ const work=Promise.resolve().then(()=>openSession(user));
+ sessionOpening=work;
+ return work.finally(()=>{if(sessionOpening===work)sessionOpening=null;});
+}
+async function openSession(user){
  activeUser=user;const isParent=user.uid===PARENT_UID;
  if(!(isParent||user.uid===TIM_UID)){await signOut(auth);message('Cet utilisateur n’est pas autorisé à accéder au classeur.');return;}
  if(appLoaded){window.location.reload();return;}
@@ -647,24 +676,25 @@ async function startSession(user){
   }
  }else{
   try{
-   const response=await cloudCallable('getTimCourseContent')({});
-   content=decodeFromFirestore(response.data.content);
-   serverAdditions=response.data.additions;
-   if(response.data.catalogueStale!==true){try{sessionStorage.setItem('tim-complete-catalogue-v1',JSON.stringify({content:response.data.content,additions:serverAdditions}));}catch(_){}}
-   if(response.data.additionsIncomplete===true)
-    throw Error('Réponse serveur avec compléments incomplets');
-   window.__TIM_ADDONS_INCOMPLETE=false;
-   window.__TIM_READONLY_FALLBACK=false;
+   const response=await parentOpenStep('Catalogue Tim',()=>cloudCallable('getTimCourseContent')({}),25000);
+   const payload=response.data;
+   if(!isCompleteTimCatalogue(payload))throw Error('Réponse serveur avec catalogue incomplet');
+   content=decodeFromFirestore(payload.content);
+   serverAdditions=decodeFromFirestore(payload.additions);
+   // Une ancienne réponse complète reste consultable, mais pas de validation sur un catalogue périmé.
+   window.__TIM_READONLY_FALLBACK=payload.catalogueStale===true;
+   window.__TIM_ADDONS_INCOMPLETE=window.__TIM_READONLY_FALLBACK;
+   if(!window.__TIM_READONLY_FALLBACK)saveTimCatalogue(payload);
    document.getElementById('tim-course-unavailable')?.remove();
   }catch(error){
-   // Jamais de catalogue invité utilisé comme s'il s'agissait des cours Tim.
-   // Le quota Firestore n'est pas contournable par une copie incomplète.
-   console.warn('Cours privés complets indisponibles ; aucune copie scolaire modifiée.',
-    error?.code||error?.message);
-   let saved;try{saved=JSON.parse(sessionStorage.getItem('tim-complete-catalogue-v1')||'null');}catch(_){}
-   if(!Array.isArray(saved?.content?.lessons)||!Array.isArray(saved?.content?.exercises)||!Array.isArray(saved?.additions?.lessons)||!Array.isArray(saved?.additions?.exercises)){showTimCourseUnavailable();return;}
-   content=decodeFromFirestore(saved.content);serverAdditions=saved.additions;
+   // Aucun catalogue Invité ni catalogue incomplet utilisé pour Tim.
+   console.warn('Catalogue Tim indisponible :',error?.code||error?.message);
+   const saved=readTimCatalogue();
+   if(!saved){showTimCourseUnavailable(error);return;}
+   content=decodeFromFirestore(saved.content);
+   serverAdditions=decodeFromFirestore(saved.additions);
    window.__TIM_READONLY_FALLBACK=true;window.__TIM_ADDONS_INCOMPLETE=true;
+   document.getElementById('tim-course-unavailable')?.remove();
   }
  }
  if(!Array.isArray(content.lessons)||!Array.isArray(content.exercises)){message('Le contenu du cours est incomplet.');return;}
@@ -677,7 +707,7 @@ async function startSession(user){
  // Défis : cinq matières dès le 16 novembre, six avec histoire-géographie dès le 23, sept avec français dès le 30 sans modifier les défis précédents.
  // sans remplacer ni re-noter les anciens défis d'espagnol.
  let mixedDaily=null,mixedChallengePlan=null;
- if(missionPlan.meta.today>='2026-11-13'){
+ if(!window.__TIM_READONLY_FALLBACK&&missionPlan.meta.today>='2026-11-13'){
   try{
    const read=()=>cloudCallable('getMixedChallengePlan')({});
    const response=await (isParent?parentOpenStep('Défis mixtes',read,5000):read());
@@ -695,7 +725,7 @@ async function startSession(user){
   }catch(error){console.warn('Défis mélangés indisponibles ; anciennes missions conservées :',error.message||error);}
  }
  // Conserver les défis espagnols en secours tant que la nouvelle banque n'est pas disponible.
- if(!mixedChallengePlan&&missionPlan.meta.dailyIds.length&&
+ if(!window.__TIM_READONLY_FALLBACK&&!mixedChallengePlan&&missionPlan.meta.dailyIds.length&&
     missionPlan.meta.today>='2026-11-11'&&missionPlan.meta.today<'2026-11-16'){
   try{
    const result=await cloudCallable('getSpanishDailyMissions')({});
@@ -720,6 +750,7 @@ async function startSession(user){
  // Défi bonus personnalisé : indépendant des trois anciens bonus automatiques.
  window.__TIM_BONUS_PARENT=null;
  try{
+  if(window.__TIM_READONLY_FALLBACK)throw Error('Lecture seule');
   const read=()=>cloudCallable('getParentBonus')({});
   const response=await (isParent?parentOpenStep('Bonus Parent',read,4000):read());
   const assigned=response.data?.exercise;
@@ -748,8 +779,8 @@ async function startSession(user){
    document.dispatchEvent(new Event('tim-parent-history'));
   };
   parentOpenStep('Résultats de Tim',()=>fetchAttempts(content,{requirePrivate:true})).then(()=>updateHistory('ready'),()=>updateHistory('unavailable'));
- }else{
-  try{await fetchAttempts(content);}catch(e){
+ }else if(!window.__TIM_READONLY_FALLBACK){
+  try{await parentOpenStep('Historique Tim',()=>fetchAttempts(content),12000);}catch(e){
    console.warn('Historique des tentatives indisponible, aucune tentative ne sera ouverte.',e?.code||e?.message);
    window.__TIM_READONLY_FALLBACK=true;
   }
@@ -1890,8 +1921,8 @@ async function startSession(user){
   document.getElementById('parent').prepend(banner);
  }
  document.querySelectorAll('[data-nav="parent"]').forEach(el=>el.hidden=!isParent);
- document.getElementById('logout-button').onclick=()=>signOut(auth);
- const sc=document.createElement('script');sc.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2&es=espagnol-rangement-20261208';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
+ document.getElementById('logout-button').onclick=()=>{try{sessionStorage.removeItem(TIM_CATALOGUE_KEY);}catch{}return signOut(auth);};
+ const sc=document.createElement('script');sc.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2&es=espagnol-rangement-20261208&access=stable-20261208';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
  sc.addEventListener('load',()=>{try{if(document.querySelector('.mission-hero'))window.TIM_INTRO_SHOW?.();}catch(e){console.warn('Animation d’ouverture indisponible :',e);}});
  document.body.append(sc);appLoaded=true;
 }
@@ -1963,7 +1994,7 @@ try{
  document.getElementById('logout-button').onclick=()=>signOut(auth);
  onAuthStateChanged(auth,async(user)=>{
   if(window.__TIM_GUEST)return;
-  if(!user){if(appLoaded){window.location.reload();return;}stopApp();document.getElementById('login-form').hidden=!selectedRole;roleChoices.hidden=Boolean(selectedRole);message('Choisis Invité, Tim ou Parent.',true);return;}
+  if(!user){try{sessionStorage.removeItem(TIM_CATALOGUE_KEY);}catch{}document.getElementById('tim-course-unavailable')?.remove();if(appLoaded){window.location.reload();return;}stopApp();document.getElementById('login-form').hidden=!selectedRole;roleChoices.hidden=Boolean(selectedRole);message('Choisis Invité, Tim ou Parent.',true);return;}
   if(!selectedRole){
    // Ne pas ouvrir automatiquement un espace privé sans choix explicite.
    roleChoices.hidden=false;form.hidden=true;message('Choisis Invité, Tim ou Parent.',true);return;
