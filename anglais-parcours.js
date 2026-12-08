@@ -80,7 +80,7 @@ function tabbedCourse(course,allBis,pack,preferredBis=null){
  let selected='';
  let bisId=allBis.find(b=>b.id===preferredBis)?.id||(allBis.length===1?allBis[0].id:(allBis.filter(b=>b.date===course.date).length===1?allBis.find(b=>b.date===course.date).id:''));
  function openTab(tab){
-  const bis=allBis.filter(b=>b.id===bisId);
+  const bis=tab==='train'?allBis:allBis.filter(b=>b.id===bisId);
   selected=tab;body.replaceChildren();
   for(const b of tabs.children){const on=b.dataset.tab===(['exercises','entex','train','free'].includes(tab)?'exercises':tab);b.setAttribute('aria-pressed',String(on));b.style.background=on?'#d8fc67':'#34415e';b.style.color=on?'#152039':'#fff';}
   if(['exercises','entex','train','free'].includes(tab)){
@@ -90,10 +90,15 @@ function tabbedCourse(course,allBis,pack,preferredBis=null){
    }
    body.append(sub);
    if(tab==='exercises')return;
-   if(tab==='free'){add(body,'p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche. Les évaluations conservent leurs règles.');return;}
+   if(tab==='free'){
+    add(body,'h3','Entraînements libres — 10 questions par notion');
+    add(body,'p','À refaire autant de fois que souhaité, sans note enregistrée ni XP.');
+    if(!allBis.length){add(body,'p','Aucune notion BIS n’est associée à cette séance.');return;}
+    const slot=E('div');for(const item of allBis){body.append(button(item.title+' · Entraînement libre',()=>window.TIM_ENGLISH_TRAINING?.mountFree('ENF_L'+item.id.slice(-2)+'_01',slot)));}body.append(slot);return;
+   }
   }
   if(['bis','help','train'].includes(tab)&&!allBis.length){add(body,'p','Aucune leçon BIS distincte n’est associée à cette séance.');return;}
-  if(['bis','help','train'].includes(tab)&&allBis.length>1){
+  if(['bis','help'].includes(tab)&&allBis.length>1){
    const label=E('label','Notion à travailler');const select=E('select');select.style.cssText='display:block;width:100%;margin:7px 0 14px;padding:10px';
    const empty=E('option','Choisir une notion');empty.value='';select.append(empty);
    for(const b of allBis){const opt=E('option',b.title.replace(/^Leçon BIS\s*[—·:]\s*/,''));opt.value=b.id;select.append(opt);}

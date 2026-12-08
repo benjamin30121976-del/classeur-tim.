@@ -105,3 +105,36 @@ test('anglais : lecteur des PDF autorisés à la visite dans la séance',()=>{
  assert.doesNotMatch(docs,/if\(window\.__TIM_GUEST\|\|!bridge\(\)\)/);
  assert.match(docs,/createFullInline\(\{target,fileName:row\.name\},'Document original complet — '\+row\.name,file\)/);
 });
+
+
+test('anglais libre : huit questionnaires indépendants, 80 questions, corrigés non transmis publiquement',async()=>{
+ const {FREE_EN_IDS,FREE_EN_VERSION,englishFreeTask,englishFreePublicTask,gradeEnglishFree}=await import('../english-free-practice.mjs');
+ const {handleRequest}=await import('../server.mjs');
+ assert.equal(FREE_EN_IDS.length,8);
+ for(const id of FREE_EN_IDS){
+  const task=englishFreeTask(id),pub=englishFreePublicTask(id);
+  assert.equal(task.questions.length,10);
+  assert.equal(new Set(task.questions.map(q=>q.prompt)).size,10);
+  assert.ok(task.questions.every(q=>new Set(q.choices).size===4));
+  assert.ok(pub.questions.every(q=>Object.keys(q).sort().join()==='choices,prompt'));
+  const correct=gradeEnglishFree(id,task.questions.map(q=>q.right),FREE_EN_VERSION);
+  const incorrect=gradeEnglishFree(id,task.questions.map(q=>(q.right+1)%4),FREE_EN_VERSION);
+  assert.equal(correct.score,10);assert.equal(incorrect.score,0);
+  assert.equal(correct.saved,false);assert.equal(correct.xp,0);
+  const response=await handleRequest(new Request('https://example.test/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'guestEnglishFreePractice',payload:{id}})}),{});
+  assert.equal(response.status,200);assert.deepEqual((await response.json()).data.task,pub);
+ }
+ const denied=await handleRequest(new Request('https://example.test/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'gradeEnglishFreePractice',payload:{id:FREE_EN_IDS[0],answers:Array(10).fill(0),bankVersion:FREE_EN_VERSION}})}),{});
+ assert.equal(denied.status,403);
+ assert.throws(()=>gradeEnglishFree(FREE_EN_IDS[0],Array(10).fill(4),FREE_EN_VERSION));
+});
+test('anglais libre : navigation séparée, aucune validation ni écriture de résultats',()=>{
+ const path=fs.readFileSync(new URL('../../anglais-parcours.js',import.meta.url),'utf8');
+ const client=fs.readFileSync(new URL('../../anglais-exercices.js',import.meta.url),'utf8');
+ const server=fs.readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
+ assert.match(path,/window\.TIM_ENGLISH_TRAINING\?\.mountFree\('ENF_L'/);
+ assert.match(path,/const bis=tab==='train'\?allBis:/);
+ assert.match(client,/if\(page===9&&!guest\)/);
+ assert.match(client,/bridge\(\)\.englishFreeGrade/);
+ assert.match(server,/if\(data\.action==='gradeEnglishFreePractice'\)return respond\(\{data:await gradeEnglishFreePractice\(null,uid/);
+});

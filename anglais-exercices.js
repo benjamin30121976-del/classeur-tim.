@@ -212,5 +212,53 @@ async function renderProgress(where){
   }
  }catch(error){setStatus(where,'Impossible de charger les notes : '+(error.message||''));}
 }
-window.TIM_ENGLISH_TRAINING={mount,renderProgress};
+async function mountFree(id,where){
+ if(!/^ENF_L0[1-8]_01$/.test(String(id||'')))return setStatus(where,'Entraînement inconnu.');
+ setStatus(where,'Chargement de l’entraînement libre…');
+ let task;
+ try{
+  const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action:'guestEnglishFreePractice',payload:{id}})});
+  const data=await response.json();task=data.data?.task;
+  if(!response.ok||task?.questions?.length!==10)throw Error('Questionnaire indisponible');
+ }catch(e){setStatus(where,'Impossible de charger l’entraînement. '+(e.message||''));return;}
+ const guest=!!window.__TIM_GUEST;
+ const answers=Array(10).fill(null),order=Array.from({length:10},(_,i)=>i);
+ // Même série, ordre mélangé à chaque nouvelle tentative, sans Firestore.
+ if(!guest)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+ let page=0,busy=false;
+ const draw=()=>{
+  const idx=order[page],q=task.questions[idx];
+  where.replaceChildren(E('h3','',task.title),E('p','',guest?'Consultation des questions sans validation ni corrigé.':'Entraînement à volonté · aucune note enregistrée · aucun XP.'));
+  const block=E('section','tim-es-question-page');block.style.cssText=st.group;
+  block.append(E('h4','','Question '+(page+1)+' / 10'),E('p','',q.prompt));
+  q.choices.forEach((choice,i)=>{
+   const row=E('label','pc-answer-choice');
+   row.style.cssText='display:flex;align-items:center;gap:10px;padding:12px;margin:6px 0;border:1px solid #bdcfe6;border-radius:10px;background:'+(answers[idx]===i?'#e3effb':'#fff');
+   const input=E('input');input.type='radio';input.name='free-en-'+id+'-'+idx;input.checked=answers[idx]===i;input.disabled=guest||busy;
+   input.onchange=()=>{answers[idx]=i;draw();};
+   row.append(input,E('span','',choice));block.append(row);
+  });where.append(block);
+  const nav=E('div','tim-es-question-navigation');nav.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
+  if(page>0)nav.append(button('← Précédente',()=>{page--;draw();}));
+  if(page<9)nav.append(button('Suivante →',()=>{page++;draw();}));
+  if(page===9&&!guest){
+   const missing=answers.filter(x=>x===null).length;
+   if(missing)where.append(E('p','',missing+' réponse(s) à compléter.'));
+   const submit=button('Corriger cet entraînement',async()=>{
+    if(busy||answers.some(x=>x===null))return;
+    busy=true;submit.disabled=true;
+    try{
+     const result=await bridge().englishFreeGrade(id,answers,task.bankVersion);
+     where.replaceChildren(E('h3','','Résultat : '+result.score+' / 10'),E('p','','Aucune note ni aucun XP enregistré.'));
+     for(const item of result.items){const box=E('section');box.style.cssText=st.group;
+      box.append(E('h4','',item.correct?'Réussi':'À revoir'),E('p','',item.prompt),E('p','','Ta réponse : '+item.answer),E('p','','Bonne réponse : '+item.expected));where.append(box);}
+     where.append(button('Recommencer l’entraînement',()=>mountFree(id,where)));
+    }catch(error){busy=false;draw();where.append(E('p','','Correction indisponible. Tes réponses sont conservées dans cette page. '+(error.message||'')));}
+   });submit.disabled=busy||missing>0;nav.append(submit);
+  }
+  where.append(nav);
+ };
+ draw();
+}
+window.TIM_ENGLISH_TRAINING={mount,mountFree,renderProgress};
 })();
