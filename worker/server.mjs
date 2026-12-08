@@ -1579,6 +1579,8 @@ export async function handleRequest(request,env){
     if(valid(id)){task=read(id);break;}
    }
    if(!task&&mathId(id))task=await mathPublicTaskPrivate(env,id,await firestore(env));
+   // Les deux fiches ENT de physique utilisent des champs, pas la banque QCM.
+   if(physicsEntId(id)&&Array.isArray(task?.fields))task={id:task.id,title:task.title,questions:task.fields.map(f=>({prompt:f.label,type:'text'}))};
    if(!task||!Array.isArray(task.questions))throw new ApiFault(404,'exercise-not-found');
    const allowed=['q','prompt','question','text','statement','enonce','type','options','choices','figure','svg','diagramSvg','diagramAlt','subject'];
    const hidden=/^(right|also|why|expected|answer|answers|answerkeys?|solution|solutions|correction|corrections|explanation|rubric|correct|iscorrect|correctanswer|correctindex|feedback|accepted|parts|answerparts)$/i;
