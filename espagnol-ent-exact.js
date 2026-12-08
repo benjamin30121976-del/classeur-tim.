@@ -187,7 +187,7 @@ function appendFileLinks(root,refs,metas,translations){
    /* Le PDF original est dessiné ici, à côté de la consigne et de la traduction.
       Aucun onglet extérieur, aucune URL du fichier privé divulguée. */
    const viewer=window.TIM_PHYSICS_INLINE_PDF?.createFullInline?.(
-    {target:TAG,fileName:name},'Document intégral du professeur — '+originalName
+    {target:TAG,fileName:name},'Document intégral du professeur — '+originalName,meta
    );
    if(viewer){
     root.append(row,viewer);
@@ -633,7 +633,7 @@ function lateSpanishLessons(pack){
 function createSpanishSession(item,label){
  const card=$('details','tim-es-lesson ent-es-followup');
  card.style.cssText='border:1px solid #c6d1e8;border-radius:14px;margin:12px 0;background:#f7f9ff;color:#273448;overflow:hidden';
- const heading=$('summary','',label+' — '+frenchDate(item.date)+' — '+courseTitle(item.doc));
+ const heading=$('summary','',label+' — '+frenchDate(item.date)+(item.doc?' — '+courseTitle(item.doc):''));
  heading.style.cssText='display:block;cursor:pointer;font-weight:850;line-height:1.55;padding:17px 14px;color:#263a83;font-size:17px;overflow-wrap:anywhere';
  card.append(heading);
  const body=$('div');body.style.cssText='padding:4px 13px 18px;color:#26344b';
@@ -673,8 +673,8 @@ function createSpanishSession(item,label){
 async function nov17OriginalsInline(host){
  host.replaceChildren($('p','','Recherche des trois documents ENT du 17 novembre…'));
  const api=window.__TIM_BRIDGE?.attachments;
- if(window.__TIM_GUEST||!api?.list){
-  host.textContent='Les documents originaux sont réservés aux comptes Parent et Tim.';return;
+ if(!api?.list){
+  host.textContent='Les documents originaux sont momentanément indisponibles.';return;
  }
  const expected=[
   {label:'4 EECEno empiezo las clases en septiembre.pdf',sha:'be48a6fa18032c127be5cdc1652ca9a585908953a67cedc562dbd7575b472837'},
@@ -691,7 +691,7 @@ async function nov17OriginalsInline(host){
    const row=$('section','tim-nov17-original');row.append($('h4','',spec.label));
    if(file&&window.TIM_PHYSICS_INLINE_PDF?.createFullInline){
     row.append(window.TIM_PHYSICS_INLINE_PDF.createFullInline(
-      {target:TAG,fileName:file.fileName},'Toutes les pages originales — '+spec.label
+      {target:TAG,fileName:file.fileName},'Toutes les pages originales — '+spec.label,file
     ));
    }else row.append($('p','','Original du 17 novembre non encore importé dans le stockage privé Parent. L’ancienne pièce de même nom, si elle existe, est conservée.'));
    host.append(row);
@@ -866,39 +866,141 @@ function appendChronologicalSpanish(root){
  const results=root.querySelector('.tim-es-results');
  if(results)root.insertBefore(container,results);else root.append(container);
 }
-/* Présentation élève : leçons d'origine, séance du 12 novembre classée
-   et nouvelle séance après un import vérifié. Archives détaillées pour Parent. */
+/* Sommaire unique : fiches historiques, séances spéciales et lots ENT dans les mêmes chapitres. */
+const SPANISH_GROUPS=['Se présenter, parler de ses goûts','La lettre et les correspondants','Horoscope et caractère','Articles, accords et possessifs','Conjugaison et révisions','Négations, saisons et calendrier','Compréhension orale et écrite','Archives ENT — séances à classer'];
+const SPANISH_LEGACY_GROUPS=[0,0,1,1,2,3,2,6,3,3,4,4,4,5];
+function spanishGroup(title){
+ const t=String(title||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ if(/negation|hemisfer|hemispher|saison|septiembre|uniforme|calendrier/.test(t))return 5;
+ if(/horoscop|caractere|zodiac/.test(t))return 2;
+ if(/lettre|carta|correspondant|invit/.test(t))return 1;
+ if(/presenter|presentacion|gout|gust|sport/.test(t))return 0;
+ if(/article|accord|possessif|posesiv/.test(t))return 3;
+ if(/conjug|verbe|verbo|evaluat|controle|revisio/.test(t))return 4;
+ if(/compr[eé]hension|comprension|lecture|oral/.test(t))return 6;
+ return 7;
+}
+function spanishDirectory(legacy=[],batch=[],sessions=[]){
+ const rows=new Map();
+ for(const [i,l] of legacy.entries())rows.set(String(l.id),{id:String(l.id),title:l.name,group:SPANISH_LEGACY_GROUPS[i]??7,date:l.date||'',kind:'legacy',extras:[]});
+ for(const l of [{id:'10099~6400537',title:'Négations, uniforme et verbes — 17 novembre',date:'2026-11-17',kind:'nov17'},{id:'10099~6400507',title:'Conjugaison et corrections — 18 novembre',date:'2026-11-18',kind:'nov18'}])
+  if(!rows.has(l.id))rows.set(l.id,{...l,group:5,extras:[]});
+ for(const g of batch){
+  const entId=String(g.first?.entId||g.first?.id||'');
+  if(!entId)continue;
+  const old=rows.get(entId);
+  if(old){old.extras.push(g);continue;}
+  rows.set(entId,{id:entId,title:g.title,group:spanishGroup([g.chapter,g.title].join(' ')),date:g.date||'',kind:'batch',batch:g,extras:[]});
+ }
+ for(const s of sessions){
+  const id=String(s.id||''),date=String(s.date||'').slice(0,10);
+  if(!/^10099~\d+$/.test(id)||!/^2026-\d{2}-\d{2}$/.test(date))continue;
+  const old=rows.get(id);
+  if(old){if(!old.date)old.date=date;continue;}
+  rows.set(id,{id,title:'Séance ENT du '+frenchDate(date),group:7,date,kind:'session',extras:[]});
+ }
+ return [...rows.values()];
+}
+function sessionDirectory(){
+ const published=window.__TIM_DATA?.spanishSessions;
+ if(Array.isArray(published))return published;
+ const pack=window.__TIM_DATA?.metadata?.spanishEnt;
+ return (pack?.lessons||[]).map(doc=>({id:String(doc?.data?.id||''),date:String(pack.dates?.[doc?.data?.id]||'').slice(0,10)}));
+}
 async function render(root,opts={}){
  const app=window.TIM_SPANISH_SIMPLIFIED;
- if(!app)return renderArchive(root,opts);
- await app.render(root,opts,{appendL01:appendBisL01});
- appendChronologicalSpanish(root);
-
- if(window.__TIM_PARENT&&!window.__TIM_GUEST){
-  if(window.TIM_ENT_17NOV_IMPORT?.panel)root.prepend(window.TIM_ENT_17NOV_IMPORT.panel());
-  const archive=$('details','ent-es-archive-parent');
-  archive.style.cssText='border:1px solid #7a8ca8;border-radius:13px;padding:13px 14px;margin:24px 0;background:#20324d;color:#f3f7ff';
-  const summary=$('summary','','Archives Parent — cours, devoirs, PDF et séances d’origine');
-  summary.style.cssText='cursor:pointer;font-size:17px;font-weight:850;line-height:1.5;padding:10px 3px;color:#fff';
-  archive.append(summary);
-  const inner=$('div');archive.append(inner);
-  let loaded=false,loading=false;
-  archive.addEventListener('toggle',async()=>{
-   if(!archive.open||loaded||loading)return;
-   loading=true;inner.textContent='Chargement des archives originales…';
-   try{await renderArchive(inner,{});loaded=true;}
-   catch(error){inner.textContent='Archives indisponibles : '+(error.message||error);}
-   finally{loading=false;}
+ if(!app){root.replaceChildren($('p','','Le module de leçons d’espagnol est indisponible.'));return;}
+ const rows=spanishDirectory(app.lessons||[],opts.batchGroups||[],sessionDirectory());
+ const groups=SPANISH_GROUPS.map((name,i)=>({name,rows:rows.filter(r=>r.group===i).sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title,'fr'))}));
+ const back=(label,action)=>{const b=$('button','spx-back',label);b.type='button';b.onclick=action;return b;};
+ const frame=(title,desc,backLabel,action)=>{
+  root.replaceChildren();
+  const host=$('div','spx math-path spanish-unified-path');
+  const hero=$('section','spx-hero');hero.append($('h2','',title),$('p','',desc));
+  host.append(hero,back(backLabel,action));root.append(host);
+  return host;
+ };
+ const home=()=>{
+  const host=frame('Espagnol','Choisis ton chapitre, puis ta leçon.','← Toutes les matières',opts.back);
+  const list=$('div','math-chapter-list');
+  groups.forEach((g,i)=>{
+   if(!g.rows.length)return;
+   const b=$('button','math-chapter-entry');b.type='button';b.dataset.esGroup=String(i);
+   b.append($('strong','',g.name),$('span','',g.rows.length+' fiche'+(g.rows.length>1?'s':'')+' →'));
+   b.onclick=()=>category(i);list.append(b);
   });
-  root.append(archive);
+  host.append(list);
+ };
+ const category=i=>{
+  const g=groups[i],host=frame(g.name,'Les leçons et séances de ce chapitre.','← Tous les chapitres',home);
+  const list=$('div','math-lesson-list');
+  for(const row of g.rows){
+   const b=$('button','math-lesson-entry');b.type='button';b.dataset.esStudy=row.id;
+   b.append($('strong','',row.title),$('span','math-lesson-description',row.date?frenchDate(row.date):'Date non précisée'),$('span','math-lesson-open','Ouvrir la fiche →'));
+   b.onclick=()=>openRow(row);list.append(b);
+  }
+  host.append(list);
+ };
+ async function openRow(row){
+  if(row.kind==='batch'){opts.original?.(row.batch.first.id);return;}
+  const host=frame(row.title,row.date?frenchDate(row.date):'Espagnol','← Retour aux leçons',()=>category(row.group));
+  const detail=$('div','spanish-unified-detail');host.append(detail);
+  if(row.kind==='legacy'){
+   await app.render(detail,{onlyLessonId:row.id,openLessonId:row.id,embedded:true},{appendL01:appendBisL01});
+  }else{
+   const item={id:row.id,date:row.date,doc:window.__TIM_DATA?.metadata?.spanishEnt?.lessons?.find(d=>String(d?.data?.id)===row.id)};
+   const card=row.kind==='nov17'?spanishNov17Panel():row.kind==='nov18'&&window.TIM_ENT_18NOV_LESSONS?.render18?window.TIM_ENT_18NOV_LESSONS.render18():createSpanishSession(item,row.title);
+   card.dataset.entId=row.id;card.dataset.entDate=row.date;
+   detail.append(card);card.open=true;card.querySelector('summary')?.setAttribute('hidden','');
+  }
+  if(row.extras.length){
+   const section=$('section','spx-panel');section.append($('h4','','Compléments ENT rattachés à cette séance'));
+   for(const g of row.extras){const b=$('button','spx-quick-link',g.title+' →');b.type='button';b.onclick=()=>opts.original?.(g.first.id);section.append(b);}
+   host.append(section);
+  }
+  root.scrollIntoView?.({block:'start'});
  }
+ const requested=rows.find(r=>r.id===opts.openLessonId||r.batch?.rows.some(l=>l.id===opts.openLessonId)||r.extras.some(g=>g.rows.some(l=>l.id===opts.openLessonId)));
+ if(requested){
+  const extra=requested.extras.find(g=>g.rows.some(l=>l.id===opts.openLessonId));
+  if(extra){opts.original?.(opts.openLessonId);return;}
+  await openRow(requested);
+ }else home();
+}
+// Les archives et imports restent disponibles, mais seulement dans l'administration Parent.
+function renderAdmin(root){
+ if(!window.__TIM_PARENT||window.__TIM_GUEST)return;
+ if(window.TIM_ENT_17NOV_IMPORT?.panel)root.append(window.TIM_ENT_17NOV_IMPORT.panel());
+ if(window.TIM_ENT_18NOV_IMPORT?.panel)root.append(window.TIM_ENT_18NOV_IMPORT.panel());
+ const archive=$('details','ent-es-archive-parent');
+ archive.append($('summary','','Archives et imports espagnols — cours, traductions, PDF et ZIP ENT'));
+ const inner=$('div');archive.append(inner);
+ let loaded=false;
+ archive.addEventListener('toggle',async()=>{if(!archive.open||loaded)return;loaded=true;try{await renderArchive(inner,{});}catch(e){loaded=false;inner.textContent='Archives indisponibles.';}});
+ root.append(archive);
 }
 
 /* Lecture des sources originales, sous la leçon BIS correspondante.
    Les fichiers ENT privés ne sont jamais recopiés dans le dépôt public. */
 async function renderLessonOriginal(root,lessonId,section='course'){
  root.replaceChildren();
- if(window.__TIM_GUEST){root.append($('p','','Cours ENT original : connexion Tim ou Parent nécessaire.'));return;}
+ if(window.__TIM_GUEST){
+  if(String(lessonId)==='10099~6400554'&&window.TIM_SPANISH_NOV12?.renderOriginal){
+   await window.TIM_SPANISH_NOV12.renderOriginal(root,section);return;
+  }
+  const summary=window.TIM_SPANISH_SIMPLIFIED?.sourceSummary?.(String(lessonId));
+  if(section!=='exercises'&&summary)root.append($('h4','','Contenu de la séance'),$('p','',summary));
+  root.append($('p','','La transcription et les traductions privées ne sont pas publiées. Les documents autorisés pour la visite sont affichés ci-dessous.'));
+  try{
+   const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action:'guestSpanishLessonPdfs',payload:{id:String(lessonId),section}})});
+   if(!response.ok)throw Error('documents indisponibles');
+   const {data}=await response.json();
+   if(!Array.isArray(data))throw Error('documents indisponibles');
+   for(const meta of data)root.append(window.TIM_PHYSICS_INLINE_PDF.createFullInline({target:TAG,fileName:meta.fileName},'Document ENT original — '+meta.fileName,meta));
+   if(!data.length)root.append($('p','','Aucun PDF de cette séance autorisé pour la visite.'));
+  }catch{root.append($('p','','Impossible de charger les PDF autorisés pour le moment.'));}
+  return;
+ }
  if(String(lessonId)==='10099~6400554'&&window.TIM_SPANISH_NOV12?.renderOriginal){
   await window.TIM_SPANISH_NOV12.renderOriginal(root,section);
   return;
@@ -964,5 +1066,5 @@ async function renderLessonOriginal(root,lessonId,section='course'){
  }
 }
 
-window.TIM_SPANISH_ENT_EXACT={render,renderLessonOriginal,parse:readTwoZips,validate,validateTranslations,TAG,lessonCount:()=>14+lateSpanishLessons(window.__TIM_DATA?.metadata?.spanishEnt).length+(lateSpanishLessons(window.__TIM_DATA?.metadata?.spanishEnt).some(x=>x.id==='10099~6400537')?0:1)};
+window.TIM_SPANISH_ENT_EXACT={render,renderAdmin,renderLessonOriginal,spanishDirectory,parse:readTwoZips,validate,validateTranslations,TAG,lessonCount:()=>spanishDirectory(window.TIM_SPANISH_SIMPLIFIED?.lessons||[],[],sessionDirectory()).length};
 })();
