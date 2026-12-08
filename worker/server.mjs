@@ -1516,6 +1516,28 @@ const ACTIONS={
  getParentCourseContent:parentCourseContent,
  getSpanishTrainingProgress:oldTrainingProgress
 };
+function spanishPublicSessions(content){
+ const pack=content?.metadata?.spanishEnt;
+ return (pack?.lessons||[]).map(doc=>({id:String(doc?.data?.id||''),date:String(pack.dates?.[doc?.data?.id]||'').slice(0,10)}))
+ .filter(x=>/^10099~\d+$/.test(x.id)&&/^2026-\d{2}-\d{2}$/.test(x.date));
+}
+async function guestSpanishLessonPdfs(db,content,{id,section}={}){
+ if(typeof id!=='string'||!/^10099~\d+$/.test(id))throw new ApiFault(400,'invalid-lesson');
+ const pack=content?.metadata?.spanishEnt;
+ const doc=pack?.lessons?.find(x=>String(x?.data?.id)===id);
+ if(!doc)return [];
+ const home=new Set();
+ for(const key of ['toDoForTheLesson','toDoAfterTheLesson']){
+  const raw=doc.data?.relationships?.[key]?.data||[];
+  for(const link of Array.isArray(raw)?raw:[raw])if(link?.id)home.add(String(link.id));
+ }
+ const names=new Set((pack.index||[]).filter(info=>(info.rattache_a||[]).some(link=>
+  (link.type==='cours'&&String(link.id)===id)||(link.type==='travail_associe'&&home.has(String(link.id)))))
+  .map(info=>String(info.nom_dans_archive||'').split('/').pop()).filter(Boolean));
+ if(!names.size)return [];
+ const permittedFiles=await listGuestPdfs(db,{kind:'lesson',id:'ENTESP_2026'});
+ return permittedFiles.filter(meta=>names.has(meta.fileName));
+}
 export async function handleRequest(request,env){
  const url=new URL(request.url);
  if(url.pathname==='/api/status'&&request.method==='GET')
@@ -1530,6 +1552,11 @@ export async function handleRequest(request,env){
    const input=await request.json().catch(()=>null);
    if(input?.action==='guestPdfList')return respond({data:await listGuestPdfs(await firestore(env),input.payload??{})});
    if(input?.action==='guestPdfRead')return await readGuestPdf(await firestore(env),input.payload??{});
+   if(input?.action==='guestSpanishLessonPdfs'){
+    const db=await firestore(env);
+    const catalog=await authenticatedTimCourse(TIM_UID,request,()=>courseContent(db,TIM_UID));
+    return respond({data:await guestSpanishLessonPdfs(db,catalog.content,input.payload||{})});
+   }
    if(input?.action==='guestCourseCatalog'){
     const catalog=await authenticatedTimCourse(TIM_UID,request,async()=>courseContent(await firestore(env),TIM_UID));
     // Projection pédagogique uniquement : aucune métadonnée privée ni pièce jointe.
@@ -1540,7 +1567,7 @@ export async function handleRequest(request,env){
     const scrub=v=>Array.isArray(v)?v.map(scrub):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>!hidden.has(k.toLowerCase())).map(([k,x])=>[k,scrub(x)])):v;
     const project=c=>scrub({lessons:c.lessons.map(cleanLesson),exercises:c.exercises.map(cleanExercise)});
     const plan=mixedPlan(new Date());
-    const response=respond({data:{content:project(catalog.content),additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission).map(cleanExercise)})}});
+    const response=respond({data:{content:{...project(catalog.content),spanishSessions:spanishPublicSessions(catalog.content)},additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission).map(cleanExercise)})}});
     response.headers.set('Cache-Control','no-store');
     return response;
    }
@@ -1582,4 +1609,4 @@ export async function handleRequest(request,env){
   return respond({error:code},status);
  }
 }
-export const TESTABLE={retrySchoolHomework,schoolHomeworkRetakeStatus,correctThalesNov16Question9,correctSaturdayFullCredit,reviseSaturday20261114,correctMathNov12Question10,getFirestoreReadDiagnostics,getEnglishTrainingTask,submitEnglishTraining,getEnglishTrainingProgress,previewEnglishTraining,getSvtTrainingTask,submitSvtTraining,getSvtTrainingProgress,previewSvtTraining,getHgTrainingTask,submitHgTraining,getHgTrainingProgress,previewHgTraining,getFrTrainingTask,submitFrTraining,getFrTrainingProgress,previewFrTraining,previewSpanishEntTraining,getMathEntTask,submitMathEntTask,previewMathEntTask,getMathEntProgress,getPhysicsEntTask,submitPhysicsEntTask,previewPhysicsEntTask,getPhysicsEntProgress,previewPhysicsTraining,getPhysicsTrainingTask,submitPhysicsTraining,getPhysicsTrainingProgress,sanitize,resolveExercise,submitExercise,getSpanishDailyMissions,getMixedChallengePlan,previewMixedChallenge,courseContent,parentCourseContent,parentReport,releaseCorrection,releasedCorrections,oldTrainingProgress,getMathTrainingTask,submitMathTraining,getMathTrainingProgress,importMathPrivateQuiz,getSpanishEntTrainingTask,submitSpanishEntTraining,getSpanishEntTrainingProgress};
+export const TESTABLE={retrySchoolHomework,schoolHomeworkRetakeStatus,correctThalesNov16Question9,correctSaturdayFullCredit,reviseSaturday20261114,correctMathNov12Question10,getFirestoreReadDiagnostics,getEnglishTrainingTask,submitEnglishTraining,getEnglishTrainingProgress,previewEnglishTraining,getSvtTrainingTask,submitSvtTraining,getSvtTrainingProgress,previewSvtTraining,getHgTrainingTask,submitHgTraining,getHgTrainingProgress,previewHgTraining,getFrTrainingTask,submitFrTraining,getFrTrainingProgress,previewFrTraining,previewSpanishEntTraining,getMathEntTask,submitMathEntTask,previewMathEntTask,getMathEntProgress,getPhysicsEntTask,submitPhysicsEntTask,previewPhysicsEntTask,getPhysicsEntProgress,previewPhysicsTraining,getPhysicsTrainingTask,submitPhysicsTraining,getPhysicsTrainingProgress,sanitize,resolveExercise,submitExercise,getSpanishDailyMissions,getMixedChallengePlan,previewMixedChallenge,courseContent,parentCourseContent,spanishPublicSessions,guestSpanishLessonPdfs,parentReport,releaseCorrection,releasedCorrections,oldTrainingProgress,getMathTrainingTask,submitMathTraining,getMathTrainingProgress,importMathPrivateQuiz,getSpanishEntTrainingTask,submitSpanishEntTraining,getSpanishEntTrainingProgress};
