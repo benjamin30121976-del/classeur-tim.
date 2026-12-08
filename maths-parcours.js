@@ -147,7 +147,7 @@ function groupOfEnt(lesson){
 function groupOfBatch(g){return groupOfEnt({...g.first,chapter:g.chapter,title:g.title});}
 function batchFor(g){return batchGroups.filter(b=>groupOfBatch(b)===g);}
 function entFor(g){return mathEntList().filter(x=>groupOfEnt(x)===g);}
-function exFor(g){const ids=new Set([...entFor(g),...ent.filter(x=>groupOfEnt(x)===g)].map(x=>x.id));return exercises.filter(x=>x.subject==='Mathématiques'&&ids.has(x.lesson)&&x.category!=='bonus');}
+function exFor(g){const ids=new Set([...entFor(g),...ent.filter(x=>groupOfEnt(x)===g)].flatMap(x=>[x.id,x.mathSupplement?.id].filter(Boolean)));return exercises.filter(x=>x.subject==='Mathématiques'&&ids.has(x.lesson)&&x.category!=='bonus');}
 function header(title,sub){return '<header class="spx-hero"><span class="spx-kicker">MATHÉMATIQUES · CLASSEUR DE TIM</span><h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p></header>';}
 function back(label){return '<button type="button" class="spx-back" data-math-back>← '+esc(label)+'</button>';}
 function draw(html,backFn){if(!root)return;const isHome=html.includes('class="math-chapter-list"');root.classList.toggle('tim-math-detail',!isHome);root.innerHTML='<div class="spx math-path">'+html+'</div>';const b=root.querySelector('[data-math-back]');if(b)b.onclick=backFn;try{root.scrollIntoView({block:'start'});}catch(e){}}
@@ -246,7 +246,7 @@ function openStudy(id,tab='ent',sub='menu',sourceId=null){
   const current=rows.find(r=>r.id===sourceId)||rows[0];
   if(rows.length>1){
    const label=add('label','Séance du professeur');const picker=document.createElement('select');picker.style.cssText='display:block;width:100%;margin:7px 0 14px;padding:10px';
-   for(const r of rows){const option=document.createElement('option');option.value=r.id;option.textContent=r.date+' — '+r.title;picker.append(option);}
+   for(const r of rows){const option=document.createElement('option');option.value=r.id;option.textContent=(mathDate(r)||'Date non précisée')+' — '+r.title;picker.append(option);}
    picker.value=current.id;picker.onchange=()=>openStudy(id,'ent','menu',picker.value);label.append(picker);
   }
   for(const row of [current]){
@@ -264,7 +264,7 @@ function openStudy(id,tab='ent',sub='menu',sourceId=null){
  }
  if(sub==='school'){
   add('h3','Exercices ENT');
-  const ids=new Set(rows.map(r=>r.id));
+  const ids=new Set(rows.flatMap(r=>[r.id,r.mathSupplement?.id].filter(Boolean)));
   const found=exercises.filter(x=>ids.has(x.lesson)&&x.kind!=='training'&&x.homeworkBonus!==true&&x.category!=='bonus'&&x.category!=='challenge'&&x.kind!=='homework-bonus'&&window.TIM_EXERCISE?.school(x));
   let consignes=0;
   for(const row of rows){
