@@ -11,8 +11,8 @@ async function render(target,slot){
  const rows=plan().filter(x=>x.target===target);
  if(!rows.length){add(slot,'p','Aucune pièce jointe originale référencée à cette séance dans la collecte.');return;}
  add(slot,'h4','Documents originaux associés à cette séance');
- if(window.__TIM_GUEST||!bridge()){
-  add(slot,'p','Les fichiers sont réservés aux comptes Tim et Parent.');
+ if(!bridge()){
+  add(slot,'p','Les documents sont momentanément indisponibles.');
   return;
  }
  const api=bridge();
@@ -22,13 +22,13 @@ async function render(target,slot){
   const card=E('section');card.style.cssText='margin:9px 0;padding:12px;border:1px solid #a9bfd9;border-radius:11px;background:#f6f9fe;color:#243a56';
   const name=add(card,'strong',row.name),file=found.find(f=>f.fileName===row.name);
   if(file&&row.kind==='pdf'&&window.TIM_PHYSICS_INLINE_PDF?.createFullInline){
-   card.append(window.TIM_PHYSICS_INLINE_PDF.createFullInline({target,fileName:row.name},'Document original complet — '+row.name));
+   card.append(window.TIM_PHYSICS_INLINE_PDF.createFullInline({target,fileName:row.name},'Document original complet — '+row.name,file));
   }else if(file&&row.kind==='docx'){
    const content=E('div');card.append(content);
    if(window.TIM_INLINE_ENT_DOCUMENTS?.renderOfficeDocument)
     window.TIM_INLINE_ENT_DOCUMENTS.renderOfficeDocument(content,file,'docx');
    else add(content,'p','Lecteur du document bureautique indisponible.');
-  }else add(card,'p','Document ENT identifié dans l’archive du 12 novembre ; pas encore importé dans le lecteur privé de Tim.');
+  }else add(card,'p',window.__TIM_GUEST?'Document non disponible pour la visite.':'Document ENT identifié dans l’archive du 12 novembre ; pas encore importé dans le lecteur privé de Tim.');
   slot.append(card);
  }
 }

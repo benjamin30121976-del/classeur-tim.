@@ -1608,6 +1608,7 @@ function renderParent(){
   if(window.TIM_ENT_BATCH?.render)tools.prepend(window.TIM_ENT_BATCH.render());
   if(window.TIM_SPANISH_ENT_EXACT?.renderAdmin){const spanish=E('details','panel');spanish.append(E('summary','','Administration de l’espagnol'));spanish.addEventListener('toggle',()=>{if(spanish.open&&spanish.children.length===1)window.TIM_SPANISH_ENT_EXACT.renderAdmin(spanish);});tools.append(spanish);}
   if(window.TIM_PHYSIQUE_PATH?.renderAdmin){const physics=E('details','panel');physics.append(E('summary','','Administration de la physique-chimie'));physics.addEventListener('toggle',()=>{if(physics.open&&physics.children.length===1)window.TIM_PHYSIQUE_PATH.renderAdmin(physics,DATA.lessons);});tools.append(physics);}
+  if(window.TIM_ENGLISH_PATH?.renderAdmin){const english=E('details','panel');english.append(E('summary','','Administration de l’anglais'));english.addEventListener('toggle',()=>{if(english.open&&english.children.length===1)window.TIM_ENGLISH_PATH.renderAdmin(english);});tools.append(english);}
   const mathImports=E('details','panel');
   mathImports.append(E('summary','','Administration des PDF de mathématiques'));
   if(window.TIM_MATH_PDF_BULK_IMPORT?.render)mathImports.append(window.TIM_MATH_PDF_BULK_IMPORT.render());
@@ -2438,7 +2439,7 @@ function renderMatiere(name,openLessonId=null,openEntId=null){
   window.TIM_PHYSIQUE_PATH.render(root,{lessons:DATA.lessons,back:renderMatieres,openLessonId,batchGroups:timEntGroups(DATA.lessons.filter(l=>subjectOf(l)==='Physique-chimie')),original:openLesson});
   return;
  }
- if(name==='Anglais'&&window.TIM_ENGLISH_PATH){window.TIM_ENGLISH_PATH.render(root,{lessons:DATA.lessons,back:renderMatieres,openLessonId});renderTimEntBatchLessons(root,name);return;}
+ if(name==='Anglais'&&window.TIM_ENGLISH_PATH){window.TIM_ENGLISH_PATH.render(root,{lessons:DATA.lessons,back:renderMatieres,openLessonId,batchGroups:timEntGroups(DATA.lessons.filter(l=>subjectOf(l)==='Anglais')),original:openLesson});return;}
   if(name==='SVT'&&window.TIM_SVT_PATH){window.TIM_SVT_PATH.render(root,{back:renderMatieres,openLessonId});renderTimEntBatchLessons(root,name);return;}
   if(name==='Histoire-géographie'&&window.TIM_HG_PATH){window.TIM_HG_PATH.render(root,{back:renderMatieres,openLessonId});renderTimEntBatchLessons(root,name);return;}
    if(name==='EMC'&&window.TIM_HG_PATH){window.TIM_HG_PATH.render(root,{back:renderMatieres,openLessonId,emcOnly:true});return;}
