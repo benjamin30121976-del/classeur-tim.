@@ -23,6 +23,7 @@ import {spanishEntTrainingId,spanishEntTask,spanishEntPublicTask,gradeSpanishEnt
 import {spanishLessonXp} from './spanish-lesson-xp.mjs';
 import {physicsTrainingId,physicsPublicTask,gradePhysicsTask,PHYSICS_BANK_VERSION} from './physics-training.mjs';
 import {englishTrainingId,englishPublicTask,gradeEnglishTask,ENGLISH_BANK_VERSION} from './english-training.mjs';
+import {englishFreePublicTask,gradeEnglishFree} from './english-free-practice.mjs';
 import {svtTrainingId,svtPublicTask,gradeSvtTask,SVT_BANK_VERSION} from './svt-training.mjs';
 import {hgTrainingId,hgPublicTask,gradeHgTask,HG_BANK_VERSION} from './hg-training.mjs';
 import {frTrainingId,frPublicTask,gradeFrTask,FR_BANK_VERSION} from './fr-training.mjs';
@@ -1457,7 +1458,12 @@ async function familySpanishLegacyReview(db,uid,payload){
  if(uid===TIM_UID){const a=await db.get('attempts/'+payload.id);if(!a||a.authorUid!==uid||!schoolCorrectionIsOpen(a,parisDate(new Date())))throw new ApiFault(403,'correction-locked');}
  return evaluateSpanishTask(task,payload.answers);
 }
+async function gradeEnglishFreePractice(_db,uid,payload){
+ allowedFamily(uid);
+ try{return gradeEnglishFree(payload.id,payload.answers,payload.bankVersion);}catch{throw new ApiFault(400,'invalid-free-practice');}
+}
 const ACTIONS={
+ gradeEnglishFreePractice,
  familySpanishLegacyTask,
  familySpanishLegacyReview,
  familyLegacyGrade,
@@ -1550,6 +1556,11 @@ export async function handleRequest(request,env){
   // Lecture publique strictement limitée aux énoncés des banques pédagogiques.
   if(!request.headers.get('Authorization')){
    const input=await request.json().catch(()=>null);
+   if(input?.action==='guestEnglishFreePractice'){
+    const task=englishFreePublicTask(input.payload?.id);
+    if(!task)throw new ApiFault(404,'exercise-not-found');
+    return respond({data:{task}});
+   }
    if(input?.action==='guestPdfList')return respond({data:await listGuestPdfs(await firestore(env),input.payload??{})});
    if(input?.action==='guestPdfRead')return await readGuestPdf(await firestore(env),input.payload??{});
    if(input?.action==='guestSpanishLessonPdfs'){
@@ -1602,6 +1613,7 @@ export async function handleRequest(request,env){
    });
    return respond({data:result});
   }
+  if(data.action==='gradeEnglishFreePractice')return respond({data:await gradeEnglishFreePractice(null,uid,data.payload||{})});
   const db=await firestore(env);
   const result=await ACTIONS[data.action](db,uid,data.payload||{},env);
   return respond({data:result});
