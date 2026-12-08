@@ -914,6 +914,7 @@ async function render(root,opts={}){
  const groups=SPANISH_GROUPS.map((name,i)=>({name,rows:rows.filter(r=>r.group===i).sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title,'fr'))}));
  const back=(label,action)=>{const b=$('button','spx-back',label);b.type='button';b.onclick=action;return b;};
  const frame=(title,desc,backLabel,action)=>{
+  window.TIM_LESSON_FOCUS?.reset();
   root.replaceChildren();
   const host=$('div','spx math-path spanish-unified-path');
   const hero=$('section','spx-hero');hero.append($('h2','',title),$('p','',desc));

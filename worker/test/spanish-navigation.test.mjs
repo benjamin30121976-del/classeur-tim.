@@ -52,3 +52,9 @@ test('le rendu partagé conserve les identifiants des exercices et sépare admin
  assert.doesNotMatch(nov18,/route\.render=async/);
  assert.match(read('espagnol-cours-12nov.js'),/createFullInline\(\{target:PDF_TARGET,fileName:found.fileName\}/);
 });
+test('la navigation par chapitres ne déclenche pas l’ancien mode qui masque le bouton Retour',()=>{
+ const focus=read('lesson-focus.js'),es=read('espagnol-ent-exact.js');
+ assert.match(focus,/card\.closest\('\[hidden\],\.spanish-unified-path'\)/);
+ assert.match(focus,/n\.closest\('\[hidden\],\.spanish-unified-path'\)/);
+ assert.match(es,/window\.TIM_LESSON_FOCUS\?\.reset\(\);\s*root\.replaceChildren/);
+});
