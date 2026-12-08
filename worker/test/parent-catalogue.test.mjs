@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {TESTABLE} from '../server.mjs';
+import {TIM_UID,PARENT_UID} from '../auth.mjs';
+const main={lessons:[{id:'ENT',title:'Cours',blocks:[]}],exercises:[{id:'E',questions:[{q:'Question',right:'reponse',why:'correction'}]}]};
+function database(fail=false){
+ const operations=[];
+ return {operations,get:async path=>{operations.push(['get',path]);return main;},
+ list:async name=>{operations.push(['list',name]);if(fail)throw Object.assign(Error('quota'),{code:'firestore-limit-429'});
+ return name==='lessons'?[{id:'BIS',data:{payloadJson:JSON.stringify({id:'BIS',title:'BIS',blocks:[]})}}]:
+ [{id:'EX',data:{payloadJson:JSON.stringify({id:'EX',questions:[{q:'Question',right:1}],title:'Exercice'})}}];}};
+}
+test('mêmes références ENT et BIS, réponses Parent uniquement',async()=>{
+ const db=database();
+ const parent=await TESTABLE.parentCourseContent(db,PARENT_UID);
+ const tim=await TESTABLE.courseContent(db,TIM_UID);
+ assert.deepEqual(parent.content.lessons,tim.content.lessons);
+ assert.deepEqual(parent.additions.lessons,tim.additions.lessons);
+ assert.equal(parent.content.exercises[0].questions[0].right,'reponse');
+ assert.equal(parent.additions.exercises[0].questions[0].right,1);
+ assert.equal(tim.content.exercises[0].questions[0].right,undefined);
+ assert.equal(tim.additions.exercises[0].questions[0].right,undefined);
+ assert.equal(tim.content.exercises[0].questions[0].why,undefined);
+ assert.equal(parent.additionsIncomplete,false);
+ assert.equal(db.operations.length,6);
+});
+test('le catalogue intégral exige le rôle Parent avant toute lecture',async()=>{
+ const db=database();
+ for(const role of [TIM_UID,'unknown',null])await assert.rejects(()=>TESTABLE.parentCourseContent(db,role),e=>e.status===403);
+ assert.equal(db.operations.length,0);
+});
+test('quota : aucune réponse incomplète présentée comme un catalogue entier',async()=>{
+ const db=database(true);
+ await assert.rejects(()=>TESTABLE.parentCourseContent(db,PARENT_UID),e=>e.status===503);
+ assert.equal(db.operations.length,3);
+});
+test('pas de commandes de gestion dans les leçons, accès maintenu dans administration',()=>{
+ const app=fs.readFileSync(new URL('../../app.js',import.meta.url),'utf8');
+ const boot=fs.readFileSync(new URL('../../boot.js',import.meta.url),'utf8');
+ assert.match(app,/options\.admin===true&&window\.__TIM_PARENT&&api\.setGuestVisibility/);
+ assert.match(app,/options\.admin===true&&window\.__TIM_PARENT&&api\.remove/);
+ assert.match(app,/makeAttachmentPanel\(kind,id,\{admin:true\}\)/);
+ assert.match(app,/Gérer les documents de ce cours ou exercice/);
+ assert.match(app,/Administration du classeur/);
+ assert.match(app,/admin\.addEventListener\('toggle'/);
+ assert.match(app,/batchGroups:timEntGroups\(DATA\.lessons\.filter/);
+ assert.match(boot,/cloudCallable\('getParentCourseContent'\)/);
+ assert.match(boot,/payload\?\.additionsIncomplete===true/);
+});
