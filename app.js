@@ -427,7 +427,8 @@ function englishSeriesFor(bis){
  return ENGLISH_SERIES[bis.id]||['Comprendre et rédiger'];
 }
 function openEnglishTrainingFromExercises(id,lessonId,title){
- if(!/^ENQ_L0[1-7]_0[1-3]$/.test(id)||!window.TIM_ENGLISH_TRAINING?.mount){
+ const free=/^ENF_L0[1-8]_01$/.test(id);
+ if(!(free||/^ENQ_L0[1-8]_0[1-3]$/.test(id))||!window.TIM_ENGLISH_TRAINING?.[free?'mountFree':'mount']){
   alert('Le questionnaire interactif d’anglais est momentanément indisponible.');
   return;
  }
@@ -440,14 +441,14 @@ function openEnglishTrainingFromExercises(id,lessonId,title){
   detail.classList.remove('active');index.classList.remove('hide');
   renderExerciseIndex();scrollTop();
  },'plain back'));
- root.append(E('p','lesson-type-label bis','ANGLAIS · ENTRAÎNEMENT INTERACTIF'));
+ root.append(E('p','lesson-type-label bis',free?'ANGLAIS · ENTRAÎNEMENT LIBRE':'ANGLAIS · ÉVALUATION'));
  root.append(E('h2','',title));
- root.append(E('p','intro',window.__TIM_PARENT?
+ root.append(E('p','intro',window.__TIM_GUEST?'Consultation sans validation ni corrigé.':free?'Dix questions · rejouable à volonté · aucune note ni XP enregistrés.':window.__TIM_PARENT?
   'Essai Parent : dix questions et leur correction, sans enregistrer de tentative, note ou XP pour Tim.':
   'Dix questions · une seule tentative pour Tim · note et correction détaillées après validation.'));
  root.append(button('Revoir cette leçon avant l’exercice',()=>{page('matieres');renderMatiere('Anglais',lessonId);},'plain'));
  const slot=E('div','en-global-training-slot');root.append(slot);
- Promise.resolve(window.TIM_ENGLISH_TRAINING.mount(id,slot)).catch(error=>{
+ Promise.resolve(window.TIM_ENGLISH_TRAINING[free?'mountFree':'mount'](id,slot)).catch(error=>{
   slot.replaceChildren(notice('Questionnaire indisponible : '+String(error?.message||error)));
  });
  scrollTop();
@@ -466,10 +467,10 @@ function renderEnglishExerciseDirectory(root,toolbar){
   return;
  }
  const total=bis.reduce((n,b)=>n+englishSeriesFor(b).length,0);
- document.getElementById('exercise-count').textContent='Anglais · '+total+' exercices interactifs · 9 documents ENT';
+ document.getElementById('exercise-count').textContent='Anglais · '+total+' évaluations · '+bis.length+' entraînements libres';
  root.append(E('p','exercise-type-prompt',window.__TIM_PARENT?
   'Choisissez un exercice précis : vous pourrez répondre en mode essai Parent, sans modifier les résultats ni XP de Tim.':
-  'Choisis le chapitre et l’exercice. Réponds directement dans le classeur ; une seule validation et correction détaillée.'));
+  'Choisis le chapitre : évaluation à tentative unique ou entraînement libre rejouable.'));
  for(const chapter of ENGLISH_CHAPTERS){
   const lessons=bis.filter(b=>b.group===chapter);
   if(!lessons.length)continue;
@@ -488,6 +489,7 @@ function renderEnglishExerciseDirectory(root,toolbar){
      'Thème : '+title+' · Exercice BIS créé pour s’entraîner, et non une fiche originale ENT.',
      ()=>openEnglishTrainingFromExercises(id,lesson.id,title)));
    }
+   list.append(cardAction('Entraînement libre','10 questions · sans note ni XP','Rejouable à volonté',()=>openEnglishTrainingFromExercises('ENF_L'+lesson.id.slice(-2)+'_01',lesson.id,title)));
    section.append(list);
   }
   root.append(section);
@@ -793,7 +795,7 @@ function renderExerciseIndex(){
   const pageTitle=document.querySelector('#exercices .pagehead h2');
   const pageIntro=document.querySelector('#exercices .pagehead .intro');
   if(pageTitle)pageTitle.textContent=isHomeworkBonus?'Bonus devoirs':'Mes exercices';
-  if(pageIntro)pageIntro.textContent=isHomeworkBonus?'Matière d’abord, puis sujet. Ces révisions sont créées dans le classeur, elles ne remplacent pas les fiches du professeur.':'Chaque exercice indique ses XP possibles selon la note. Les devoirs, les entraînements et les défis conservent leurs barèmes. Une seule validation par exercice.';
+  if(pageIntro)pageIntro.textContent=isHomeworkBonus?'Matière d’abord, puis sujet. Ces révisions sont créées dans le classeur, elles ne remplacent pas les fiches du professeur.':'Choisis une matière, un devoir ou un défi. Les entraînements libres sont rejouables ; les évaluations et défis gardent leurs règles.';
  if(exerciseSubject==='Physique-chimie'){renderPhysicsExerciseDirectory(root,toolbar);renderEntBatchExerciseIndex(root);return;}
  if(exerciseSubject==='Anglais'){renderEnglishExerciseDirectory(root,toolbar);renderEntBatchExerciseIndex(root);return;}
   if(exerciseSubject==='SVT'){renderSvtExerciseDirectory(root,toolbar);renderEntBatchExerciseIndex(root);return;}
@@ -807,7 +809,7 @@ function renderExerciseIndex(){
    if(pageTitle)pageTitle.textContent='Mes défis quotidiens';
    if(pageIntro)pageIntro.textContent=window.__TIM_GUEST?'Choisis une série à consulter, sans validation.':'Choisis une série. Une seule validation par défi.';
    document.getElementById('exercise-count').textContent='';
-   toolbar.append(button('← Retour à l’accueil',()=>{exerciseMode='';page('home');},'group-back'));
+   toolbar.append(button('← Tous les exercices',()=>{exerciseMode='';renderExerciseIndex();scrollTop();},'group-back'));
    const panel=freeEntDailyPanel(false);
    root.append(panel||notice('Aucune série disponible actuellement.'));
    return;
@@ -833,22 +835,40 @@ function renderExerciseIndex(){
   }
   if(exerciseMode==='bonus-mission'){
    root.className='clicklist';document.getElementById('exercise-count').textContent='Défis bonus libres · sans calendrier';
-   toolbar.append(button('← Toutes les matières',()=>{exerciseMode='';renderExerciseIndex();},'group-back'));
+   toolbar.append(button('← Tous les exercices',()=>{exerciseMode='';bonusCatalogSubject='';renderExerciseIndex();scrollTop();},'group-back'));
    root.append(bonusMissionPanel(false));return;
   }
-  document.getElementById('exercise-count').textContent='Devoirs de l’école et exercices bonus :';
-  const overview=E('div','exercise-v12-overview');
-  overview.append(button('📚 DEVOIRS DE L’ÉCOLE',()=>{exerciseSubject='';exerciseMode='school-all';renderExerciseIndex();},'exercise-v12-overview-button school'));
-  root.append(overview);
-  const freeEnt=freeEntDailyPanel(false);
-  if(freeEnt)root.append(freeEnt);
-  root.append(bonusMissionPanel(false));
+  document.getElementById('exercise-count').textContent='';
+  root.className='exercise-home-menu';
+  const overview=E('section','exercise-menu-section');
+  overview.append(E('h3','','Devoirs et défis'));
+  const actions=E('div','exercise-menu-actions');
+  const dailyCount=DATA.exercises.filter(ex=>ex.timEntBatch===true&&ex.kind==='daily'&&ex.category==='challenge'&&ex.questions?.length===10).length;
+  const entries=[
+   ['school-all','📚','Devoirs de l’école','Consulter les devoirs et exercices ENT'],
+   ['homework-bonus','📝','Bonus devoirs','Réviser les devoirs du collège'],
+   ['daily-free','⚡','Défis quotidiens',dailyCount+' séries · 10 questions · jusqu’à +3 XP'],
+   ['bonus-mission','⭐','Défis bonus','Choisir une matière puis un défi']
+  ];
+  for(const [mode,icon,title,desc] of entries){
+   const b=E('button','exercise-menu-action');b.type='button';
+   b.append(E('span','exercise-menu-icon',icon));
+   const copy=E('span','exercise-menu-copy');copy.append(E('strong','',title),E('small','',desc));
+   b.append(copy,E('span','exercise-menu-arrow','›'));
+   b.onclick=()=>{exerciseSubject='';exerciseGroup='';exerciseMode=mode;bonusCatalogSubject='';renderExerciseIndex();scrollTop();};
+   actions.append(b);
+  }
+  overview.append(actions);root.append(overview);
+  const subjects=E('section','exercise-menu-section');
+  subjects.append(E('h3','','Exercices par matière'));
+  const subjectList=E('div','exercise-subject-grid');
+  subjects.append(subjectList);root.append(subjects);
   const icons=['🇪🇸','∑','⚗','EN','📖','🌍','⚖','🌱','⚙'];
-  SCHOOL_SUBJECTS.forEach((name,i)=>{const count=name==='Physique-chimie'?23:name==='Anglais'?(window.TIM_ANGLAIS_PACK?.bis||[]).reduce((n,b)=>n+(['EN_BIS01','EN_BIS02'].includes(b.id)?3:1),0):name==='SVT'?(window.TIM_SVT_PACK?.bis?.length||0)*2:name==='Histoire-géographie'?((window.TIM_HG_PACK?.bis?.length||0)*2+(window.TIM_HG_PACK?.bis||[]).some(b=>b.id==='HG_BIS09'?true:false)):name==='EMC'?(window.TIM_HG_PACK?.bis||[]).filter(x=>/\(EMC\)/.test(x.group||'')).length*2:name==='Français'?(window.TIM_FR_PACK?.bis?.length||0)*2:name==='Mathématiques'?2+bases.filter(e=>(e.subject||'Espagnol')===name).length:bases.filter(e=>(e.subject||'Espagnol')===name).length;
+  SCHOOL_SUBJECTS.forEach((name,i)=>{const count=name==='Physique-chimie'?23:name==='Anglais'?(window.TIM_ANGLAIS_PACK?.bis||[]).reduce((n,b)=>n+englishSeriesFor(b).length+1,0):name==='SVT'?(window.TIM_SVT_PACK?.bis?.length||0)*2:name==='Histoire-géographie'?((window.TIM_HG_PACK?.bis?.length||0)*2+(window.TIM_HG_PACK?.bis||[]).some(b=>b.id==='HG_BIS09'?true:false)):name==='EMC'?(window.TIM_HG_PACK?.bis||[]).filter(x=>/\(EMC\)/.test(x.group||'')).length*2:name==='Français'?(window.TIM_FR_PACK?.bis?.length||0)*2:name==='Mathématiques'?2+bases.filter(e=>(e.subject||'Espagnol')===name).length:bases.filter(e=>(e.subject||'Espagnol')===name).length;
     const b=E('button','matter-card'+(name==='Espagnol'?' matter-espanol':''));b.type='button';
     b.append(E('span','ico',name==='Anglais'?'🇬🇧':name==='SVT'?'🌱':name==='Histoire-géographie'?'🌍':name==='Français'?'📖':icons[i]||'▤'),E('strong','',name),E('small','',count?count+' exercice(s) disponible(s)':'À compléter avec les cours de Tim'));
     if(count)b.addEventListener('click',()=>{exerciseSubject=name;exerciseGroup='';exerciseMode='';document.getElementById('exercise-search').value='';renderExerciseIndex();scrollTop();});
-    else {b.disabled=true;b.classList.add('pending-subject');}root.append(b);
+    else {b.disabled=true;b.classList.add('pending-subject');}subjectList.append(b);
   });return;
  }
  finder.classList.remove('hide');root.className='clicklist';
@@ -1874,7 +1894,7 @@ function freeEntDailyPanel(compact=false){
  }
  section.append(list);
  if(compact)section.append(button('Voir les '+all.length+' défis quotidiens disponibles',()=>{
-  exerciseSubject='';exerciseMode='';exerciseGroup='';page('exercices');renderExerciseIndex();
+  exerciseSubject='';exerciseMode='daily-free';exerciseGroup='';page('exercices');
  },'lobo-go'));
  return section;
 }
@@ -2094,7 +2114,7 @@ function renderMatieres(){
  const wrap=E('div','matter-grid');
  const icons=['🇪🇸','∑','⚗','EN','📖','🌍','⚖','🌱','⚙'];
  for(let i=0;i<SCHOOL_SUBJECTS.length;i++){
-  const name=SCHOOL_SUBJECTS[i],n=name==='Espagnol'&&window.TIM_SPANISH_ENT_EXACT?.lessonCount?window.TIM_SPANISH_ENT_EXACT.lessonCount():name==='Espagnol'?(DATA.metadata?.spanishEnt?.lessons?.length||0):name==='SVT'?(window.TIM_SVT_PACK?.lessons?.length||0):name==='Histoire-géographie'?(window.TIM_HG_PACK?.lessons?.length||0):name==='EMC'?(window.TIM_HG_PACK?.lessons||[]).filter(x=>/\(EMC\)/.test(x.chapter||'')).length:name==='Français'?(window.TIM_FR_PACK?.lessons?.length||0):name==='Anglais'?((window.TIM_ANGLAIS_PACK?.lessons||[]).filter(x=>String(x.id||'').startsWith('EN_ENT_')).length||DATA.lessons.filter(x=>(x.subject||'Espagnol')===name).length):DATA.lessons.filter(x=>(x.subject||'Espagnol')===name).length,ex=name==='Physique-chimie'?23:name==='Anglais'?(window.TIM_ANGLAIS_PACK?.bis||[]).reduce((n,b)=>n+(['EN_BIS01','EN_BIS02'].includes(b.id)?3:1),0):name==='SVT'?(window.TIM_SVT_PACK?.bis?.length||0)*2:name==='Histoire-géographie'?((window.TIM_HG_PACK?.bis?.length||0)*2+(window.TIM_HG_PACK?.bis||[]).some(b=>b.id==='HG_BIS09'?true:false)):name==='EMC'?(window.TIM_HG_PACK?.bis||[]).filter(x=>/\(EMC\)/.test(x.group||'')).length*2:name==='Français'?(window.TIM_FR_PACK?.bis?.length||0)*2:name==='Mathématiques'?2+DATA.exercises.filter(x=>(x.subject||'Espagnol')===name).length:name==='Espagnol'&&window.TIM_SPANISH_SIMPLIFIED?((window.TIM_SPANISH_SIMPLIFIED?.lessons?.length||14)*3+3):DATA.exercises.filter(x=>(x.subject||'Espagnol')===name).length;
+  const name=SCHOOL_SUBJECTS[i],n=name==='Espagnol'&&window.TIM_SPANISH_ENT_EXACT?.lessonCount?window.TIM_SPANISH_ENT_EXACT.lessonCount():name==='Espagnol'?(DATA.metadata?.spanishEnt?.lessons?.length||0):name==='SVT'?(window.TIM_SVT_PACK?.lessons?.length||0):name==='Histoire-géographie'?(window.TIM_HG_PACK?.lessons?.length||0):name==='EMC'?(window.TIM_HG_PACK?.lessons||[]).filter(x=>/\(EMC\)/.test(x.chapter||'')).length:name==='Français'?(window.TIM_FR_PACK?.lessons?.length||0):name==='Anglais'?((window.TIM_ANGLAIS_PACK?.lessons||[]).filter(x=>String(x.id||'').startsWith('EN_ENT_')).length||DATA.lessons.filter(x=>(x.subject||'Espagnol')===name).length):DATA.lessons.filter(x=>(x.subject||'Espagnol')===name).length,ex=name==='Physique-chimie'?23:name==='Anglais'?(window.TIM_ANGLAIS_PACK?.bis||[]).reduce((n,b)=>n+englishSeriesFor(b).length+1,0):name==='SVT'?(window.TIM_SVT_PACK?.bis?.length||0)*2:name==='Histoire-géographie'?((window.TIM_HG_PACK?.bis?.length||0)*2+(window.TIM_HG_PACK?.bis||[]).some(b=>b.id==='HG_BIS09'?true:false)):name==='EMC'?(window.TIM_HG_PACK?.bis||[]).filter(x=>/\(EMC\)/.test(x.group||'')).length*2:name==='Français'?(window.TIM_FR_PACK?.bis?.length||0)*2:name==='Mathématiques'?2+DATA.exercises.filter(x=>(x.subject||'Espagnol')===name).length:name==='Espagnol'&&window.TIM_SPANISH_SIMPLIFIED?((window.TIM_SPANISH_SIMPLIFIED?.lessons?.length||14)*3+3):DATA.exercises.filter(x=>(x.subject||'Espagnol')===name).length;
   const b=E('button','matter-card'+(name==='Espagnol'?' matter-espanol':''));b.type='button';b.append(E('span','ico',name==='Anglais'?'🇬🇧':name==='SVT'?'🌱':name==='Histoire-géographie'?'🌍':name==='Français'?'📖':icons[i]||'▤'),E('strong','',name),E('small','',n+' leçon(s) · '+ex+' exercice(s)'+(!n?' · Cours ENT à ajouter':'') ));
   if(n||(name==='Espagnol'&&window.__TIM_PARENT&&window.TIM_SPANISH_ENT_EXACT))b.addEventListener('click',()=>renderMatiere(name));else{b.title='Les vrais cours de Tim ne sont pas encore ajoutés';b.disabled=true;b.style.opacity='.55';}
   wrap.append(b);
