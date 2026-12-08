@@ -154,11 +154,7 @@ function inlineLesson(holder,entId,renderL01,showExercises){
   originalTitle.textContent=section==='exercises'?'Exercices ENT et fiches du professeur':'Cours original ENT et traduction';
   const target=el('div');target.append(el('p','Chargement du document original…'));originalSlot.replaceChildren(target);
   try{
-   if(window.__TIM_GUEST){
-    target.replaceChildren();
-    if(section==='course'&&ENT_WHAT_WAS_DONE[entId])target.append(el('h4','Contenu de la séance'),el('p',ENT_WHAT_WAS_DONE[entId]));
-    target.append(el('p','Les documents originaux sont réservés aux comptes Tim et Parent.'));
-   }else if(typeof window.TIM_SPANISH_ENT_EXACT?.renderLessonOriginal==='function'){
+   if(typeof window.TIM_SPANISH_ENT_EXACT?.renderLessonOriginal==='function'){
     await window.TIM_SPANISH_ENT_EXACT.renderLessonOriginal(target,entId,section);
    }else target.textContent='Le document original est indisponible pour le moment.';
   }catch(e){
@@ -556,8 +552,8 @@ async function render(root,opts={},helpers={}){
  const back=button('← Toutes les matières');
  if(typeof opts.back==='function'){back.onclick=opts.back;root.append(back);}
  const heading=el('h2','Espagnol — Mes leçons');heading.style.cssText='margin:18px 0 9px;color:inherit;font-size:24px';
- root.append(heading);
- p(root,'Choisis une leçon : elle s’ouvre et tu peux la lire directement.','font-size:16px;color:inherit;line-height:1.6;margin:5px 0 16px');
+ if(!opts.embedded){root.append(heading);
+ p(root,'Choisis une leçon : elle s’ouvre et tu peux la lire directement.','font-size:16px;color:inherit;line-height:1.6;margin:5px 0 16px');}
  const results=el('details');results.className='tim-es-results';
  const resultsHeading=el('summary','Mes résultats et corrections');results.append(resultsHeading);
  const resultSlot=el('div');results.append(resultSlot);
@@ -588,6 +584,7 @@ async function render(root,opts={},helpers={}){
  const lessonCards=[];
  let activeCard=null;
  LESSONS.forEach(([entId,date,name],li)=>{
+  if(opts.onlyLessonId&&opts.onlyLessonId!==entId)return;
   const index=li+1,card=css(el('details',undefined,'tim-es-lesson'),ST.card);
   const label=css(el('summary','Leçon '+index+' — '+name),ST.summary);
   label.title='Séance du '+date;
@@ -609,7 +606,8 @@ async function render(root,opts={},helpers={}){
    lessonSlot.hidden=false;
   };
   const reviewLesson=()=>{openLesson();selectLesson?.('bis');};
-  inner.append(returnToList,lessonSlot);
+  if(!opts.embedded)inner.append(returnToList);inner.append(lessonSlot);
+  if(opts.embedded)label.hidden=true;
   const exerciseSection=el('details');exerciseSection.className='tim-es-exercises';
   const exerciseHeading=el('summary','Après la leçon — faire les 3 exercices');
   exerciseHeading.style.cssText='cursor:pointer;font-weight:800;font-size:16px;color:#294a79;padding:11px 5px';
@@ -676,7 +674,7 @@ async function render(root,opts={},helpers={}){
    rows.append(b);
   }
   exerciseBody.append(rows,work);
-  if(index===14){
+  if(index===14&&!window.__TIM_GUEST){
    // Aucun résultat de Tim n'est écrit lors de cette vérification.
    // Tant que la fonction privée n'est pas déployée, éviter un questionnaire
    // impossible à valider ou une erreur technique après dix réponses.
@@ -726,8 +724,7 @@ async function render(root,opts={},helpers={}){
  if(activeCard)lessonCards.forEach(other=>{if(other!==activeCard)other.hidden=true;});
  results.style.cssText='margin:20px 0;padding:14px;border:1px solid #b8cce3;border-radius:12px;background:#f3f7fc;color:#253b59';
  resultsHeading.style.cssText='cursor:pointer;font-size:16px;font-weight:800';
- root.append(results);
- refresh();
+ if(!window.__TIM_GUEST){root.append(results);results.addEventListener('toggle',()=>{if(results.open&&!loaded)refresh();});}
 }
-window.TIM_SPANISH_SIMPLIFIED={render,renderQuestions,drawCorrection,lessons:LESSONS.map((x,i)=>({id:x[0],num:i+1,name:x[2]}))};
+window.TIM_SPANISH_SIMPLIFIED={render,renderQuestions,drawCorrection,sourceSummary:id=>ENT_WHAT_WAS_DONE[id]||'',lessons:LESSONS.map((x,i)=>({id:x[0],num:i+1,name:x[2]}))};
 })();
