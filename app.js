@@ -1491,7 +1491,8 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
      if(item.mime==='application/pdf'){
       if(window.TIM_PHYSICS_INLINE_PDF?.createFullInline){
        embedded.append(window.TIM_PHYSICS_INLINE_PDF.createFullInline(
-        {target:targetId,fileName},'Document ENT original complet — '+fileName,item));
+        {target:targetId,fileName},'Document ENT original complet — '+fileName,
+        (options.readOnly||subjectOf(lessonBy(targetId))==='Mathématiques')?item:null));
       }else{
        // Ne JAMAIS transformer silencieusement le PDF en un simple bouton.
        embedded.append(E('p','lesson-caution',
