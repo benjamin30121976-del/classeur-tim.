@@ -40,7 +40,7 @@ const forms=[
 ];
 function renderDocs(host){
  const api=window.__TIM_BRIDGE?.attachments;host.replaceChildren();
- if(window.__TIM_GUEST||!api?.list){add(host,'p','PDF du professeur : connexion Parent ou Tim nécessaire.');return;}
+ if(!api?.list){add(host,'p','PDF du professeur momentanément indisponible.');return;}
  api.list('lesson',TAG).then(files=>{
   if(!host.isConnected)return;
   for(const item of ASSETS){
@@ -48,7 +48,7 @@ function renderDocs(host){
    add(box,'h4',item.title+' — ENT '+item.id);
    const hit=(files||[]).find(x=>String(x.sha256||'').toLowerCase()===item.sha);
    if(hit&&window.TIM_PHYSICS_INLINE_PDF?.createFullInline)
-    box.append(window.TIM_PHYSICS_INLINE_PDF.createFullInline({target:TAG,fileName:hit.fileName},'PDF original complet — '+item.title));
+    box.append(window.TIM_PHYSICS_INLINE_PDF.createFullInline({target:TAG,fileName:hit.fileName},'PDF original complet — '+item.title,hit));
    else add(box,'p','Document original non encore importé sur le compte Parent.');
    host.append(box);
   }
@@ -60,12 +60,18 @@ function render18(){
  card.dataset.entDate='2026-11-18';
  card.style.cssText='border:1px solid #9bbfda;border-radius:13px;background:#f5f8ff;color:#243c56;margin:14px 0;padding:12px';
  card.append(E('summary','Mercredi 18 novembre — Conjugaison, hemisferio et corrections (ENT 10099~6400507)'));
- const tabs=E('nav');tabs.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-top:14px';
+ const tabs=E('nav',null,'tim-lesson-tabs');tabs.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0';
  const pane=E('section');pane.style.cssText='padding:10px 2px;line-height:1.65';
  card.append(tabs,pane);
  function open(which){
   pane.replaceChildren();
-  for(const b of tabs.children){b.style.background=b.dataset.which===which?'#d8fc67':'#e1e7f2';b.style.color='#243c56';}
+  const exercise=['exercises','entex','train','free'].includes(which);
+  for(const b of tabs.children){const on=b.dataset.which===(exercise?'exercises':which);b.setAttribute('aria-pressed',String(on));b.style.background=on?'#d8fc67':'#e1e7f2';b.style.color='#243c56';}
+  if(exercise){const sub=E('div');sub.style.cssText='display:grid;gap:8px;margin:12px 0';pane.append(sub);
+   for(const [key,label] of [['entex','Exercices du professeur'],['train','Évaluation de la leçon'],['free','Entraînement libre']]){const b=E('button',label);b.type='button';b.setAttribute('aria-pressed',String(which===key));b.onclick=()=>open(key);sub.append(b);}
+   if(which==='exercises')return;
+   if(which==='free'){add(pane,'p','Aucun module d’entraînement libre distinct associé à cette fiche.');return;}
+  }
   if(which==='ent'){
    add(pane,'h3','1 · Leçon ENT — Mme Gonzalez');
    add(pane,'p','18 novembre 2026. Référence 10099~6400507. Révision de conocer, pedir, salir ; correction IIb et bonification sur l’hémisphère sud ; retour de l’évaluation de conjugaison liste 1 ; début de correction « Chica Popular ».');
@@ -146,41 +152,13 @@ function render18(){
    }
   }
  }
- for(const [key,label] of [['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['entex','Exercices ENT'],['train','Entraînement']]){
+ for(const [key,label] of [['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']]){
   const button=E('button',label);button.type='button';button.dataset.which=key;button.className='plain';
   button.style.cssText='margin:3px;padding:8px;min-height:44px';button.onclick=()=>open(key);tabs.append(button);
  }
  card.addEventListener('toggle',()=>{if(card.open&&!pane.childElementCount)open('ent');});
  return card;
 }
-const route=window.TIM_SPANISH_ENT_EXACT;
-if(route?.render&&!route.__nov18Wrapped){
- const original=route.render;
- route.render=async function(root,options){
-  await original(root,options);
-  const chronology=root.querySelector('.tim-es-chronological-lessons');
-  // La nouvelle séance rejoint le même sommaire que les autres, après le 17/11.
-  if(!root.querySelector('[data-ent-id="10099~6400507"]')){
-   const node=render18();
-   if(chronology)chronology.append(node);else root.append(node);
-  }
-  if(chronology){
-   const dated=[...chronology.children].filter(n=>n.dataset.entDate);
-   dated.sort((a,b)=>a.dataset.entDate.localeCompare(b.dataset.entDate)||
-    String(a.dataset.entId||'').localeCompare(String(b.dataset.entId||'')));
-   dated.forEach(n=>chronology.append(n));
-  }
-  // Après l'import déjà réussi, le gros formulaire ne doit plus masquer les leçons.
-  // Il reste accessible au Parent, sans transfert ou suppression automatique.
-  if(window.__TIM_PARENT&&window.TIM_ENT_18NOV_IMPORT?.panel&&!root.querySelector('#tim-ent-18nov-private-import')){
-   const tools=E('details',null,'tim-ent18-import-tools');
-   tools.style.cssText='border:1px solid #9cb7d1;border-radius:11px;padding:10px 13px;margin:14px 0';
-   tools.append(E('summary','Documents originaux ENT — gérer l’import (Parent)'));
-   tools.append(window.TIM_ENT_18NOV_IMPORT.panel());
-   root.append(tools);
-  }
- };
- route.__nov18Wrapped=true;
-}
+// Le sommaire espagnol commun appelle render18 directement, sans ajout en bas de page.
 window.TIM_ENT_18NOV_LESSONS={render18,exerciseIds:['ESE_L17_01','ESE_L17_02','ESE_L17_03'],assets:ASSETS};
 })();
