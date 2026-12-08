@@ -1,0 +1,32 @@
+name: Parent - catalogue commun et administration
+on:
+  pull_request:
+    paths:
+      - 'app.js'
+      - 'boot.js'
+      - 'worker/server.mjs'
+      - 'worker/test/parent-catalogue.test.mjs'
+      - '.github/workflows/parent-catalogue.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app.js'
+      - 'boot.js'
+      - 'worker/server.mjs'
+      - 'worker/test/parent-catalogue.test.mjs'
+      - '.github/workflows/parent-catalogue.yml'
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check app.js
+          node --check boot.js
+          node --check worker/server.mjs
+          node --test worker/test/parent-catalogue.test.mjs worker/test/maths-navigation.test.mjs worker/test/tim-course-cache.test.mjs

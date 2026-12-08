@@ -283,8 +283,7 @@ async function releasedCorrections(db,uid){
   id:x.id,answers:x.details.answers||[],score:x.details.score,total:x.details.total,translationHelpCount:x.details.translationHelpCount??null
  }))};
 }
-async function courseContent(db,uid){
- permitted(uid,'tim');
+async function readCompleteCourse(db){
  // Pour le compte Tim, afficher uniquement un catalogue privé COMPLET.
  // Si une lecture Firestore échoue, remonter une indisponibilité explicite :
  // ne jamais faire passer « zéro complément » pour le contenu réel.
@@ -322,12 +321,22 @@ async function courseContent(db,uid){
    return parsed&&parsed.id===record.id?parsed:null;
   }catch{return null;}
  };
- return {content:sanitize(main),
-  additions:sanitize({
+ return {content:main,
+  additions:{
    lessons:lessons.map(unpack).filter(Boolean),
    exercises:exercises.map(unpack).filter(Boolean)
-  }),
-  additionsIncomplete:!lessonList.available||!exerciseList.available};
+  },
+  additionsIncomplete:false};
+}
+async function courseContent(db,uid){
+ permitted(uid,'tim');
+ // Seule la projection filtrée est utilisée dans le cache Tim et par Invité.
+ return sanitize(await readCompleteCourse(db));
+}
+async function parentCourseContent(db,uid){
+ permitted(uid,'parent');
+ // Catalogue complet réservé au Parent authentifié, sans cache public ni résultats.
+ return readCompleteCourse(db);
 }
 async function oldTrainingProgress(db,uid){
  if(uid!==TIM_UID&&uid!==PARENT_UID)throw new ApiFault(403,'forbidden');
@@ -1504,6 +1513,7 @@ const ACTIONS={
  setParentCorrectionRelease:releaseCorrection,
  getTimReleasedCorrections:releasedCorrections,
  getTimCourseContent:courseContent,
+ getParentCourseContent:parentCourseContent,
  getSpanishTrainingProgress:oldTrainingProgress
 };
 export async function handleRequest(request,env){
@@ -1572,4 +1582,4 @@ export async function handleRequest(request,env){
   return respond({error:code},status);
  }
 }
-export const TESTABLE={retrySchoolHomework,schoolHomeworkRetakeStatus,correctThalesNov16Question9,correctSaturdayFullCredit,reviseSaturday20261114,correctMathNov12Question10,getFirestoreReadDiagnostics,getEnglishTrainingTask,submitEnglishTraining,getEnglishTrainingProgress,previewEnglishTraining,getSvtTrainingTask,submitSvtTraining,getSvtTrainingProgress,previewSvtTraining,getHgTrainingTask,submitHgTraining,getHgTrainingProgress,previewHgTraining,getFrTrainingTask,submitFrTraining,getFrTrainingProgress,previewFrTraining,previewSpanishEntTraining,getMathEntTask,submitMathEntTask,previewMathEntTask,getMathEntProgress,getPhysicsEntTask,submitPhysicsEntTask,previewPhysicsEntTask,getPhysicsEntProgress,previewPhysicsTraining,getPhysicsTrainingTask,submitPhysicsTraining,getPhysicsTrainingProgress,sanitize,resolveExercise,submitExercise,getSpanishDailyMissions,getMixedChallengePlan,previewMixedChallenge,courseContent,parentReport,releaseCorrection,releasedCorrections,oldTrainingProgress,getMathTrainingTask,submitMathTraining,getMathTrainingProgress,importMathPrivateQuiz,getSpanishEntTrainingTask,submitSpanishEntTraining,getSpanishEntTrainingProgress};
+export const TESTABLE={retrySchoolHomework,schoolHomeworkRetakeStatus,correctThalesNov16Question9,correctSaturdayFullCredit,reviseSaturday20261114,correctMathNov12Question10,getFirestoreReadDiagnostics,getEnglishTrainingTask,submitEnglishTraining,getEnglishTrainingProgress,previewEnglishTraining,getSvtTrainingTask,submitSvtTraining,getSvtTrainingProgress,previewSvtTraining,getHgTrainingTask,submitHgTraining,getHgTrainingProgress,previewHgTraining,getFrTrainingTask,submitFrTraining,getFrTrainingProgress,previewFrTraining,previewSpanishEntTraining,getMathEntTask,submitMathEntTask,previewMathEntTask,getMathEntProgress,getPhysicsEntTask,submitPhysicsEntTask,previewPhysicsEntTask,getPhysicsEntProgress,previewPhysicsTraining,getPhysicsTrainingTask,submitPhysicsTraining,getPhysicsTrainingProgress,sanitize,resolveExercise,submitExercise,getSpanishDailyMissions,getMixedChallengePlan,previewMixedChallenge,courseContent,parentCourseContent,parentReport,releaseCorrection,releasedCorrections,oldTrainingProgress,getMathTrainingTask,submitMathTraining,getMathTrainingProgress,importMathPrivateQuiz,getSpanishEntTrainingTask,submitSpanishEntTraining,getSpanishEntTrainingProgress};

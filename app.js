@@ -306,7 +306,7 @@ function openLesson(id){const l=lessonBy(id);if(!l)return;
    host.append(notice('La fiche conserve les informations ENT disponibles ; un résumé ne remplace pas un original.','lesson-caution'));
    if(row.id==='L05'&&window.TIM_SPANISH_LETTER)host.append(window.TIM_SPANISH_LETTER.createPanel());
    if(subjectOf(row)==='Espagnol'&&window.TIM_SPANISH_ENT_ORIGINALS)host.append(window.TIM_SPANISH_ENT_ORIGINALS.renderPanel(row.id));
-   host.append(makeAttachmentPanel('lesson',row.id,{inlineRequired:true}));
+   host.append(makeAttachmentPanel('lesson',row.id,{inlineRequired:true,readOnly:true}));
   }else host.append(notice('Cette leçon BIS complète le cours ENT ; elle ne remplace pas la version du professeur.','note info'));
   for(const block of row.blocks||[])host.append(buildBlock(block));
   loadInlineLessonFigures(host,row.id);
@@ -1467,7 +1467,7 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
       const close=button('Fermer l’aperçu',()=>{disposePdf();URL.revokeObjectURL(url);clear(preview);},'plain');preview.append(close);
      }catch(e){preview.textContent='Ouverture impossible : '+(e.message||e);}finally{open.disabled=false;}
     },'plain');controls.append(open);
-    if(!options.readOnly&&window.__TIM_PARENT&&api.setGuestVisibility&&item.mime==='application/pdf'&&!(targetKind==='lesson'&&targetId==='L05')){
+    if(options.admin===true&&window.__TIM_PARENT&&api.setGuestVisibility&&item.mime==='application/pdf'&&!(targetKind==='lesson'&&targetId==='L05')){
      const visible=item.guestVisible!==false;
      const share=button(visible?'Retirer de la visite':'Partager avec les invités',async()=>{
       if(!visible&&!confirm('Rendre ce PDF accessible à toute personne qui visite le site ? Vérifie qu’il ne contient ni données personnelles ni corrigés.'))return;
@@ -1477,7 +1477,7 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
      },'plain');
      controls.append(share);
     }
-    if(!options.readOnly&&window.__TIM_PARENT){controls.append(button('Supprimer',async()=>{
+    if(options.admin===true&&window.__TIM_PARENT&&api.remove){controls.append(button('Supprimer',async()=>{
      if(!confirm('Supprimer définitivement « '+item.fileName+' » ?'))return;
      try{await api.remove(item);await refresh();}catch(e){alert('Suppression impossible : '+(e.message||e));}
     },'plain'));}
@@ -1485,7 +1485,7 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
     // Une pièce ENT importée dans une leçon doit être VISIBLE DANS la leçon.
     // Le lecteur conserve les octets dans Firestore privé et charge les pages
     // à l'approche du défilement, sans nouveau clic de Tim.
-    if(targetKind==='lesson'){
+    if(targetKind==='lesson'&&options.admin!==true){
      const embedded=E('div','attachment-inline-embed');
      const fileName=String(item.fileName||'');
      if(item.mime==='application/pdf'){
@@ -1541,7 +1541,11 @@ function makeAttachmentAdminPanel(){
  const label=E('input','answer');label.type='text';label.maxLength=120;label.placeholder='Titre facultatif du document';label.setAttribute('aria-label','Titre du document');
  const file=E('input','attachment-file');file.type='file';file.multiple=true;file.accept='.pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.docx,.pptx,.xlsx,.odp,.odt';file.setAttribute('aria-label','Choisir un fichier');
  const state=E('p','small','Les fichiers ne sont pas ajoutés automatiquement : tu confirmes la publication.');
- function fill(){const rows=[...DATA.lessons.filter(l=>subjectOf(l)===subject.value).map(l=>({value:'lesson|'+l.id,name:'Cours · '+chapterOf(l)+' · '+l.title})),...DATA.exercises.filter(e=>subjectOf(e)===subject.value&&!window.TIM_EXERCISE.challenge(e)).map(e=>({value:'exercise|'+e.id,name:'Exercice · '+e.title}))];target.replaceChildren(...rows.map(v=>new Option(v.name,v.value)));}
+ const management=E('div','attachment-management-list');
+ const showFiles=()=>{clear(management);if(!target.value)return;const [kind,id]=target.value.split('|');management.append(makeAttachmentPanel(kind,id,{admin:true}));};
+ const manage=button('Gérer les documents de ce cours ou exercice',showFiles,'plain');
+ target.addEventListener('change',()=>clear(management));
+ function fill(){clear(management);const rows=[...DATA.lessons.filter(l=>subjectOf(l)===subject.value).map(l=>({value:'lesson|'+l.id,name:'Cours · '+chapterOf(l)+' · '+l.title})),...DATA.exercises.filter(e=>subjectOf(e)===subject.value&&!window.TIM_EXERCISE.challenge(e)).map(e=>({value:'exercise|'+e.id,name:'Exercice · '+e.title}))];target.replaceChildren(...rows.map(v=>new Option(v.name,v.value)));}
  subject.addEventListener('change',fill);fill();
  const send=button('Ajouter la pièce jointe',async()=>{
   const selected=[...(file.files||[])],value=target.value;if(!selected.length||!value){state.textContent='Choisis un document et un cours ou exercice.';return;}
@@ -1550,7 +1554,7 @@ function makeAttachmentAdminPanel(){
   catch(e){state.textContent='Échec : '+(e.message||e);}
   finally{send.disabled=false;}
  },'btn');
- box.append(E('p','small','Matière'),subject,E('p','small','Rattacher à'),target,E('p','small','Titre visible dans le classeur'),label,E('p','small','Fichier'),file,send,state);
+ box.append(E('p','small','Matière'),subject,E('p','small','Rattacher à'),target,E('p','small','Titre visible dans le classeur'),label,E('p','small','Fichier'),file,send,state,manage,management);
  return box;
 }
 // L'ancien panneau d'envoi manuel par le Parent est retiré de l'interface.
@@ -1588,21 +1592,27 @@ function parentAdminPanels(root){
 function renderParent(){
  const root=clear(document.getElementById('parent-content'));
  if(!window.__TIM_PARENT){root.append(notice('Connexion Parent requise.'));return;}
+ // Le suivi pédagogique s'affiche d'abord. Les outils de gestion sont séparés.
  if(window.TIM_PARENT_UNIFIED?.render)window.TIM_PARENT_UNIFIED.render(root);
  else root.append(notice('Le tableau de bord centralisé est momentanément indisponible.'));
  root.append(makeXPPanel(),makeRewardsTile());
- // Les commandes de gestion Parent restent accessibles ; le suivi des notes
- // et des copies est maintenant réuni en un seul tableau de bord.
- if(window.__TIM_BRIDGE?.diagnose)parentAdminPanels(root);
- /* Le Parent ne choisit plus et n'envoie plus de défi bonus. */
- // L'import privé des évaluations est la première action de l'espace Parent.
- if(window.TIM_MATH_PRIVATE_IMPORT?.render)root.prepend(window.TIM_MATH_PRIVATE_IMPORT.render());
- if(window.TIM_ENT_BATCH?.render)root.prepend(window.TIM_ENT_BATCH.render());
- const mathImports=E('details','panel');mathImports.append(E('summary','','Administration des PDF de mathématiques'));
- if(window.TIM_MATH_PDF_BULK_IMPORT?.render)mathImports.append(window.TIM_MATH_PDF_BULK_IMPORT.render());
- if(window.TIM_MATH_ENT_PDF_IMPORT?.render)mathImports.append(window.TIM_MATH_ENT_PDF_IMPORT.render());
- if(mathImports.children.length>1)root.append(mathImports);
- root.append(notice('Les devoirs officiels restent ceux de l’ENT ; le classeur permet de consulter le suivi des exercices de Tim.','note info'));
+ const admin=E('details','panel parent-admin-section');
+ admin.append(E('summary','','Administration du classeur'),E('p','small','Imports, édition, documents et contrôles techniques. Ces outils sont séparés des leçons.'));
+ const tools=E('div','parent-admin-tools');admin.append(tools);
+ let initialized=false;
+ admin.addEventListener('toggle',()=>{
+  if(!admin.open||initialized)return;
+  initialized=true;
+  if(window.__TIM_BRIDGE?.diagnose)parentAdminPanels(tools);
+  if(window.TIM_MATH_PRIVATE_IMPORT?.render)tools.prepend(window.TIM_MATH_PRIVATE_IMPORT.render());
+  if(window.TIM_ENT_BATCH?.render)tools.prepend(window.TIM_ENT_BATCH.render());
+  const mathImports=E('details','panel');
+  mathImports.append(E('summary','','Administration des PDF de mathématiques'));
+  if(window.TIM_MATH_PDF_BULK_IMPORT?.render)mathImports.append(window.TIM_MATH_PDF_BULK_IMPORT.render());
+  if(window.TIM_MATH_ENT_PDF_IMPORT?.render)mathImports.append(window.TIM_MATH_ENT_PDF_IMPORT.render());
+  if(mathImports.children.length>1)tools.append(mathImports);
+ });
+ root.append(admin,notice('Les devoirs officiels restent ceux de l’ENT ; le classeur permet de consulter le suivi des exercices de Tim.','note info'));
 }
 
 const WOLF_ICON='<svg aria-hidden="true" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 10 23 18 32 14 41 18 56 10 53 37 46 47 32 56 18 47 11 37Z" fill="#e6eaff" stroke="#5868cd" stroke-width="2.6" stroke-linejoin="round"/><path d="m23 35 9 5 9-5-3 12-6 5-6-5Z" fill="#6472d0"/><path d="m18 29 8 3m20-3-8 3" stroke="#28376c" stroke-width="3" stroke-linecap="round"/><path d="M27 41 32 44 37 41" stroke="#263a73" stroke-width="2.5" stroke-linejoin="round"/></svg>';
@@ -2339,7 +2349,7 @@ function openTimEntGroupedLesson(l){
   const seenHashes=new Set();
   const links=timEntDocumentLinks(group,DATA.lessons,window.TIM_ENT_18NOV_IMPORT?.spec||[]);
   for(const entry of links){
-   panel.append(makeAttachmentPanel('lesson',entry.target,{hideIfEmpty:entry.all,inlineRequired:true,
+   panel.append(makeAttachmentPanel('lesson',entry.target,{hideIfEmpty:entry.all,inlineRequired:true,readOnly:true,
     fileFilter:file=>timEntMatchesFile(entry,file),seenHashes}));
   }
  }
