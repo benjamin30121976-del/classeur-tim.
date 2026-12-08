@@ -113,3 +113,9 @@
 .spanish-unified-path .spanish-unified-detail{min-width:0}
 .spanish-unified-path .tim-lesson-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .spanish-unified-path .tim-lesson-tabs button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+
+.physics-unified-path .spx-hero{background:#285b65;border-color:#85b5c3}
+.physics-unified-path .tim-es-reading{min-width:0;background:#f7f9ff;color:#263c56;border-radius:12px;padding:12px}
+.physics-unified-path .tim-lesson-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.physics-unified-path .tim-lesson-tabs button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.physics-unified-path .pc-doc-row strong,.physics-unified-path .pc-lesson-files h4,.physics-unified-path .pc-ent-official-card h4{color:#25415f!important}
