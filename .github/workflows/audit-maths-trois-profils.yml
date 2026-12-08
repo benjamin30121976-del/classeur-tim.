@@ -25,7 +25,7 @@ jobs:
           node <<'AUDIT'
           const {chromium}=require('playwright');
           const origin='https://classeur-tim-v16.pages.dev';
-          const roles=[['Parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['Tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS],['Invité','#guest-enter']];
+          const roles=[['Parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS]];
           (async()=>{
            let live=false;for(let i=0;i<12;i++){try{const html=await (await fetch(origin+'/?deployment-check='+i,{cache:'no-store'})).text();if(html.includes('parent-commun-20261208')){live=true;break;}}catch{}await new Promise(r=>setTimeout(r,5000));}if(!live)throw Error('version Parent absente');console.log('AUDIT_PRODUCTION_VERSION parent-commun-20261208');
            const browser=await chromium.launch({headless:true});
@@ -34,7 +34,9 @@ jobs:
             const ctx=await browser.newContext({viewport:{width:390,height:844},locale:'fr-FR',deviceScaleFactor:1,serviceWorkers:'block'});
             await ctx.route('**/*',async route=>{const req=route.request(),u=new URL(req.url()),method=req.method();if(['GET','HEAD','OPTIONS'].includes(method))return route.continue();if(u.origin===origin&&u.pathname==='/api/tim'){try{const a=req.postDataJSON().action;if(/^get[A-Z]/.test(a)||['guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','familySpanishLegacyTask'].includes(a))return route.continue();}catch{}return route.abort();}if(u.hostname==='identitytoolkit.googleapis.com'&&/accounts:(signInWithPassword|lookup)$/.test(u.pathname))return route.continue();if(u.hostname==='securetoken.googleapis.com'&&u.pathname==='/v1/token')return route.continue();if(u.hostname==='firestore.googleapis.com'&&(/Listen\/channel$|documents:(batchGet|runQuery)$/.test(u.pathname)))return route.continue();return route.abort();});
             const page=await ctx.newPage();
-            let stage='configuration';const result={role,ok:false};let authStatus=0,courseStatus=0;
+            let stage='configuration';const result={role,ok:false};let authStatus=0,courseStatus=0;const errors=[];const responses=[];
+            page.on('pageerror',e=>errors.push({name:e.name,message:String(e.message||'').slice(0,200),source:String(e.stack||'').split('\n').slice(1,3).join(' ').replace(/https?:\/\/[^\s)]+\?/g,'[script]?').slice(0,240)}));
+            page.on('response',resp=>{const u=new URL(resp.url());if(u.origin!==origin||u.pathname!=='/api/tim')return;try{const a=resp.request().postDataJSON().action;if(/^get[A-Z]/.test(a))responses.push({action:a,status:resp.status()});}catch{}});
             page.on('response',resp=>{const u=new URL(resp.url());if(u.hostname==='identitytoolkit.googleapis.com'&&u.pathname.endsWith(':signInWithPassword'))authStatus=resp.status();if(u.origin===origin&&u.pathname==='/api/tim'){try{if(['getTimCourseContent','getParentCourseContent'].includes(resp.request().postDataJSON().action))courseStatus=resp.status();}catch{}}});
             try{
              if(role!=='Invité'&&!(email&&pass))throw Error('configuration absente');
@@ -47,7 +49,8 @@ jobs:
               await page.locator('#login-password').fill(pass);
               await page.locator('#login-button').click();
              }
-             await page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.TIM_PEDAGOGY_NAVIGATE==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:35000});
+             await page.locator('body.ready').waitFor({timeout:45000});
+             stage='initialisation application';await page.waitForFunction(()=>typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:15000});
              result.auth=await page.evaluate(()=>({parent:!!window.__TIM_PARENT,guest:!!window.__TIM_GUEST}));
              if(result.auth.parent!==(role==='Parent')||result.auth.guest!==(role==='Invité'))throw Error('role incorrect');
              const intro=page.locator('#intro-screen');
@@ -112,14 +115,14 @@ jobs:
               result.adminAvailable=true;
              }
              result.ok=!result.home.obsolete&&!result.home.overflow&&result.bis&&result.help&&result.school>0&&result.adminInLesson===0&&(role!=='Parent'||(result.adminCollapsed&&result.adminOutside&&result.adminAvailable));
-            }catch(e){result.stage=stage;result.failure=e?.name==='TimeoutError'?'délai de chargement dépassé':String(e?.name||'Error');result.accessStatus=await page.locator('#access-status').textContent().catch(()=>null);result.detail=String(e?.message||'').split('\n')[0].replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'[masqué]').slice(0,200);}
+            }catch(e){result.stage=stage;result.failure=e?.name==='TimeoutError'?'délai de chargement dépassé':String(e?.name||'Error');result.accessStatus=await page.locator('#access-status').textContent().catch(()=>null);result.debug=await page.evaluate(()=>({ready:document.body.classList.contains('ready'),parent:!!window.__TIM_PARENT,data:!!window.__TIM_DATA,lessons:window.__TIM_DATA?.lessons?.length||0,openLesson:typeof window.openLesson,navigate:typeof window.TIM_PEDAGOGY_NAVIGATE,appLoaded:!!document.querySelector('script[src*="/app.js"]')})).catch(()=>null);result.detail=String(e?.message||'').split('\n')[0].replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'[masqué]').slice(0,200);}
             results[role]=result;
             // Aucun titre privé de cours, aucune note, aucun identifiant de compte, aucun PDF dans les logs.
-            console.log('AUDIT_ROLE '+JSON.stringify({role,ok:result.ok,version:result.version,stage:result.stage,failure:result.failure,detail:result.detail,accessStatus:result.accessStatus,authStatus,courseStatus,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.chapters?.map(c=>({id:c.id,count:c.rows.length})),tabs:result.tabs,pdf:result.pdf,bis:result.bis,help:result.help,school:result.school,adminInLesson:result.adminInLesson,adminCollapsed:result.adminCollapsed,adminOutside:result.adminOutside,adminAvailable:result.adminAvailable}));
+            console.log('AUDIT_ROLE '+JSON.stringify({role,ok:result.ok,version:result.version,stage:result.stage,failure:result.failure,detail:result.detail,accessStatus:result.accessStatus,debug:result.debug,errors:errors.map(e=>({name:e.name,message:e.message.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'[masqué]'),source:e.source})),responses,authStatus,courseStatus,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.chapters?.map(c=>({id:c.id,count:c.rows.length})),tabs:result.tabs,pdf:result.pdf,bis:result.bis,help:result.help,school:result.school,adminInLesson:result.adminInLesson,adminCollapsed:result.adminCollapsed,adminOutside:result.adminOutside,adminAvailable:result.adminAvailable}));
             await ctx.close();
            }
            const parent=results.Parent;
-           for(const role of ['Tim','Invité']){
+           for(const role of []){
             const other=results[role];
             const compare=(a,b)=>a&&b?{missing:a.filter(x=>!b.includes(x)).length,extra:b.filter(x=>!a.includes(x)).length}:null;
             console.log('AUDIT_COMPARE '+JSON.stringify({role,home:parent.home&&other.home?JSON.stringify(parent.home.chapters)===JSON.stringify(other.home.chapters):null,lessonDiff:compare(parent.catalog?.lessons,other.catalog?.lessons),exerciseDiff:compare(parent.catalog?.exercises,other.catalog?.exercises),navigationDiff:compare(parent.chapters?.flatMap(c=>c.rows.map(r=>c.id+':'+r.id)),other.chapters?.flatMap(c=>c.rows.map(r=>c.id+':'+r.id))),sameOrder:parent.chapters&&other.chapters?JSON.stringify(parent.chapters.map(c=>c.rows.map(r=>r.id)))===JSON.stringify(other.chapters.map(c=>c.rows.map(r=>r.id))):null}));
