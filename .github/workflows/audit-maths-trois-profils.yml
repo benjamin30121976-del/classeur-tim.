@@ -1,0 +1,120 @@
+name: Audit lecture seule espagnol trois profils
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/audit-maths-trois-profils.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Installer Chromium
+        run: |
+          npm install --prefix /tmp/tim-math-audit --no-audit --no-fund playwright
+          /tmp/tim-math-audit/node_modules/.bin/playwright install --with-deps chromium
+      - name: Examiner la production sans soumettre d'exercice
+        env:
+          NODE_PATH: /tmp/tim-math-audit/node_modules
+          P_EMAIL: ${{ secrets.TIM_PARENT_EMAIL }}
+          P_PASS: ${{ secrets.TIM_PARENT_PASSWORD }}
+          T_EMAIL: ${{ secrets.TIM_TIM_EMAIL || secrets.TIM_STUDENT_EMAIL || secrets.TIM_EMAIL }}
+          T_PASS: ${{ secrets.TIM_TIM_PASSWORD || secrets.TIM_STUDENT_PASSWORD || secrets.TIM_PASSWORD }}
+        run: |
+          node <<'AUDIT'
+          const {chromium}=require('playwright');
+          const origin='https://classeur-tim-v16.pages.dev';
+          const roles=[['Parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['Tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS],['Invité','#guest-enter']];
+          (async()=>{
+           let live=false;for(let i=0;i<15;i++){try{const html=await (await fetch(origin+'/?espagnol-check='+i,{cache:'no-store'})).text();if(html.includes('retour-20261208')){live=true;break;}}catch{}await new Promise(r=>setTimeout(r,5000));}
+           if(!live)throw Error('version espagnol absente');
+           console.log('AUDIT_PRODUCTION_VERSION retour-20261208');
+           const browser=await chromium.launch({headless:true});
+           const results={};
+           for(const [role,button,email,pass] of roles){
+            const ctx=await browser.newContext({viewport:{width:390,height:844},locale:'fr-FR',serviceWorkers:'block'});
+            await ctx.route('**/*',async route=>{
+             const req=route.request(),u=new URL(req.url()),method=req.method();
+             if(['GET','HEAD','OPTIONS'].includes(method))return route.continue();
+             if(u.origin===origin&&u.pathname==='/api/tim'){
+              try{const a=req.postDataJSON().action;if(/^get[A-Z]/.test(a)||['guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','guestSpanishLessonPdfs','familySpanishLegacyTask'].includes(a))return route.continue();}catch{}return route.abort();
+             }
+             if(u.hostname==='identitytoolkit.googleapis.com'&&/accounts:(signInWithPassword|lookup)$/.test(u.pathname))return route.continue();
+             if(u.hostname==='securetoken.googleapis.com'&&u.pathname==='/v1/token')return route.continue();
+             if(u.hostname==='firestore.googleapis.com'&&(/Listen\/channel$|documents:(batchGet|runQuery)$/.test(u.pathname)))return route.continue();
+             return route.abort();
+            });
+            const page=await ctx.newPage();const result={role,ok:false,errors:[]};
+            let stage='connexion';
+            page.on('pageerror',e=>result.errors.push(e.name));
+            try{
+             await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:30000});
+             await page.locator(button).click({timeout:10000});
+             if(role!=='Invité'){if(!(email&&pass))throw Error('configuration absente');await page.locator('#login-email').fill(email);await page.locator('#login-password').fill(pass);await page.locator('#login-button').click();}
+             await page.locator('body.ready').waitFor({timeout:45000});
+             await page.waitForFunction(()=>typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:15000});
+             result.auth=await page.evaluate(()=>({parent:!!window.__TIM_PARENT,guest:!!window.__TIM_GUEST}));
+             if(result.auth.parent!==(role==='Parent')||result.auth.guest!==(role==='Invité'))throw Error('profil incorrect');
+             const intro=page.locator('#intro-screen');if(await intro.isVisible()){await page.locator('#intro-silent').click({timeout:5000}).catch(()=>{});await intro.waitFor({state:'hidden',timeout:15000}).catch(()=>{});}
+             stage='sommaire';await page.locator('[data-nav="matieres"]').filter({visible:true}).first().click({timeout:10000});
+             await page.locator('.matter-card').filter({hasText:'Espagnol'}).first().click({timeout:10000});
+             const root=page.locator('#matieres-content');
+             await root.locator('[data-es-group]').first().waitFor({timeout:10000});
+             result.home=await root.evaluate(el=>({chapters:[...el.querySelectorAll('[data-es-group]')].map(b=>({id:b.dataset.esGroup,title:b.querySelector('strong').textContent.trim(),count:b.querySelector('span').textContent.trim()})),overflow:el.scrollWidth>el.clientWidth+3,oldPanels:el.querySelectorAll('.ent-es-archive-parent,.tim-ent18-import-tools,.tim-es-chronological,#tim-ent-batch-lessons').length,globalPanel:document.querySelector('#parent-corrections')?.checkVisibility()||false}));
+             result.groups=[];
+             for(const c of result.home.chapters){
+              stage='chapitre '+c.id;await root.locator('[data-es-group="'+c.id+'"]').click();
+              await root.locator('[data-es-study]').first().waitFor({timeout:10000});
+              result.groups.push({id:c.id,rows:await root.locator('[data-es-study]').evaluateAll(nodes=>nodes.map(n=>n.dataset.esStudy))});
+              await root.locator('.spx-back').first().click({timeout:8000});
+             }
+             result.catalog=await page.evaluate(()=>({lessons:window.__TIM_DATA.lessons.filter(x=>x.subject==='Espagnol').map(x=>x.id).sort(),exercises:window.__TIM_DATA.exercises.filter(x=>x.subject==='Espagnol').map(x=>x.id).sort()}));
+             result.probes=[];
+             for(const id of ['10099~6400501','10099~6400554','10099~6400537','10099~6400507']){
+              stage='fiche '+id;
+              const group=result.groups.find(g=>g.rows.includes(id));if(!group)throw Error('fiche absente');
+              await root.locator('[data-es-group="'+group.id+'"]').click();
+              await root.locator('[data-es-study="'+id+'"]').click();
+              await root.locator('.tim-lesson-tabs').first().waitFor({timeout:10000});
+              const nav=root.locator('.tim-lesson-tabs').first();
+              const probe={id,tabs:await nav.locator('button').allTextContents(),backVisible:await root.locator('.spx-back').first().isVisible()};
+              // Laisser les documents se monter sans enregistrer aucune tentative.
+              await page.waitForFunction(()=>document.querySelector('#matieres-content .pc-inline-full-document')||/Aucun PDF|Aucune fiche|non importé|non encore importé|indisponible/.test(document.querySelector('#matieres-content')?.innerText||''),null,{timeout:7000}).catch(()=>{});
+              const inline=root.locator('.pc-inline-full-document');
+              probe.pdfs=await inline.count();
+              if(probe.pdfs){
+               await inline.first().scrollIntoViewIfNeeded().catch(()=>{});
+               await page.waitForFunction(()=>document.querySelector('#matieres-content .pc-pdf-page'),null,{timeout:10000}).catch(()=>{});
+               probe.pdfPages=await inline.first().locator('.pc-pdf-page').count();
+               const first=inline.first().locator('.pc-pdf-page').first();
+               if(await first.count())await first.scrollIntoViewIfNeeded().catch(()=>{});
+               await page.waitForFunction(()=>document.querySelector('#matieres-content .pc-pdf-page[data-rendered="1"]'),null,{timeout:10000}).catch(()=>{});
+               probe.rendered=await inline.first().locator('.pc-pdf-page[data-rendered="1"]').count();
+              }
+              await nav.getByRole('button',{name:'Leçon BIS',exact:true}).click();
+              probe.bis=await root.getByRole('heading',{name:/Leçon BIS|À quoi sert cette leçon|comprendre|je comprends/i}).first().isVisible().catch(()=>false);
+              await nav.getByRole('button',{name:'Je n’ai pas compris',exact:true}).click();
+              probe.help=await root.getByText(/Choisis ce qui te bloque|Je n’ai pas compris|Je repère d’abord la personne/, {exact:false}).last().isVisible().catch(()=>false);
+              await nav.getByRole('button',{name:'Entraînement / Exercices',exact:true}).click();
+              await root.getByRole('button',{name:'Évaluation de la leçon',exact:true}).click();
+              probe.exercises=await root.getByRole('button',{name:/^Exercice (0?[1-3]) —/}).count();
+              probe.admin=await root.getByRole('button',{name:/^(Supprimer|Retirer de la visite|Partager avec les invités|Installer cette fiche PDF privée)$/}).count();
+              result.probes.push(probe);
+              await root.locator('.spx-back').first().click({timeout:8000});
+              await root.locator('.spx-back').first().click({timeout:8000});
+             }
+             result.ok=!result.home.overflow&&!result.home.oldPanels&&!result.home.globalPanel&&result.probes.every(p=>p.tabs.length===4&&p.exercises===3&&p.admin===0&&p.backVisible);
+            }catch(e){result.stage=stage;result.failure=e.name;result.detail=String(e.message||'').split('\n')[0].replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'[masqué]').slice(0,160);}
+            results[role]=result;
+            console.log('ES_AUDIT '+JSON.stringify({role,ok:result.ok,stage:result.stage,failure:result.failure,detail:result.detail,errors:result.errors,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.groups?.map(g=>({id:g.id,count:g.rows.length})),probes:result.probes}));
+            await ctx.close();
+           }
+           for(const role of ['Tim','Invité']){
+            const a=results.Parent,b=results[role];
+            const compare=(x,y)=>x&&y?{missing:x.filter(i=>!y.includes(i)).length,extra:y.filter(i=>!x.includes(i)).length}:null;
+            console.log('ES_COMPARE '+JSON.stringify({role,home:a.home&&b.home?JSON.stringify(a.home.chapters)===JSON.stringify(b.home.chapters):null,lessons:compare(a.catalog?.lessons,b.catalog?.lessons),exercises:compare(a.catalog?.exercises,b.catalog?.exercises),navigation:compare(a.groups?.flatMap(g=>g.rows),b.groups?.flatMap(g=>g.rows)),sameOrder:a.groups&&b.groups?JSON.stringify(a.groups)===JSON.stringify(b.groups):null}));
+           }
+           await browser.close();if(Object.values(results).some(r=>!r.ok))process.exitCode=1;
+          })().catch(()=>{console.error('Audit navigateur interrompu');process.exitCode=1});
+          AUDIT
