@@ -58,7 +58,7 @@ async function build(slot,mode='full'){
  const pdf=section(slot,'3 · Fiche du professeur du groupe A — directement dans la leçon');
  const st=e('p','Recherche de la fiche originale dans le stockage privé…');st.style.cssText=style.caption;pdf.append(st);
  const api=window.__TIM_BRIDGE?.attachments;
- if(!api?.list||!window.TIM_PHYSICS_INLINE_PDF?.createInline){
+ if(!api?.list||!window.TIM_PHYSICS_INLINE_PDF?.createFullInline){
   st.textContent='Lecteur privé indisponible. Vérifie la connexion du compte Tim ou Parent.';
  }else{
   try{
@@ -66,13 +66,13 @@ async function build(slot,mode='full'){
    const meta=(files||[]).find(x=>x.fileName===PDF_NAME||x.sha256===PDF_SHA);
    const showPdf=found=>{
     st.textContent='Fiche originale associée au travail du 17 novembre : « No empiezo las clases en septiembre ». Elle n’est pas présentée comme un PDF publié le 12 novembre.';
-    pdf.append(window.TIM_PHYSICS_INLINE_PDF.createInline({target:PDF_TARGET,fileName:found.fileName},1,
-       'Fiche originale du groupe A — No empiezo las clases en septiembre',{manual:false}));
+    pdf.append(window.TIM_PHYSICS_INLINE_PDF.createFullInline({target:PDF_TARGET,fileName:found.fileName},
+       'Fiche originale du groupe A — No empiezo las clases en septiembre',found));
    };
    if(meta){showPdf(meta);}
    else{
     st.textContent='Le PDF figure dans l’export ENT, mais n’est pas encore présent dans le stockage privé du classeur.';
-    if(window.__TIM_PARENT&&!window.__TIM_GUEST&&api.upload){
+    if(mode==='admin'&&window.__TIM_PARENT&&!window.__TIM_GUEST&&api.upload){
      const help=e('p','Parent : télécharge la petite archive ZIP du groupe A depuis cette conversation, puis sélectionne-la ici. Le PDF original reste privé et aucun autre document ne sera modifié.');
      help.style.cssText=style.caption;
      const picker=e('input');picker.type='file';picker.accept='.zip,.pdf,application/zip,application/pdf';picker.setAttribute('aria-label','Archive ZIP de la fiche PDF espagnol groupe A');
