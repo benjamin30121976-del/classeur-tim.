@@ -93,3 +93,15 @@
 .math-path #math-quiz .math-quiz-question-text{font-size:18px;line-height:1.55;font-weight:750;color:#213b5d;margin:12px 0 15px}
 
 .math-path #math-quiz .math-quiz-context{font-size:16px;line-height:1.55;color:#425873;background:#f5f8fc;border-left:3px solid #a9bed5;padding:10px 12px;margin:12px 0}
+
+/* Sommaire unique et contraste lisible sur Android. */
+.math-path .spx-back{color:#dbeeff!important}
+.math-path .math-chapter-entry{min-height:56px;gap:12px}
+.math-path .math-chapter-entry strong{flex:1;overflow-wrap:anywhere;line-height:1.35}
+.math-path .math-chapter-entry span{flex:none;color:#405c79}
+.math-path .math-lesson-entry strong,.math-path .math-lesson-entry h3{color:#213f62!important}
+.math-path .math-reading-section h4,.math-path .math-reading-section h5,.math-path .attachment-panel h3,.math-path .attachment-row h4,.math-path .math-ent-entry h4,.math-path [data-study-content] h3,.math-path [data-study-content] h4,.math-path [data-study-content] h5{color:#25415f!important}
+.math-path [data-study-content]{color:#223b59;background:#fff}
+.math-path [data-study-content] .math-reading-section{color:#223b59}
+.math-path .math-ent-entry p,.math-path .attachment-panel p{color:#304d6c}
+@media(max-width:600px){.math-path .math-chapter-entry strong{font-size:16px}.math-path .math-chapter-entry span{font-size:12px}.math-path .spx-back{min-height:44px}}
