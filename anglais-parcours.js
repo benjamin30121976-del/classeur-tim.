@@ -5,7 +5,7 @@ const E=(tag,text,cls='')=>{const n=document.createElement(tag);if(text!==undefi
 const add=(root,tag,text,cls='')=>{const n=E(tag,text,cls);root.append(n);return n;};
 const button=(text,cb,cls='plain')=>{const n=E('button',text,cls);n.type='button';n.onclick=cb;n.style.cssText='min-height:44px;white-space:normal;margin:4px';return n;};
 const short=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7)+'/'+String(d).slice(0,4):'';
-const ORDER=['Vacances et prétérit','Personnalité','Similitudes et présentation','Musique et vocabulaire','Actions passées et simultanéité'];
+const ORDER=['Vacances et prétérit','Personnalité','Similitudes et présentation','Musique et vocabulaire','Actions passées et simultanéité','Devoirs et évaluations','Archives ENT — séances à classer'];
 const TRAINING={EN_BIS01:3,EN_BIS02:3,EN_BIS03:1,EN_BIS04:1,EN_BIS05:1,EN_BIS06:1,EN_BIS07:1,EN_BIS08:1};
 const ENT_MUSIC_QUIZ=[
 '1. Classer les genres musicaux dans l’ordre chronologique.',
@@ -73,9 +73,8 @@ function bisContent(slot,bis){
  else add(slot,'p','Question : Where did the first jazz bands appear? Réponse : The first jazz bands appeared in New Orleans. Je reformule en phrase complète.');
 }
 function tabbedCourse(course,allBis,pack,preferredBis=null){
- const details=E('details',undefined,'tim-es-lesson');details.style.cssText='background:#18243c;border:1px solid #5b6983;border-radius:13px;margin:11px 0;padding:12px';
- const summary=E('summary',short(course.date)+' — '+course.originalTitle);summary.style.cssText='cursor:pointer;font-size:17px;font-weight:800';details.append(summary);
- const tabs=E('div',undefined,'lesson-tabs');tabs.classList.add('tim-lesson-tabs');tabs.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin:10px 0';
+ const details=E('section',undefined,'english-study');
+ const tabs=E('div',undefined,'lesson-tabs');tabs.classList.add('tim-lesson-tabs');tabs.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0';
  const body=E('section',undefined,'panel');body.style.cssText='margin-top:8px';
  details.append(tabs,body);
  let selected='';
@@ -93,6 +92,7 @@ function tabbedCourse(course,allBis,pack,preferredBis=null){
    if(tab==='exercises')return;
    if(tab==='free'){add(body,'p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche. Les évaluations conservent leurs règles.');return;}
   }
+  if(['bis','help','train'].includes(tab)&&!allBis.length){add(body,'p','Aucune leçon BIS distincte n’est associée à cette séance.');return;}
   if(['bis','help','train'].includes(tab)&&allBis.length>1){
    const label=E('label','Notion à travailler');const select=E('select');select.style.cssText='display:block;width:100%;margin:7px 0 14px;padding:10px';
    const empty=E('option','Choisir une notion');empty.value='';select.append(empty);
@@ -102,8 +102,9 @@ function tabbedCourse(course,allBis,pack,preferredBis=null){
   }
   if(tab==='ent'){
    add(body,'h3','1 · Leçon ENT du professeur');
-   add(body,'p','Séance '+short(course.date)+' · Référence ENT '+course.entId,'subtle');
-   if(course.originalContent.length){
+   add(body,'p',(course.homeworkOnly?'Devoir pour le ':'Séance ')+short(course.date)+' · Référence ENT '+(course.entId||course.id),'subtle');
+   if(course.homeworkOnly){add(body,'p','Consigne du professeur :');}
+   else if(course.originalContent.length){
     add(body,'p','Texte authentique de l’enseignant, conservé sans correction ni réécriture :');
     course.originalContent.forEach(line=>add(body,'p',line));
    }else add(body,'p','Cette séance figure dans le calendrier ENT, mais l’archive ne contient pas de texte détaillé. Aucun cours n’a été inventé.');
@@ -147,7 +148,7 @@ function tabbedCourse(course,allBis,pack,preferredBis=null){
    }
   }else if(tab==='train'){
    add(body,'h3','5 · Entraînement interactif — exercices BIS');
-   add(body,'p','Tous les questionnaires comportent dix questions. Tim valide une seule fois, reçoit sa note, ses corrections détaillées et les leçons à revoir. Le compte Parent peut tester sans enregistrer.');
+   add(body,'p',window.__TIM_GUEST?'Les questions sont consultables sans validation, note ni XP.':'Questionnaires de dix questions. Tim valide une seule fois ; le compte Parent peut tester sans enregistrer.');
    const actions=E('div'),slot=E('div');body.append(actions,slot);
    for(const item of bis){
     if(item.trainingReady===false){add(actions,'p','Nouvelle leçon en cours de préparation : aucun exercice noté n’est encore activé et aucune tentative n’est consommée.');continue;}
@@ -161,56 +162,95 @@ function tabbedCourse(course,allBis,pack,preferredBis=null){
     }
    }
   }
+  if(tab==='train'&&!window.__TIM_GUEST){const progress=E('details',undefined,'panel');progress.append(E('summary','Notes, copies et corrections d’anglais'));const slot=E('div');progress.append(slot);let loaded=false;progress.addEventListener('toggle',()=>{if(progress.open&&!loaded){loaded=true;window.TIM_ENGLISH_TRAINING?.renderProgress?.(slot);}});body.append(progress);}
  }
  for(const [tag,label] of [['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']]){
   const b=button(label,()=>openTab(tag));b.dataset.tab=tag;tabs.append(b);
  }
- details.addEventListener('toggle',()=>{if(details.open&&!selected)openTab('ent');});
+
  return {details,openTab};
+}
+
+function englishGroup(chapter,title=''){
+ if(ORDER.includes(chapter))return chapter;
+ const t=String(chapter+' '+title).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ if(/be.ing|while|simultane|past continuous|actions passees/.test(t))return ORDER[4];
+ if(/music|musique|rebellion|song|jazz|blues/.test(t))return ORDER[3];
+ if(/similarit|difference|neither|introduce|se presenter/.test(t))return ORDER[2];
+ if(/personnalite|personality|adjectiv/.test(t))return ORDER[1];
+ if(/holiday|vacance|preterit|irregular verbs/.test(t))return ORDER[0];
+ if(/devoir|homework|evaluat|controle|test/.test(t))return ORDER[5];
+ return ORDER[6];
+}
+function directory(pack,batch=[]){
+ const all=pack.lessons.filter(x=>x.id.startsWith('EN_ENT_'));
+ const bis=pack.bis||[],rows=[];
+ for(const course of all){
+  const exact=bis.filter(b=>b.group===course.chapter&&b.date===course.date);
+  const related=bis.filter(b=>b.group===course.chapter);
+  rows.push({id:course.id,entId:course.entId,group:englishGroup(course.chapter,course.title),title:course.originalTitle||course.title,date:course.date,kind:'course',course,bis:exact.length?exact:related,preferred:exact.length===1?exact[0].id:null,exactIds:exact.map(b=>b.id)});
+ }
+ for(const b of bis){
+  if(rows.some(r=>r.exactIds.includes(b.id)))continue;
+  const source=rows.find(r=>r.group===b.group);
+  if(source){source.exactIds.push(b.id);if(!source.bis.some(x=>x.id===b.id))source.bis.push(b);}
+ }
+ const dates=new Set(all.map(c=>c.date));
+ for(const hw of pack.homework||[]){
+  if(dates.has(hw.due))continue;
+  rows.push({id:hw.id,entId:hw.id,group:ORDER[5],title:hw.title,date:hw.due,kind:'homework',
+    course:{id:hw.id,entId:hw.id,date:hw.due,originalTitle:hw.title,originalContent:[],homeworkOnly:true,chapter:ORDER[5]},bis:[],exactIds:[]});
+ }
+ for(const g of batch){
+  if(!g.first?.id||rows.some(r=>r.id===g.first.id))continue;
+  const original=rows.find(r=>r.entId&&String(r.entId)===String(g.first.entId||''));
+  rows.push({id:g.first.id,entId:g.first.entId,group:original?.group||englishGroup(g.chapter,g.title),title:g.title+(original?' — complément ENT':''),date:g.date||'',kind:'batch',batch:g,exactIds:[]});
+ }
+ return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title,'fr'));
 }
 function render(root,opts={}){
  const pack=window.TIM_ANGLAIS_PACK;
- root.replaceChildren(button('← Toutes les matières',()=>opts.back?.()),E('h2','Anglais — Mes leçons'));
- if(!pack||!Array.isArray(pack.lessons)){add(root,'p','Les cours d’anglais ne sont pas chargés.');return;}
- const all=pack.lessons.filter(x=>x.id.startsWith('EN_ENT_')),bis=pack.bis||[];
- add(root,'p',all.length+' séances ENT classées chronologiquement · '+bis.length+' leçons BIS · '+pack.attachments.length+' pièces originales · '+Object.values(TRAINING).reduce((a,b)=>a+b,0)+' entraînements de dix questions.');
- add(root,'p','Collecte ENT des 12, 16 et 17 novembre 2026. Les textes du professeur restent distincts des leçons BIS.','lesson-caution');
- const nextEval=(pack.homework||[]).find(x=>x.due==='2026-11-16'&&/evaluation/i.test(x.title));
- if(nextEval){
-  const call=E('section',undefined,'panel');
-  add(call,'h3','Évaluation d’anglais — lundi 16 novembre 2026');
-  add(call,'p',nextEval.content);
-  add(call,'p','Ouvre les deux chapitres « Musique et vocabulaire » et « Actions passées et simultanéité » pour réviser les leçons ENT, les BIS et les exercices.');
-  root.append(call);
+ if(!pack||!Array.isArray(pack.lessons)){root.replaceChildren(E('p','Les cours d’anglais ne sont pas chargés.'));return;}
+ const rows=directory(pack,opts.batchGroups||[]);
+ function frame(title,description,backText,backAction){
+  window.TIM_LESSON_FOCUS?.reset();
+  root.replaceChildren();
+  const host=E('div',undefined,'spx math-path english-unified-path');
+  const hero=E('section',undefined,'spx-hero');
+  hero.append(E('h2',title),E('p',description));
+  host.append(hero,button(backText,backAction,'spx-back'));root.append(host);
+  return host;
  }
- if(window.__TIM_PARENT&&window.TIM_ENGLISH_DOCUMENTS?.parentImport)root.append(window.TIM_ENGLISH_DOCUMENTS.parentImport());
- for(const chapter of ORDER){
-  const rows=all.filter(x=>x.chapter===chapter),chapterBis=bis.filter(x=>x.group===chapter);
-  const chosenBis=chapterBis.find(b=>b.id===opts.openLessonId);
-  const chosenEnt=chosenBis?(rows.find(c=>c.date===chosenBis.date)||rows[rows.length-1]):null;
-  const container=E('details',undefined,'chapter-section');container.style.cssText='border:1px solid #51617c;padding:13px;margin:14px 0;border-radius:14px';
-  const heading=E('summary',chapter+' · '+rows.length+' séances ENT · '+chapterBis.length+' leçon(s) BIS');heading.style.cssText='cursor:pointer;font-size:20px;font-weight:800';container.append(heading);
-  const list=E('div',undefined,'chapter-body');
-  container.append(list);
-  for(const course of rows){
-   const c=tabbedCourse(course,chapterBis,pack,chosenEnt?.id===course.id?chosenBis?.id:null);
-   list.append(c.details);
-   if(opts.openLessonId===course.id||opts.openLessonId===course.entId||Boolean(chosenBis&&chosenEnt?.id===course.id)){
-    container.open=true;c.details.open=true;c.openTab(opts.openLessonId?.startsWith('EN_BIS')?'bis':'ent');
-   }
+ function home(){
+  const host=frame('Anglais','Choisis ton chapitre, puis ta leçon.','← Toutes les matières',()=>opts.back?.());
+  const list=E('div',undefined,'math-chapter-list');
+  for(const [i,name] of ORDER.entries()){
+   const count=rows.filter(r=>r.group===name).length;if(!count)continue;
+   const b=button('',()=>category(name),'math-chapter-entry');b.dataset.enGroup=String(i);
+   b.append(E('strong',name),E('span',count+' fiche'+(count>1?'s':'')+' →'));list.append(b);
   }
-  if(!opts.openLessonId&&chapter==='Actions passées et simultanéité'){
-   container.open=true;
-   // Le chapitre s'ouvre, jamais une leçon sans choix de l'utilisateur.
-  }
-  root.append(container);
+  host.append(list);
  }
- const future=E('section',undefined,'panel');
- add(future,'h3','Dernier cours ENT ajouté — mardi 17 novembre');
- add(future,'p','Songs rooted in rebellion : compréhension écrite et recherche lexicale en groupe. Le texte du document étudié en classe n’est pas joint à l’ENT.');
- root.append(future);
- const progress=E('details',undefined,'panel');progress.append(E('summary','Notes, copies et corrections d’anglais'));
- const slot=E('div');progress.append(slot);progress.addEventListener('toggle',()=>{if(progress.open)window.TIM_ENGLISH_TRAINING?.renderProgress?.(slot)});root.append(progress);
+ function category(name){
+  const host=frame(name,'Les leçons et séances de ce chapitre.','← Tous les chapitres',home);
+  const list=E('div',undefined,'math-lesson-list');
+  for(const row of rows.filter(r=>r.group===name)){
+   const b=button('',()=>openRow(row),'math-lesson-entry');b.dataset.enStudy=row.id;
+   b.append(E('strong',row.title),E('span',short(row.date)+' · '+(row.kind==='homework'?'Devoir ENT':row.preferred?'Cours ENT et leçon BIS':'Séance ENT'),'math-lesson-description'),E('span','Ouvrir la fiche →','math-lesson-open'));list.append(b);
+  }
+  host.append(list);
+ }
+ function openRow(row,preferred=null){
+  if(row.kind==='batch'){opts.original?.(row.id);return;}
+  const host=frame(row.title,short(row.date),'← Retour aux leçons',()=>category(row.group));
+  const card=tabbedCourse(row.course,row.bis,pack,preferred||row.preferred);
+  host.append(card.details);card.openTab(preferred?'bis':'ent');
+ }
+ const requested=rows.find(r=>r.id===opts.openLessonId||r.entId===opts.openLessonId||r.exactIds.includes(opts.openLessonId)||r.batch?.rows.some(l=>l.id===opts.openLessonId));
+ if(requested)openRow(requested,requested.exactIds.includes(opts.openLessonId)?opts.openLessonId:null);else home();
 }
-window.TIM_ENGLISH_PATH={render};
+function renderAdmin(root){
+ if(window.__TIM_PARENT&&!window.__TIM_GUEST&&window.TIM_ENGLISH_DOCUMENTS?.parentImport)root.append(window.TIM_ENGLISH_DOCUMENTS.parentImport());
+}
+window.TIM_ENGLISH_PATH={render,renderAdmin,directory};
 })();
