@@ -1,0 +1,20 @@
+name: Export animation Splatoon
+on:
+  push:
+    branches: [export-animation-splatoon-20261208]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p /tmp/export-animation
+          cp assets/animations/Tim_Ouverture_Exercice_Splash_Tan_Tan_V6_Moins_Aigue.mp4 /tmp/export-animation/Animation_Splatoon.mp4
+          ffprobe -v error -show_entries stream=codec_type -of csv=p=0 /tmp/export-animation/Animation_Splatoon.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Animation_Splatoon
+          path: /tmp/export-animation/Animation_Splatoon.mp4
+          if-no-files-found: error
