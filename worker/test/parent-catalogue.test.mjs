@@ -83,3 +83,25 @@ test('physique : PDF dans la leçon et énoncés ENT sans correction pour le vis
  assert.match(exercises,/return window\.TIM_GUEST_QUESTIONS\(id,host\)/);
  assert.match(server,/task\.fields\.map\(f=>\(\{prompt:f\.label,type:'text'\}\)\)/);
 });
+
+
+test('anglais : 23 séances historiques, huit BIS et devoir hors séance conservés',()=>{
+ const W={};
+ const pack=fs.readFileSync(new URL('../../anglais-pack.js',import.meta.url),'utf8');
+ const src=fs.readFileSync(new URL('../../anglais-parcours.js',import.meta.url),'utf8');
+ Function('window',pack)(W);Function('window',src)(W);
+ const rows=W.TIM_ENGLISH_PATH.directory(W.TIM_ANGLAIS_PACK,[{first:{id:'EN_TEST',entId:'10099~6401373'},title:'Complément',chapter:'Autre',date:'2026-11-17',rows:[]}]);
+ assert.equal(rows.filter(r=>r.kind==='course').length,23);
+ assert.equal(rows.flatMap(r=>r.exactIds).length,8);
+ assert.equal(rows.find(r=>r.id==='10099~215028').kind,'homework');
+ assert.equal(rows.find(r=>r.id==='EN_TEST').group,'Musique et vocabulaire');
+ assert.match(src,/const requested=opts\.openLessonId\?rows\.find/);
+ const app=fs.readFileSync(new URL('../../app.js',import.meta.url),'utf8');
+ assert.match(app,/TIM_ENGLISH_PATH\.render\(root,\{lessons:DATA\.lessons,back:renderMatieres,openLessonId,batchGroups:/);
+ assert.match(app,/TIM_ENGLISH_PATH\.renderAdmin\(english\)/);
+});
+test('anglais : lecteur des PDF autorisés à la visite dans la séance',()=>{
+ const docs=fs.readFileSync(new URL('../../anglais-documents.js',import.meta.url),'utf8');
+ assert.doesNotMatch(docs,/if\(window\.__TIM_GUEST\|\|!bridge\(\)\)/);
+ assert.match(docs,/createFullInline\(\{target,fileName:row\.name\},'Document original complet — '\+row\.name,file\)/);
+});
