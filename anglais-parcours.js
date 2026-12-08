@@ -246,7 +246,7 @@ function render(root,opts={}){
   const card=tabbedCourse(row.course,row.bis,pack,preferred||row.preferred);
   host.append(card.details);card.openTab(preferred?'bis':'ent');
  }
- const requested=rows.find(r=>r.id===opts.openLessonId||r.entId===opts.openLessonId||r.exactIds.includes(opts.openLessonId)||r.batch?.rows.some(l=>l.id===opts.openLessonId));
+ const requested=opts.openLessonId?rows.find(r=>r.id===opts.openLessonId||r.entId===opts.openLessonId||r.exactIds.includes(opts.openLessonId)||r.batch?.rows.some(l=>l.id===opts.openLessonId)):null;
  if(requested)openRow(requested,requested.exactIds.includes(opts.openLessonId)?opts.openLessonId:null);else home();
 }
 function renderAdmin(root){
