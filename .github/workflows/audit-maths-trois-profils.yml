@@ -30,7 +30,7 @@ jobs:
            const browser=await chromium.launch({headless:true});
            const results={};
            for(const [role,button,email,pass] of roles){
-            const ctx=await browser.newContext({viewport:{width:390,height:844},locale:'fr-FR',isMobile:true,hasTouch:true,deviceScaleFactor:1});
+            const ctx=await browser.newContext({viewport:{width:390,height:844},locale:'fr-FR',deviceScaleFactor:1});
             const page=await ctx.newPage();
             let stage='configuration';const result={role,ok:false};let authStatus=0,courseStatus=0;
             page.on('response',resp=>{const u=new URL(resp.url());if(u.hostname==='identitytoolkit.googleapis.com'&&u.pathname.endsWith(':signInWithPassword'))authStatus=resp.status();if(u.origin===origin&&u.pathname==='/api/tim'){try{if(resp.request().postDataJSON().action==='getTimCourseContent')courseStatus=resp.status();}catch{}}});
@@ -99,10 +99,10 @@ jobs:
              await root.getByRole('button',{name:'Exercices du professeur',exact:true}).click();
              result.school=await root.locator('.math-ent-entry').count();
              result.ok=!result.home.obsolete&&!result.home.overflow&&result.bis&&result.help&&result.school>0;
-            }catch(e){result.stage=stage;result.failure=e?.name==='TimeoutError'?'délai de chargement dépassé':String(e?.name||'Error');result.detail=String(e?.message||'').split('\n')[0].replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'[masqué]').slice(0,200);}
+            }catch(e){result.stage=stage;result.failure=e?.name==='TimeoutError'?'délai de chargement dépassé':String(e?.name||'Error');result.accessStatus=await page.locator('#access-status').textContent().catch(()=>null);result.detail=String(e?.message||'').split('\n')[0].replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'[masqué]').slice(0,200);}
             results[role]=result;
             // Aucun titre privé de cours, aucune note, aucun identifiant de compte, aucun PDF dans les logs.
-            console.log('AUDIT_ROLE '+JSON.stringify({role,ok:result.ok,version:result.version,stage:result.stage,failure:result.failure,detail:result.detail,authStatus,courseStatus,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.chapters?.map(c=>({id:c.id,count:c.rows.length})),tabs:result.tabs,pdf:result.pdf,bis:result.bis,help:result.help,school:result.school}));
+            console.log('AUDIT_ROLE '+JSON.stringify({role,ok:result.ok,version:result.version,stage:result.stage,failure:result.failure,detail:result.detail,accessStatus:result.accessStatus,authStatus,courseStatus,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.chapters?.map(c=>({id:c.id,count:c.rows.length})),tabs:result.tabs,pdf:result.pdf,bis:result.bis,help:result.help,school:result.school}));
             await ctx.close();
            }
            const parent=results.Parent;
