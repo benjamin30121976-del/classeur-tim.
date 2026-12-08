@@ -10,7 +10,8 @@ const GROUPS=[
  {name:'Thalès',start:14,end:17,keywords:/thales|rapport|proportionnalit/},
  {name:'Brevet et géométrie',start:18,end:18,keywords:/brevet|geometrie/},
  {name:'Automatismes',start:19,end:21,keywords:/automatism/},
- {name:'Révisions et évaluations',start:22,end:23,keywords:/evaluation|controle|revisio|correction/}
+ {name:'Révisions et évaluations',start:22,end:23,keywords:/evaluation|controle|revisio|correction/},
+ {name:'Archives ENT — séances et devoirs sans thème identifié',start:0,end:0,keywords:/$a/}
 ];
 
 /* Compléments ENT vérifiés jusqu'au 13/11/2026 : lecture seule, sans notes ni XP. */
@@ -28,26 +29,30 @@ const TIM_ENT_NEW=[
   source:'Séance ENT 10099~6402972 ; contenu 10099~215379 ; devoirs après séance 10099~215381 (16/11), 10099~215380 (19/11), 10099~215382 (23/11). Le devoir 10099~215178 (exercice 25 p.253) était à faire pour cette séance du 13/11',
   note:'Aucune nouvelle pièce jointe. Les intitulés et échéances sont confirmés par l’agenda, mais pas les énoncés détaillés du manuel.'}
 ];
+// Conserver les identifiants originaux : les PDF et les tentatives sont liés à ces ID.
 function mathEntList(){
- const old=ent.filter(e=>!TIM_ENT_NEW.some(v=>String(e.id)===v.id || String(e.date||'').includes(v.date) || String(e.id)==='M26S'+v.date.slice(5,7)+v.date.slice(8,10)));
- return [...old,...TIM_ENT_NEW];
+ const rows=new Map(ent.map(row=>[String(row.id),row]));
+ for(const v of TIM_ENT_NEW){
+  const originalId='M26S'+v.date.slice(5,7)+v.date.slice(8,10);
+  const old=rows.get(originalId)||rows.get(v.id);
+  if(old){rows.set(String(old.id),{...old,mathSupplement:v});}
+  else rows.set(v.id,v);
+ }
+ return [...rows.values()];
+}
+function mathDate(row){
+ const date=String(row?.mathSupplement?.date||row?.date||'');
+ const id=String(row?.id||'');
+ const m=id.match(/^M26S(\d{2})(\d{2})$/);
+ if(m)return '2026-'+m[1]+'-'+m[2];
+ return date;
 }
 function viewTimEnt(id){
- const x=TIM_ENT_NEW.find(v=>v.id===id);if(!x)return;
- const isThales=x.chapter==='Thalès';
- selected=id;group=isThales?GROUPS[3]:GROUPS[2];
- draw(header('Cours ENT · '+x.title,'Texte authentique du cahier de textes de Mme Pialet, séparé des explications BIS.')+
- back('Retour à tous les cours ENT')+
- '<article class="spx-panel math-reading-lesson">'+
- '<section class="math-reading-section"><h3>En classe — texte du professeur</h3><p>'+esc(x.teacher)+'</p></section>'+
- (isThales?'<section data-tim-thales-original-pdf class="math-reading-section"></section>':'')+
- '<section class="math-reading-section"><h3>Travail demandé — texte ENT</h3><p>'+esc(x.work)+'</p></section>'+
- '<section class="math-reading-section"><h3>Source et limites</h3><p>'+esc(x.source)+'. '+esc(x.note)+'</p></section></article>'+
- '<div class="math-reading-actions"><h3>'+(isThales?'Comprendre la réciproque de Thalès':'Comprendre la factorisation')+'</h3>'+
- (isThales?btn('data-math-reciproque','lesson','Lire la leçon BIS expliquée'):btn('data-math-factor','lesson','Lire la leçon simplifiée'))+
- '</div>',viewEntChronology);
- wire();
- if(isThales)mountTimThalesSource();
+ const v=TIM_ENT_NEW.find(x=>x.id===id);
+ if(!v)return;
+ const row=mathEntList().find(x=>x.id===id||x.mathSupplement?.id===id);
+ const study=v.chapter==='Thalès'?'TIM_RECIPROQUE_THALES_BIS':'TIM_FACTORISATION_BIS';
+ openStudy(study,'ent','menu',row?.id||id);
 }
 function mountTimThalesSource(){
  const host=root?.querySelector('[data-tim-thales-original-pdf]');
@@ -118,29 +123,34 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const suffix=x=>String(x).replace(/^MBIS/,'');
 const cleanTitle=s=>String(s||'').replace(/^BIS\s*[·:]\s*/i,'');
-let root=null,options={},all=[],bis=[],ent=[],exercises=[],group=null,selected=null;
+let root=null,options={},all=[],bis=[],ent=[],exercises=[],batchGroups=[],group=null,selected=null;
 let grades={status:'loading',attempts:[]};
 function groupOfId(id){
  const n=Number(suffix(id));return GROUPS.find(g=>n>=g.start&&n<=g.end)||GROUPS[0];
 }
 function groupOfEnt(lesson){
- if(TIM_ENT_NEW.some(x=>x.id===lesson.id))return GROUPS.find(g=>g.name===lesson.chapter)||GROUPS[2];
+ if(lesson.mathSupplement)return GROUPS.find(g=>g.name===lesson.mathSupplement.chapter)||GROUPS[7];
+ if(TIM_ENT_NEW.some(x=>x.id===lesson.id))return GROUPS.find(g=>g.name===lesson.chapter)||GROUPS[7];
  const text=nrm([lesson.chapter,lesson.topic,lesson.title].join(' '));
- // Reconnaître la finalité de la séance avant les notions qu'elle révise.
- if(/automatism/.test(text))return GROUPS[5];
- if(/evaluation|controle|revisio|correction/.test(text))return GROUPS[6];
- if(/brevet/.test(text))return GROUPS[4];
+ // Les évaluations explicitement mixtes restent dans les révisions.
+ if(/(?:calcul litteral.*geometrie|geometrie.*calcul litteral).*evaluat|preparer.*evaluation|revision.*brevet/.test(text))return GROUPS[6];
+ // La notion mathématique prime sur le type de séance (correction, devoir...).
  if(/thales/.test(text))return GROUPS[3];
  if(/pythagore/.test(text))return GROUPS[1];
+ if(/agrandiss|reduction|triangles? semblable|geometrie|brevet/.test(text)&&!/calcul litteral/.test(text))return GROUPS[4];
  if(/litteral|developp|programme de calcul|expression|equation|factoris/.test(text))return GROUPS[2];
  if(/fraction|puissanc|relatif|calcul numerique|ecriture scientifique/.test(text))return GROUPS[0];
- return null;
+ if(/automatism/.test(text))return GROUPS[5];
+ if(/evaluation|controle|revisio|correction/.test(text))return GROUPS[6];
+ return GROUPS[7];
 }
+function groupOfBatch(g){return groupOfEnt({...g.first,chapter:g.chapter,title:g.title});}
+function batchFor(g){return batchGroups.filter(b=>groupOfBatch(b)===g);}
 function entFor(g){return mathEntList().filter(x=>groupOfEnt(x)===g);}
 function exFor(g){const ids=new Set([...entFor(g),...ent.filter(x=>groupOfEnt(x)===g)].map(x=>x.id));return exercises.filter(x=>x.subject==='Mathématiques'&&ids.has(x.lesson)&&x.category!=='bonus');}
 function header(title,sub){return '<header class="spx-hero"><span class="spx-kicker">MATHÉMATIQUES · CLASSEUR DE TIM</span><h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p></header>';}
 function back(label){return '<button type="button" class="spx-back" data-math-back>← '+esc(label)+'</button>';}
-function draw(html,backFn){if(!root)return;const batch=root.querySelector(':scope > #tim-ent-batch-lessons');const isHome=html.includes('class="math-chapter-list"');root.classList.toggle('tim-math-detail',!isHome);root.innerHTML='<div class="spx math-path">'+html+'</div>';if(batch)root.append(batch);const b=root.querySelector('[data-math-back]');if(b)b.onclick=backFn;try{root.scrollIntoView({block:'start'});}catch(e){}}
+function draw(html,backFn){if(!root)return;const isHome=html.includes('class="math-chapter-list"');root.classList.toggle('tim-math-detail',!isHome);root.innerHTML='<div class="spx math-path">'+html+'</div>';const b=root.querySelector('[data-math-back]');if(b)b.onclick=backFn;try{root.scrollIntoView({block:'start'});}catch(e){}}
 function btn(attr,value,label){return '<button type="button" class="spx-quick-link" '+attr+'="'+esc(value)+'">'+esc(label)+'</button>';}
 function lesson(id){return bis.find(x=>x.id===id);}
 function sectionBtns(id){
@@ -172,10 +182,30 @@ function studyRows(id){
  const days=STUDY_DATES[id]||[];
  return mathEntList().filter(row=>{
   const m=String(row.id||'').match(/^M26S(\d{4})$/)||String(row.id||'').match(/^TIM_ENT_2026(\d{4})$/);
-  const iso=String(row.date||'').match(/^2026-(\d{2})-(\d{2})$/);
+  const iso=mathDate(row).match(/^2026-(\d{2})-(\d{2})$/);
   const day=m?.[1]||(iso?iso[1]+iso[2]:'');
   return days.includes(day)&&(groupOfEnt(row)===studyGroup(id)||['MBIS09','MBIS17','MBIS18','MBIS22','MBIS23','MBIS16'].includes(id));
  });
+}
+function studyIdsFor(g){
+ return [...bis.filter(x=>groupOfId(x.id)===g).map(x=>x.id),
+ ...(g===GROUPS[2]?['TIM_FACTORISATION_BIS']:g===GROUPS[3]?['TIM_RECIPROQUE_THALES_BIS']:[])];
+}
+function unmatchedEntFor(g){
+ const mapped=new Set(studyIdsFor(g).flatMap(id=>studyRows(id).map(row=>row.id)));
+ return entFor(g).filter(row=>!mapped.has(row.id));
+}
+function chapterCount(g){
+ return studyIdsFor(g).length+unmatchedEntFor(g).length+batchFor(g).length;
+}
+function appendEntRow(row,article,add){
+ // Afficher le texte et les PDF du même identifiant original, jamais d'un autre cours.
+ if(row.summary&&!row.blocks?.length)add('p',row.summary,article);
+ if(options.renderBlock)for(const b of row.blocks||[])article.append(options.renderBlock(b));
+ const v=row.mathSupplement||((row.teacher&&row.work)?row:null);
+ if(v){add('h5','Trace ENT complémentaire vérifiée',article);add('p',v.teacher,article);add('p',v.work,article);add('p',v.source+'. '+v.note,article);}
+ if(options.mountAttachments)article.append(options.mountAttachments(row.id));
+ if(options.renderFigures&&ent.some(x=>x.id===row.id))options.renderFigures(article,row.id);
 }
 function studyNav(id,active){
  const host=root?.querySelector('[data-math-back]');if(!host)return;
@@ -221,14 +251,7 @@ function openStudy(id,tab='ent',sub='menu',sourceId=null){
   }
   for(const row of [current]){
    const article=document.createElement('article');article.className='math-reading-section';content.append(article);add('h4',row.title,article);
-   if(row.teacher){add('p',row.teacher,article);add('p',row.work,article);add('p',row.source+'. '+row.note,article);}
-   else{
-    if(!row.blocks?.length)add('p',row.summary,article);
-    if(options.renderBlock)for(const b of row.blocks||[])article.append(options.renderBlock(b));
-    if(options.mountAttachments)article.append(options.mountAttachments(row.id));
-    if(options.renderFigures)options.renderFigures(article,row.id);
-    action('Ouvrir la fiche originale',()=>options.original(row.id),article);
-   }
+   appendEntRow(row,article,add);
   }
   if(id==='TIM_RECIPROQUE_THALES_BIS'){
    const details=document.createElement('details');const heading=document.createElement('summary');heading.textContent='Support antérieur du professeur — 9 octobre';details.append(heading);const prior=document.createElement('section');prior.dataset.timThalesOriginalPdf='';details.append(prior);content.append(details);details.addEventListener('toggle',()=>{if(details.open&&!prior.childElementCount)mountTimThalesSource();});
@@ -247,6 +270,7 @@ function openStudy(id,tab='ent',sub='menu',sourceId=null){
   for(const row of rows){
    const work=[];
    if(typeof row.work==='string'&&row.work.trim())work.push(row.work);
+   if(row.mathSupplement?.work)work.push(row.mathSupplement.work);
    for(const block of row.blocks||[]){
     if(!/devoir|travail (demandé|à faire|pour)|exercices? (demandés?|à faire|pour)|consigne/i.test(block.h||''))continue;
     if(typeof block.body==='string')work.push(block.body);
@@ -294,6 +318,7 @@ function wire(){
  root.querySelectorAll('[data-math-programs]').forEach(b=>b.onclick=()=>viewProgramsOriginal());
  root.querySelectorAll('[data-math-train]').forEach(b=>b.onclick=()=>viewTraining(b.dataset.mathTrain));
  root.querySelectorAll('[data-math-open-original]').forEach(b=>b.onclick=()=>TIM_ENT_NEW.some(x=>x.id===b.dataset.mathOpenOriginal)?viewTimEnt(b.dataset.mathOpenOriginal):options.original(b.dataset.mathOpenOriginal));
+ root.querySelectorAll('[data-math-batch]').forEach(b=>b.onclick=()=>options.original(b.dataset.mathBatch));
  root.querySelectorAll('[data-math-factor]').forEach(b=>b.onclick=()=>openStudy('TIM_FACTORISATION_BIS','bis'));
  root.querySelectorAll('[data-math-reciproque]').forEach(b=>b.onclick=()=>openStudy('TIM_RECIPROQUE_THALES_BIS','bis'));
  root.querySelectorAll('[data-math-nov12-ex]').forEach(b=>b.onclick=()=>viewTimMathNov12Exercise(b.dataset.mathNov12Ex));
@@ -303,54 +328,34 @@ function home(){
  selected=null;group=null;
  draw(header('Mathématiques','Choisis ton chapitre, puis ta leçon.')+
  back('Toutes les matières')+
- '<section class="spx-panel math-latest-ent" style="margin:14px 0"><h3>Dernier cours ENT · Vendredi 13 novembre</h3><p><strong>Exercices sur la réciproque de Thalès</strong> · devoirs annoncés pour les 16, 19 et 23 novembre, sans énoncé détaillé dans l’archive. L’exercice 25 p.253 était à terminer pour le 13.</p><div class="spx-quick-links">'+btn('data-math-open-original','TIM_ENT_20261113','Voir le cours ENT du 13 novembre')+btn('data-math-reciproque','lesson','Lire la leçon expliquée')+'</div></section>'+
  '<div class="math-chapter-list">'+GROUPS.map((g,i)=>{
-  const lessons=bis.filter(x=>groupOfId(x.id)===g);
-  if(!lessons.length)return '';
-  return '<button type="button" class="math-chapter-entry" data-math-group="'+i+'"><strong>'+esc(g.name)+'</strong><span>'+(lessons.length+([GROUPS[2],GROUPS[3]].includes(g)?1:0))+' leçon'+(lessons.length>1?'s':'')+' à lire</span></button>';
- }).join('')+'</div>'+
- '<div id="math-ent-import-mount"></div>'+ 
- '<section class="math-ent-home" style="margin:15px 0;padding:13px;border:1px solid #bad0e7;border-radius:13px;background:#eff6ff;color:#233d5e"><div id="math-ent-home-directory"></div></section>'+
- '<details class="math-reading-docs"><summary>Voir les cours du professeur (ENT)</summary>'+
- btn('data-math-all-ent','all','Consulter les '+mathEntList().length+' cours originaux')+'</details>',options.back);
+  const count=chapterCount(g);
+  if(!count)return '';
+  return '<button type="button" class="math-chapter-entry" data-math-group="'+i+'"><strong>'+esc(g.name)+'</strong><span>'+count+' fiche'+(count===1?'':'s')+' →</span></button>';
+ }).join('')+'</div>',options.back);
  wire();
- const importHost=root.querySelector('#math-ent-import-mount');
- if(importHost&&window.__TIM_PARENT&&!window.__TIM_GUEST){
-  // Archive complète des 17 PDF, y compris les premières séances de septembre.
-  if(window.TIM_MATH_PDF_BULK_IMPORT?.render)importHost.append(window.TIM_MATH_PDF_BULK_IMPORT.render());
-  // Import historique des neuf documents dont les présentations ODP originales.
-  if(window.TIM_MATH_ENT_PDF_IMPORT?.render)importHost.append(window.TIM_MATH_ENT_PDF_IMPORT.render());
- }
- const area=root.querySelector('#math-ent-home-directory');
- if(area&&window.TIM_MATH_ENT?.renderDirectory)window.TIM_MATH_ENT.renderDirectory(area);
- else if(area)area.textContent='Les exercices ENT interactifs ne sont pas encore disponibles.';
 }
 function viewEntChronology(){
  selected=null;group=null;
- const lessonDate=x=>{const m=String(x.id||'').match(/^M26S(\d{2})(\d{2})$/);return m?'2026-'+m[1]+'-'+m[2]:String(x.date||'');};
- const lessons=mathEntList().slice().sort((a,b)=>lessonDate(a).localeCompare(lessonDate(b),'fr'));
- draw(header('Cours ENT de mathématiques · Chronologie','Les cours originaux de Mme Pialet, sans ajout ni remplacement du contenu officiel.')+
- back('Retour aux chapitres')+
- '<section class="spx-panel"><h3>'+lessons.length+' séances ENT conservées</h3><p>Cours d’origine et mises à jour jusqu’au 13 novembre 2026. Dernière séance : exercices sur la réciproque de Thalès. Devoir du 13 : exercice 25 p.253 ; travaux prévus les 16, 19 et 23 novembre. Les énoncés détaillés du manuel ne figurent pas dans l’export.</p>'+
- (lessons.length?lessons.map((x,i)=>'<button class="spx-row" type="button" data-math-open-original="'+esc(x.id)+'"><span class="spx-chip">'+(i+1)+'</span><span><strong>'+esc(x.title)+'</strong><small>'+esc(x.date||x.summary||'Cours ENT')+'</small></span></button>').join(''):'<p>Aucun cours ENT retrouvé.</p>')+
- '</section>',home);
+ const lessons=mathEntList().slice().sort((a,b)=>mathDate(b).localeCompare(mathDate(a),'fr'));
+ draw(header('Archives des cours ENT','Séances originales conservées.')+back('Retour aux chapitres')+
+ '<section class="spx-panel">'+lessons.map(x=>'<button class="spx-row" type="button" data-math-open-original="'+esc(x.id)+'"><span><strong>'+esc(x.title)+'</strong><small>'+esc(mathDate(x)||'Date non précisée')+'</small></span></button>').join('')+'</section>',home);
  wire();
 }
 function category(g){
  group=g;selected=null;
- const bs=bis.filter(x=>groupOfId(x.id)===g);
- const rows=bs.map(x=>{
-  const done=grades.attempts.some(a=>a.lessonId===x.id);
-  return '<button type="button" class="math-lesson-entry" data-math-study="'+esc(x.id)+'">'+
-   '<strong>'+esc(cleanTitle(x.title))+'</strong>'+
-   (x.summary?'<span class="math-lesson-description">'+esc(x.summary)+'</span>':'')+
-   '<span class="math-lesson-open">'+(done?'Lire la leçon · Évaluation déjà faite':'Lire la leçon')+' →</span></button>';
+ const rows=studyIdsFor(g).map(id=>{
+  const x=lesson(id),done=grades.attempts.some(a=>a.lessonId===id);
+  return '<button type="button" class="math-lesson-entry" data-math-study="'+esc(id)+'"><strong>'+esc(studyTitle(id))+'</strong>'+
+   (x?.summary?'<span class="math-lesson-description">'+esc(x.summary)+'</span>':'')+
+   '<span class="math-lesson-open">'+(done?'Évaluation déjà faite · ':'')+'Ouvrir la leçon →</span></button>';
  }).join('');
- draw(header(g.name,'Choisis une leçon pour la lire.')+back('Tous les chapitres')+
- '<div class="math-lesson-list">'+rows+
- (g===GROUPS[2]?'<button type="button" class="math-lesson-entry" data-math-study="TIM_FACTORISATION_BIS"><strong>Factoriser une expression littérale · 6 et 9 novembre</strong><span class="math-lesson-description">Méthode expliquée et exemples corrigés</span><span class="math-lesson-open">Lire la leçon →</span></button>':'')+
- (g===GROUPS[3]?'<button type="button" class="math-lesson-entry" data-math-study="TIM_RECIPROQUE_THALES_BIS"><strong>La réciproque de Thalès · 12 novembre</strong><span class="math-lesson-description">Leçon BIS, dessin, méthode, exemples corrigés et devoir du 13 novembre</span><span class="math-lesson-open">Lire la leçon →</span></button>':'')+
- '</div>',home);
+ const sources=unmatchedEntFor(g).map(x=>({date:mathDate(x),title:x.title,id:x.id,batch:false}));
+ const imported=batchFor(g).map(x=>({date:x.date,title:x.title,id:x.first.id,batch:true,bis:!!x.bis,homework:x.first.sourceKind==='homework'}));
+ const other=[...sources,...imported].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''),'fr')||String(a.title).localeCompare(String(b.title),'fr'));
+ const otherRows=other.map(x=>'<button type="button" class="math-lesson-entry" '+(x.batch?'data-math-batch':'data-math-open-original')+'="'+esc(x.id)+'"><strong>'+esc(x.title)+'</strong><span class="math-lesson-description">'+esc(x.date||'Date non précisée')+' · '+(x.homework?'Devoir ENT':x.bis?'Cours ENT et leçon BIS':'Séance ENT')+'</span><span class="math-lesson-open">Ouvrir la fiche →</span></button>').join('');
+ draw(header(g.name,'Les leçons et séances de ce chapitre.')+back('Tous les chapitres')+
+ '<div class="math-lesson-list">'+rows+otherRows+'</div>',home);
  wire();
 }
 function listPage(id,title,rows,kind){
@@ -615,6 +620,7 @@ function render(element,opts){
  bis=all.filter(x=>/^MBIS(?:0[1-9]|1[0-9]|2[0-3])$/.test(x.id||''));
  ent=all.filter(x=>x.subject==='Mathématiques'&&!/^MBIS/.test(x.id||'')&&x.category!=='bis'&&x.category!=='bonus'&&x.kind!=='bonus');
  exercises=options.exercises||[];
+ batchGroups=Array.isArray(options.batchGroups)?options.batchGroups:[];
  grades=window.__TIM_MATH_PROGRESS||{status:'loading',attempts:[]};
  home();
  // Accès direct depuis le bonus devoir : afficher la VRAIE séance ENT existante.
@@ -622,7 +628,8 @@ function render(element,opts){
  if(options.openEntId&&TIM_ENT_NEW.some(x=>x.id===options.openEntId))
   viewTimEnt(options.openEntId);
  // Lien direct vers la sous-leçon BIS depuis une correction.
- else if(options.openLessonId&&lesson(options.openLessonId))viewBis(options.openLessonId);
+ else if(options.openLessonId&&lesson(options.openLessonId))openStudy(options.openLessonId,'bis');
+ else if(options.openLessonId&&batchGroups.some(g=>g.rows.some(row=>row.id===options.openLessonId)))options.original(options.openLessonId);
  if(options.progress)refreshProgress().then(()=>{if(root&&group&&!selected)category(group);});
 }
 function renderParentProgress(container){
