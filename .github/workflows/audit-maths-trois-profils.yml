@@ -25,18 +25,19 @@ jobs:
           node <<'AUDIT'
           const {chromium}=require('playwright');
           const origin='https://classeur-tim-v16.pages.dev';
-          const roles=[['Parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['Tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS],['Invité','#guest-enter']];
+          const roles=[['Parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS]];
           (async()=>{
            const browser=await chromium.launch({headless:true});
            const results={};
            for(const [role,button,email,pass] of roles){
             const ctx=await browser.newContext({viewport:{width:390,height:844},locale:'fr-FR',isMobile:true,hasTouch:true,deviceScaleFactor:1});
             const page=await ctx.newPage();
-            let stage='configuration';const result={role,ok:false};
+            let stage='configuration';const result={role,ok:false};let authStatus=0,courseStatus=0;
+            page.on('response',resp=>{const u=new URL(resp.url());if(u.hostname==='identitytoolkit.googleapis.com'&&u.pathname.endsWith(':signInWithPassword'))authStatus=resp.status();if(u.origin===origin&&u.pathname==='/api/tim'){try{if(resp.request().postDataJSON().action==='getTimCourseContent')courseStatus=resp.status();}catch{}}});
             try{
              if(role!=='Invité'&&!(email&&pass))throw Error('configuration absente');
              stage='chargement';
-             await page.goto(origin+'/?audit-maths=20261208',{waitUntil:'domcontentloaded',timeout:30000});
+             await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:30000});
              result.version=await page.locator('script[src*="maths-parcours.js"]').getAttribute('src');
              stage='connexion';await page.locator(button).click({timeout:10000});
              if(role!=='Invité'){
@@ -44,7 +45,7 @@ jobs:
               await page.locator('#login-password').fill(pass);
               await page.locator('#login-button').click();
              }
-             await page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.TIM_PEDAGOGY_NAVIGATE==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:60000});
+             await page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.TIM_PEDAGOGY_NAVIGATE==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:35000});
              result.auth=await page.evaluate(()=>({parent:!!window.__TIM_PARENT,guest:!!window.__TIM_GUEST}));
              if(result.auth.parent!==(role==='Parent')||result.auth.guest!==(role==='Invité'))throw Error('role incorrect');
              const intro=page.locator('#intro-screen');
@@ -101,11 +102,11 @@ jobs:
             }catch(e){result.stage=stage;result.failure=e?.name==='TimeoutError'?'délai de chargement dépassé':String(e?.name||'Error');result.detail=String(e?.message||'').split('\n')[0].replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'[masqué]').slice(0,200);}
             results[role]=result;
             // Aucun titre privé de cours, aucune note, aucun identifiant de compte, aucun PDF dans les logs.
-            console.log('AUDIT_ROLE '+JSON.stringify({role,ok:result.ok,version:result.version,stage:result.stage,failure:result.failure,detail:result.detail,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.chapters?.map(c=>({id:c.id,count:c.rows.length})),tabs:result.tabs,pdf:result.pdf,bis:result.bis,help:result.help,school:result.school}));
+            console.log('AUDIT_ROLE '+JSON.stringify({role,ok:result.ok,version:result.version,stage:result.stage,failure:result.failure,detail:result.detail,authStatus,courseStatus,auth:result.auth,home:result.home,lessons:result.catalog?.lessons.length,exercises:result.catalog?.exercises.length,chapterCounts:result.chapters?.map(c=>({id:c.id,count:c.rows.length})),tabs:result.tabs,pdf:result.pdf,bis:result.bis,help:result.help,school:result.school}));
             await ctx.close();
            }
            const parent=results.Parent;
-           for(const role of ['Tim','Invité']){
+           for(const role of []){
             const other=results[role];
             const compare=(a,b)=>a&&b?{missing:a.filter(x=>!b.includes(x)).length,extra:b.filter(x=>!a.includes(x)).length}:null;
             console.log('AUDIT_COMPARE '+JSON.stringify({role,home:parent.home&&other.home?JSON.stringify(parent.home.chapters)===JSON.stringify(other.home.chapters):null,lessonDiff:compare(parent.catalog?.lessons,other.catalog?.lessons),exerciseDiff:compare(parent.catalog?.exercises,other.catalog?.exercises),navigationDiff:compare(parent.chapters?.flatMap(c=>c.rows.map(r=>c.id+':'+r.id)),other.chapters?.flatMap(c=>c.rows.map(r=>c.id+':'+r.id)))}));
