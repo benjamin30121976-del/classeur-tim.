@@ -269,14 +269,30 @@ async function publishCoursePack(pack){
   if(!bonusWithoutLesson&&!supportedLessons.has(ex.lesson)&&!(ex.kind==='bonus-day'&&['ENT-EQUATIONS','ENT-FACTORISATION'].includes(ex.lesson)))
    throw Error('Leçon associée introuvable : '+ex.lesson);
  }
- await runTransaction(db,async tx=>{
+ // Le cache de l'écran peut dater d'avant un import partiel.
+ // Comparer dans la transaction avant toute écriture, sans écraser un contenu modifié.
+ const ordered=(_,value)=>value&&typeof value==='object'&&!Array.isArray(value)
+  ?Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]])):value;
+ const comparable=({publishedAt,...rest})=>JSON.stringify(rest,ordered);
+ return runTransaction(db,async tx=>{
   const refs=entries.map(([type,v])=>doc(db,type,v.id));
-  const snaps=[];for(const ref of refs)snaps.push(await tx.get(ref));
-  if(snaps.some(x=>x.exists()))throw Error('Une référence existe déjà dans Firebase. Import annulé.');
+  const pending=[];
+  for(const [i,[type,v]] of entries.entries()){
+   const snap=await tx.get(refs[i]);
+   if(!snap.exists()){pending.push(i);continue;}
+   const raw=snap.data();
+   let stored;
+   try{stored=raw.payloadJson?JSON.parse(raw.payloadJson):decodeFromFirestore(raw);}catch{}
+   if(v.timEntBatch!==true||stored?.id!==v.id||comparable(stored)!==comparable(v))
+    throw Error('Contenu déjà enregistré différent ou illisible ('+type+' / '+v.id+'). Aucun écrasement.');
+  }
   const publishedAt=new Date().toISOString();
-  entries.forEach(([type,v],i)=>tx.set(refs[i],{id:v.id,title:v.title,payloadJson:JSON.stringify({...v,publishedAt})}));
+  for(const i of pending){
+   const v=entries[i][1];
+   tx.set(refs[i],{id:v.id,title:v.title,payloadJson:JSON.stringify({...v,publishedAt})});
+  }
+  return pending.length;
  });
- return entries.length;
 }
 
 
@@ -1558,6 +1574,7 @@ async function openSession(user){
    return response.data;
   },
   refresh:async()=>fetchAttempts(window.__TIM_DATA),
+  entResumeVersion:3,
   publish:publishCoursePack,
   publishEntHomeworks,
   saveLesson:saveEditableLesson,
