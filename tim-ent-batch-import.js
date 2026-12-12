@@ -172,7 +172,11 @@ function render(){
  const panel=$('section',undefined,'panel tim-ent-batch-import');
  panel.id='tim-ent-batch-import';
  if(!window.__TIM_PARENT||window.__TIM_GUEST)return panel;
- panel.append($('h3','ENT — importer cours, devoirs, exercices et originaux dans le classeur'),
+ if(window.__TIM_BRIDGE?.entResumeVersion!==3){
+  panel.append($('p','Mise à jour de l’import ENT en cours. Recharge le classeur avant de reprendre.'));
+  return panel;
+ }
+ panel.append($('h3','ENT — Import et reprise V3'),
   $('p','Sélectionne le lot validé à partir de Termux. Les PDF restent privés et sont placés dans leurs leçons. Aucune note, copie ou XP de Tim ne sera modifié.'));
  const input=$('input');input.type='file';input.accept='.zip,application/zip';
  input.setAttribute('aria-label','Lot ENT vérifié pour le classeur');
@@ -230,12 +234,12 @@ function render(){
       fail('Contrôle d’intégrité après publication impossible : '+d.fileName);
     docsDone++;
    }
-   status.textContent='Import vérifié : '+added+' cours/exercices, '+hw+' devoirs, '+
+   status.textContent='Import vérifié : '+added+' cours/exercices ajoutés, '+(prepared.report.lessons+prepared.report.exercises-added)+' déjà présents, '+hw+' devoirs ajoutés ou actualisés, '+
     docsDone+' documents ajoutés, '+skipped+' documents déjà présents. Recharge le classeur pour voir les nouveautés.';
    panel.dataset.importComplete='1';
   }catch(e){
    status.textContent='Import PARTIEL : '+added+' cours/exercices, '+hw+' devoirs, '+
-    docsDone+' documents. '+String(e?.message||e)+'. Ne pas appeler Tim ; reprendre ce lot après vérification.';
+    docsDone+' documents. '+String(e?.message||e)+'. Reprendre après vérification.';
   }finally{busy=false;input.disabled=false;submit.disabled=false;}
  };
  return panel;
