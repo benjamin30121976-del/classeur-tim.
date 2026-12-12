@@ -289,6 +289,19 @@ async function publishEntHomeworks(homework){
  if(!Array.isArray(homework)||homework.length>150)throw Error('Lot de devoirs ENT invalide.');
  const subjects=new Set(['Espagnol','Mathématiques','Physique-chimie',
   'Anglais','SVT','Histoire-géographie','Français']);
+ // A rescheduled assignment must identify the exact date it supersedes.
+ const shifts=new Map();
+ for(const h of homework){
+  if(!h?.previousDue)continue;
+  const from=String(h.previousDue),to=String(h.due);
+  for(const date of [from,to]){
+   if(!/^20\d\d-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||
+      new Date(date).toISOString().slice(0,10)!==date)throw Error('Date de report ENT invalide.');
+  }
+  if(homework.filter(x=>String(x?.entId)===String(h.entId)).length!==1)
+   throw Error('Report ENT ambigu.');
+  shifts.set(String(h.entId),from);
+ }
  const normalized=homework.map(h=>{
   if(!h||!String(h.entId||'').trim()||!subjects.has(h.subject)||
      !/^(?:20\d\d)-\d\d-\d\d$/.test(String(h.due||''))||
@@ -299,6 +312,10 @@ async function publishEntHomeworks(homework){
    attachments:(h.attachments||[]).map(x=>String(x)).slice(0,30)};
  });
  if(!normalized.length)return 0;
+ for(const h of normalized){
+  if(shifts.has(h.entId)&&!window.confirm('Confirmer la date du devoir de '+h.subject+' « '+h.title+' » ?\n'+shifts.get(h.entId).split('-').reverse().join('/')+' → '+h.due.split('-').reverse().join('/')+'\nSeule la date du devoir existant sera modifiée.'))
+   throw Error('Report annulé par le parent.');
+ }
  const ref=doc(db,'content','main');
  const changed=await runTransaction(db,async tx=>{
   const snap=await tx.get(ref);
@@ -311,6 +328,12 @@ async function publishEntHomeworks(homework){
   for(const h of normalized){
    const prior=known.get(h.entId);
    if(prior){
+    if(shifts.has(h.entId)&&prior.subject===h.subject){
+     if(prior.due===h.due)continue;
+     if(prior.due===shifts.get(h.entId)){
+      known.set(h.entId,{...prior,due:h.due});count++;continue;
+     }
+    }
     if(prior.due!==h.due||prior.title!==h.title||prior.subject!==h.subject)
      throw Error('Devoir ENT modifié : contrôler avant mise à jour '+h.entId);
     continue;
