@@ -311,13 +311,14 @@ function openLesson(id){const l=lessonBy(id);if(!l)return;
   for(const block of row.blocks||[])host.append(buildBlock(block));
   loadInlineLessonFigures(host,row.id);
   if(!isEnt){const audio=makeLanguageAudioPanel(row);if(audio)host.append(audio);}
+  if(window.TIM_STUDY_TOOLS)host.append(window.TIM_STUDY_TOOLS.dictionary(subjectOf(row),[row]));
  };
  function show(tab,sub='menu'){
   clear(panel);
   [...nav.children].forEach((el,i)=>{const active=tabs[i][0]===tab;el.setAttribute('aria-pressed',String(active));el.classList.toggle('selected',active);el.style.border=active?'2px solid #23699e':'';});
   if(tab==='ent'||tab==='bis'){
    const rows=tab==='ent'?originals:explanations;
-   if(!rows.length){panel.append(notice(tab==='ent'?'Aucune leçon ENT précisément associée.':'Aucune leçon BIS associée à ce cours.'));return;}
+   if(!rows.length){panel.append(notice(tab==='ent'?'Aucune leçon ENT précisément associée.':'Aucune leçon BIS associée à ce cours.'));if(tab==='bis'&&window.TIM_STUDY_TOOLS)panel.append(window.TIM_STUDY_TOOLS.complement(subjectOf(l),[l]));return;}
    if(rows.length===1){showContent(rows[0],tab==='ent',panel);return;}
    panel.append(E('p','small','Plusieurs fiches du chapitre sont disponibles. Choisis celle que tu veux lire ; aucune association plus précise n’est imposée.'));
    const selected=E('div');for(const row of rows)panel.append(cardAction(row.title,row.date,row.summary,()=>{clear(selected);showContent(row,tab==='ent',selected);}));
@@ -340,7 +341,7 @@ function openLesson(id){const l=lessonBy(id);if(!l)return;
   const subnav=E('div','lesson-tabs');subnav.style.cssText='display:grid;gap:8px;margin:12px 0';
   for(const [key,label] of [['school','Exercices du professeur'],['evaluation','Évaluation de la leçon'],['free','Entraînement libre']]){const b=button(label,()=>show('exercises',key),'plain');b.setAttribute('aria-pressed',String(sub===key));subnav.append(b);}
   panel.append(subnav);if(sub==='menu')return;
-  if(sub==='free'){panel.append(E('p','','Aucun module d’entraînement libre distinct disponible dans cette fiche.'));return;}
+  if(sub==='free'){if(window.TIM_STUDY_TOOLS)panel.append(window.TIM_STUDY_TOOLS.practice(subjectOf(l),[l,...explanations]));else panel.append(notice('Module de révision indisponible.'));return;}
   const rows=related.filter(e=>sub==='school'?e.kind!=='training'&&window.TIM_EXERCISE.school(e):e.kind==='training');
   if(!rows.length)panel.append(E('p','','Aucun exercice correspondant précisément associé à cette fiche.'));
   for(const ex of rows)panel.append(cardAction(ex.title,quizLabel(ex),null,()=>openExercise(ex.id),attemptFor(ex.id)?'Terminé':'À faire'));
@@ -1432,7 +1433,7 @@ document.getElementById('exercise-search').addEventListener('input',renderExerci
 function renderDifficulties(){const root=clear(document.getElementById('difficulties-content'));if(window.__TIM_GUEST){root.append(notice('Les erreurs et les résultats personnels sont réservés au compte Tim et au Parent.'));return;}const done=attempts().filter(t=>(t.correctionStatus==='released'&&Array.isArray(t.answers)&&t.answers.length>0));const errs=[];for(const t of done){for(const [i,x] of t.answers.entries())if(x.correct===false)errs.push({t,x,i});}let stats=E('div','mini-grid');stats.append(E('div','info-stat',done.length+' exercices'),E('div','info-stat',errs.length+' erreurs'),E('div','info-stat',getRelevantRemedials().length+' aides'));root.append(stats);
 if(!done.length){root.append(notice('Aucun exercice validé. Les difficultés apparaîtront après la première correction.'));return;}if(!errs.length){root.append(notice('Aucune erreur dans les exercices validés. Cela ne signifie pas que toutes les notions sont maîtrisées.','banner-good'));return;}
 const groups={};for(const e of errs){const s=e.x.skill||'autre';(groups[s]??=[]).push(e);}for(const [skill,items] of Object.entries(groups)){const b=E('div','panel');b.append(badge('Notion à retravailler'),E('h3','',skill+' · '+items.length+' erreur(s)'));for(const {t,x} of items){const line=E('div','separated');line.append(E('strong','',t.title),E('p','',x.question),E('p','wrong','Réponse donnée : '+(x.response??'')),E('p','correct','Réponse attendue : '+x.expected),E('p','subtle',x.explanation));b.append(line);}const r=DATA.skillToRemedy[skill];if(r&&!attemptFor(r))b.append(button('Faire un nouvel exercice différent',()=>openExercise(r),'btn'));else if(r)b.append(E('p','small','L’exercice complémentaire correspondant est déjà terminé.'));const lesson=lessonBy(items[0].t.lesson);if(lesson)b.append(button('Revoir la leçon',()=>openLesson(lesson.id),'plain'));root.append(b);}}
-function renderDico(stage='hub'){dicoStage=stage;for(const suffix of ['hub','subjects','spanish','verbs','verbtime','verbdetail','words']){let elem=document.getElementById('dico-'+suffix);elem.classList.toggle('active',suffix===stage);elem.classList.toggle('hide',suffix!==stage);}if(stage==='verbs')renderVerbIndex();if(stage==='words')renderWordIndex();}
+function renderDico(stage='hub'){dicoStage=stage;if(stage==='subjects')window.TIM_STUDY_TOOLS?.menu(document.getElementById('dico-subjects'));for(const suffix of ['hub','subjects','spanish','verbs','verbtime','verbdetail','words']){let elem=document.getElementById('dico-'+suffix);elem.classList.toggle('active',suffix===stage);elem.classList.toggle('hide',suffix!==stage);}if(stage==='verbs')renderVerbIndex();if(stage==='words')renderWordIndex();}
 function renderVerbIndex(){const root=clear(document.getElementById('dico-verbs'));root.append(button('← Dictionnaire espagnol',()=>renderDico('spanish'),'plain back'),E('h3','','Choisis un verbe'));let inp=E('input','search');inp.type='search';inp.placeholder='Chercher un verbe (ex. ser, llamarse)';root.append(inp);let list=E('div','clicklist');root.append(list);function update(){clear(list);const q=norm(inp.value);const f=DATA.verbs.filter(v=>norm(v.verb+' '+v.fr).includes(q)).sort((a,b)=>a.verb.localeCompare(b.verb,'es'));if(!f.length)list.append(notice('Ce verbe ne figure pas dans les cours enregistrés.'));for(const v of f)list.append(cardAction(v.verb,v.fr,short(v.source,65),()=>{dicoCurrentVerb=v;renderDico('verbtime');renderVerbTime();}));}inp.addEventListener('input',update);update();}
 function renderVerbTime(){const root=clear(document.getElementById('dico-verbtime'));const v=dicoCurrentVerb;if(!v)return;root.append(button('← Liste des verbes',()=>renderDico('verbs'),'plain back'),E('h3','',v.verb+' — '+v.fr),E('p','subtle','Choisis le temps de conjugaison'));root.append(cardAction('Présent de l’indicatif','Temps étudié dans les documents ENT','Les six personnes, les traductions et la prononciation',()=>{renderDico('verbdetail');renderVerbDetail();}));root.append(notice('Les autres temps ne sont pas proposés, car ils ne sont pas confirmés dans les cours étudiés. Ils pourront être ajoutés plus tard.'));}
 function renderVerbDetail(){const root=clear(document.getElementById('dico-verbdetail'));const v=dicoCurrentVerb;if(!v)return;root.append(button('← Temps de conjugaison',()=>renderDico('verbtime'),'plain back'),badge('Présent de l’indicatif'),E('h3','',v.verb+' — '+v.fr),E('p','subtle','Source : '+v.source));const translations={'llamarse':['je m’appelle','tu t’appelles','il/elle s’appelle','nous nous appelons','vous vous appelez','ils/elles s’appellent']};for(let i=0;i<v.forms.length;i++){let r=E('div','gloss-row');r.append(E('div','',DATA.persons[i]));let col=E('div');col.append(document.createTextNode(v.forms[i]+' '),speakButton(v.forms[i]));r.append(col);root.append(r);}if(v.verb==='ser'||v.verb==='estar')root.append(notice('Ser sert surtout à décrire l’identité et une caractéristique ; estar sert souvent à décrire un état ou un lieu.'));}
@@ -2384,6 +2385,7 @@ function openTimEntGroupedLesson(l){
    if(ent){panel.append(E('p','small','Source : trace et documents ENT disponibles, sans réécriture du professeur.'));for(const b of ent.blocks||[])panel.append(buildBlock(b));loadInlineLessonFigures(panel,ent.id);}
    else panel.append(notice('Texte ENT non disponible pour cette fiche.'));
    appendDocuments();
+   if(window.TIM_STUDY_TOOLS)panel.append(window.TIM_STUDY_TOOLS.dictionary(group.subject,group.rows));
   }else if(i===1){
    if(bis){
     const guide=timEntStudyGuide(bis),lang=group.subject==='Anglais'?'en-GB':group.subject==='Espagnol'?'es-ES':'fr-FR';
@@ -2397,9 +2399,10 @@ function openTimEntGroupedLesson(l){
     if(group.subject==='Physique-chimie'&&/équations de réaction/i.test(bis.title))panel.append(timEntReactionDiagram());
     const examples=[...new Set([...(bis.examples||[]),...(bis.help?.example?[bis.help.example]:[])])];
     if(examples.length){const section=E('section','panel');section.append(E('h3','','Exemples guidés'));for(const e of examples)section.append(E('p','v16-prewrap',e));panel.append(section);}
-   }else panel.append(notice('Aucune leçon BIS disponible pour cette entrée.'));
+   }else{panel.append(notice('Aucune leçon BIS disponible pour cette entrée.'));if(window.TIM_STUDY_TOOLS)panel.append(window.TIM_STUDY_TOOLS.complement(group.subject,group.rows));}
+   if(window.TIM_STUDY_TOOLS)panel.append(window.TIM_STUDY_TOOLS.dictionary(group.subject,group.rows));
   }else if(i===2){
-   if(!bis){panel.append(notice('Aucune explication complémentaire disponible pour cette entrée.'));return;}
+   if(!bis){panel.append(notice('Aucune explication complémentaire disponible pour cette entrée.'));if(window.TIM_STUDY_TOOLS)panel.append(window.TIM_STUDY_TOOLS.complement(group.subject,group.rows));return;}
    const help=bis.help||{};
    const guide=timEntStudyGuide(bis);
    panel.append(E('p','',help.simple||''));
@@ -2422,7 +2425,9 @@ function openTimEntGroupedLesson(l){
    for(const e of school)panel.append(cardAction(e.title,'Devoir ENT · 0 XP',null,()=>openExercise(e.id),attemptFor(e.id)?'Terminé':'À faire'));
    appendDocuments();
    }else if(sub==='free'){
-   const workshop=bis&&timEntWritingPanel(bis);if(workshop)panel.append(workshop);else panel.append(E('p','','Aucun entraînement libre distinct disponible pour cette leçon.'));
+   const workshop=bis&&timEntWritingPanel(bis);if(workshop)panel.append(workshop);
+   if(window.TIM_STUDY_TOOLS)panel.append(window.TIM_STUDY_TOOLS.practice(group.subject,group.rows));
+   else if(!workshop)panel.append(notice('Module de révision indisponible.'));
    }else if(sub==='evaluation'){
    const exs=related.filter(e=>e.kind==='training'&&e.homeworkBonus!==true&&e.category!=='bonus'&&e.category!=='challenge');
    if(!exs.length)panel.append(E('p','','Aucun entraînement associé à cette entrée.'));
