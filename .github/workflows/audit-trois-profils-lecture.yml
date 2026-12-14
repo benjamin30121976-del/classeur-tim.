@@ -28,7 +28,7 @@ jobs:
           const hash=x=>createHash('sha256').update(String(x)).digest('hex').slice(0,16);
           const origin='https://classeur-tim-v16.pages.dev';
           const expected={"lessons":["a8befcb2b80a45d1","fd6c3aa09e9485fa","fe6efaf8f6efe0d7","96a98c1819976554","a2c4bfb92c5771cf","32a06ce199accf33","50450d9c7ad46d98","2dde793b5b2f3db3","c8c9fb4b28e40795","2ebe6f36de31840f","0473c6f11a3ecafb","a948deb76cab158d","a3da4b7dbbc86a9a"],"exercises":["a5f9c4a939c79a6d","4e3b73c20616a15e","0691a913b9e9f0d5","973c24fe48cc89ac","5054d2d5240b1b93","3f03abdc00a2130f","fd0dddfc77b4718e","c934845c10f1d07f","96318fc06ec7dff7","fca582e8bc36e2af","b81683ae2846f764"],"homework":["7baea8639bd8dca0","a1e9bbbf7cc63ec9","773d94c61db0de79","403596cafc15bdf1","3c67aeeb67fe5f45"]};
-          const reads=new Set(['guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','getTimCourseContent','getParentCourseContent','getTimReleasedCorrections','auditPublishedImport','getStudyPracticeCorrections','getSvtTrainingTask','getSvtTrainingProgress','getMixedChallengePlan','getSpanishDailyMissions','getParentBonus']);
+          const reads=new Set(['getFirestoreReadDiagnostics','guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','getTimCourseContent','getParentCourseContent','getTimReleasedCorrections','auditPublishedImport','getStudyPracticeCorrections','getSvtTrainingTask','getSvtTrainingProgress','getMixedChallengePlan','getSpanishDailyMissions','getParentBonus']);
           const bad=/^(right|also|why|expected|answer|answers|answerkeys?|solution|solutions|correction|corrections|explanation|rubric|correct|iscorrect|correctanswer|correctindex|feedback|accepted|parts|answerparts|email|uid|studentid|token)$/i;
           const safe=x=>!x||typeof x!=='object'||Object.entries(x).every(([k,v])=>!bad.test(k)&&safe(v));
           const roles=[['invite','#guest-enter'],['parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS]];
@@ -40,6 +40,7 @@ jobs:
                 if(role!=='invite'&&!(email&&pass)){console.log('AUDIT',role,'identifiants de test non configurés');continue;}
                 const ctx=await browser.newContext({viewport:{width:393,height:873},isMobile:true,hasTouch:true,serviceWorkers:'block'});
                 let auth=0,catalog=0,blocked=0,stage='initialisation';
+                let catalogueError=null,diagnostic=null,pdfError=null,probeToken=null;
                 try {
                   await ctx.route('**/*',async route=>{
                     const req=route.request(),u=new URL(req.url()),m=req.method();
@@ -54,7 +55,20 @@ jobs:
                     blocked++;return route.abort();
                   });
                   const page=await ctx.newPage();
-                  page.on('response',r=>{const u=new URL(r.url());if(u.hostname==='identitytoolkit.googleapis.com'&&u.pathname.endsWith(':signInWithPassword'))auth=r.status();if(u.origin===origin&&u.pathname==='/api/tim'){try{if(['getTimCourseContent','getParentCourseContent','guestCourseCatalog'].includes(r.request().postDataJSON().action))catalog=r.status()}catch{}}});
+                  page.on('response',async r=>{
+                    const u=new URL(r.url());
+                    if(u.hostname==='identitytoolkit.googleapis.com'&&u.pathname.endsWith(':signInWithPassword'))auth=r.status();
+                    if(u.origin!==origin||u.pathname!=='/api/tim')return;
+                    try{
+                      const action=r.request().postDataJSON().action;
+                      if(['getTimCourseContent','getParentCourseContent','guestCourseCatalog'].includes(action)){
+                        catalog=r.status();
+                        if(role==='parent')probeToken=(await r.request().allHeaders()).authorization||null;
+                        if(!r.ok()){const body=await r.json();catalogueError=/^[a-z0-9-]{1,80}$/.test(body?.error||'')?body.error:'unknown';}
+                      }
+                      if(['guestPdfList','guestPdfRead'].includes(action)&&!r.ok()){const body=await r.json().catch(()=>({}));pdfError={http:r.status(),code:/^[a-z0-9-]{1,80}$/.test(body?.error||'')?body.error:'unknown'};}
+                    }catch{}
+                  });
                   stage='ouverture';await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:30000});
                   stage='connexion';await page.locator(button).click({timeout:15000});
                   if(role!=='invite'){await page.locator('#login-email').fill(email);await page.locator('#login-password').fill(pass);await page.locator('#login-button').click();}
@@ -312,8 +326,17 @@ jobs:
                   results[role]={lessons:data.lessons,exercises:data.exercises,homework:data.homework,calendar:data.calendar,fingerprints,dictionaryFingerprint};
                   if(nav.count.rappelsEspaces!==nav.count.groupes||nav.count.erreurs||nav.count.lexiqueVisible!==nav.count.groupes||nav.count.dictionnairesAvecTermes!==nav.count.groupes||nav.count.methodesAvecExemple!==nav.count.groupes||nav.count.seriesDix!==nav.count.groupes||nav.count.seriesRenouvelables!==nav.count.groupes||nav.count.correctionsVisiteur||nav.count.saisieVisiteur||nav.bank.questions!==180||nav.bank.distinctes!==180||nav.bank.sansCorrigePublic!==180||nav.correctionTest.fichierPrive!==404||(role==='invite'?nav.correctionTest.refusInvite!==403:nav.correctionTest.corrigesRecus!==10)||(role!=='invite'&&(!nav.correctionTest.reponseJusteVisible||!nav.correctionTest.explicationVisible||!nav.correctionTest.methodeFrancaise||nav.count.correctionsLibres!==nav.count.groupes*10))||nav.dict.matieres<8||nav.dict.motsAffiches!==inventory.dict.mots||nav.dict.verbesAffiches!==inventory.dict.verbes||!svt.visible||svt.catalogue<20)process.exitCode=1;
                   if(!roleOK||data.fallback||catalog!==200||pdf!=='lecture et empreinte OK'||(role!=='invite'&&auth!==200)||(role==='invite'&&(!guestSafe||!guestQuestionSafe||guestQuestions!==expected.exercises.length)))process.exitCode=1;
-                  console.log('AUDIT',role,JSON.stringify({auth,catalog,roleOK,fallback:data.fallback,totalLessons:data.lessons.length,totalExercises:data.exercises.length,found,pdf,guestSafe,guestQuestions,guestQuestionSafe,blocked}));
-                } catch {console.log('AUDIT',role,JSON.stringify({auth,catalog,stage,blocked,error:true}));}
+                  console.log('AUDIT',role,JSON.stringify({auth,catalog,roleOK,fallback:data.fallback,totalLessons:data.lessons.length,totalExercises:data.exercises.length,found,pdf,pdfError,catalogueError,guestSafe,guestQuestions,guestQuestionSafe,blocked}));
+                } catch {
+                  if(role==='parent'&&probeToken&&catalog===503){
+                    try{
+                      const res=await ctx.request.post(origin+'/api/tim',{headers:{Authorization:probeToken},data:{action:'getFirestoreReadDiagnostics',payload:{}}});
+                      const body=await res.json();
+                      diagnostic={http:res.status(),code:/^[a-z0-9-]{1,80}$/.test(body?.error||'')?body.error:null,documentHttpStatus:body?.data?.documentHttpStatus,collectionHttpStatus:body?.data?.collectionHttpStatus,googleStatus:body?.data?.collectionGoogleStatus};
+                    }catch{}
+                  }
+                  console.log('AUDIT',role,JSON.stringify({auth,catalog,catalogueError,diagnostic,pdfError,stage,blocked,error:true}));
+                }
                 finally{await ctx.close();}
               }
               for(const role of ['tim','invite'])if(results.parent&&results[role]){
