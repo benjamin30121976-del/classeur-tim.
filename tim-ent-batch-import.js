@@ -230,8 +230,16 @@ function render(){
   }
   if(!window.confirm('Confirmer l’import du lot ENT validé dans le classeur privé ? Aucun résultat de Tim ne sera modifié.'))return;
   busy=true;input.disabled=true;submit.disabled=true;
-  let added=0,hw=0,docsDone=0,skipped=0;
+  let added=0,hw=0,docsDone=0,skipped=0,writeStarted=false;
+  delete panel.dataset.importComplete;
+  delete panel.dataset.browserAuditComplete;
   try{
+   status.textContent='Contrôle de disponibilité avant écriture…';
+   if(!api.preflightEntImport)fail('Contrôle préalable indisponible : recharge le classeur.');
+   await api.preflightEntImport();
+   // Relire le précontrôle pour éviter une reprise à partir d'un rapport obsolète.
+   prepared.report=checkPack(prepared.pack,prepared.manifest,window.__TIM_DATA);
+   writeStarted=true;
    const ignore=new Set(prepared.report.already);
    const pack={
     lessons:prepared.pack.lessons.filter(x=>!ignore.has(x.id)),
@@ -247,7 +255,12 @@ function render(){
     status.textContent='Placement des originaux dans les leçons : '+(i+1)+'/'+prepared.docs.length;
     const records=await api.attachments.list('lesson',d.targetId);
     const old=records.find(x=>x.sha256===d.sha256);
-    if(old){skipped++;continue;}
+    if(old){
+     const existingBlob=await api.attachments.read(old);
+     if(existingBlob.size!==d.size||await sha(await existingBlob.arrayBuffer())!==d.sha256.toLowerCase())
+      fail('Pièce déjà présente mais contrôle d’intégrité échoué : '+d.fileName);
+     skipped++;continue;
+    }
     if(records.some(x=>x.fileName===d.fileName))fail('Conflit : fichier différent sous le même nom pour '+d.targetId);
     const file=new File([d.bytes],d.fileName,{type:d.mime});
     await api.attachments.upload('lesson',d.targetId,file,d.title||d.fileName,()=>{});
@@ -262,11 +275,12 @@ function render(){
    if(!api.auditEntImport)fail('Contrôle automatique non disponible ; les contenus déjà publiés ne sont pas annulés.');
    const audit=await api.auditEntImport({lessons:prepared.pack.lessons.map(x=>x.id),exercises:prepared.pack.exercises.map(x=>x.id),homework:prepared.manifest.homework.map(x=>String(x.entId))});
    if(audit.complete!==true)fail('Écart entre les projections du catalogue : '+JSON.stringify(audit.roles));
-   status.textContent='Import vérifié (trois projections du serveur) : '+added+' cours/exercices ajoutés, '+(prepared.report.lessons+prepared.report.exercises-added)+' déjà présents, '+hw+' devoirs ajoutés ou actualisés, '+
-    docsDone+' documents ajoutés, '+skipped+' documents déjà présents. Recharge le classeur pour voir les nouveautés.';
+   status.textContent='Publication vérifiée (trois projections du serveur) : '+added+' cours/exercices ajoutés, '+(prepared.report.lessons+prepared.report.exercises-added)+' déjà présents, '+hw+' devoirs ajoutés ou actualisés, '+
+    docsDone+' documents ajoutés, '+skipped+' documents déjà présents. Audit navigateur des trois comptes encore nécessaire.';
    panel.dataset.importComplete='1';
+   panel.dataset.browserAuditComplete='0';
   }catch(e){
-   status.textContent='Import PARTIEL : '+added+' cours/exercices, '+hw+' devoirs, '+
+   status.textContent=(writeStarted?'Import PARTIEL ou audit incomplet : ':'Import NON LANCÉ : ')+added+' cours/exercices, '+hw+' devoirs, '+
     docsDone+' documents. '+String(e?.message||e)+'. Reprendre après vérification.';
   }finally{busy=false;input.disabled=false;submit.disabled=false;}
  };
