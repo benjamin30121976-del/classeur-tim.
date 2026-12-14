@@ -1560,7 +1560,15 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
    }
   }catch(e){info.textContent='Pièces jointes indisponibles : '+(e.message||e);}
  }
- refresh();return panel;
+ // Ne pas interroger Firestore pour chaque ouverture d'un questionnaire.
+ // Les documents des leçons restent intégrés automatiquement ; les documents
+ // d'exercice sont chargés à la demande, y compris les documents du professeur.
+ if(targetKind==='exercise'&&options.admin!==true){
+  panel.hidden=false;info.textContent='Les documents associés sont chargés à la demande.';
+  const load=button('Afficher les documents de cet exercice',async()=>{load.disabled=true;await refresh();load.remove();},'plain');
+  panel.append(load);
+ }else refresh();
+ return panel;
 }
 function makeAttachmentAdminPanel(){
  const box=E('div','panel');box.append(E('h3','','Ajouter un PDF, une figure ou une pièce jointe'),E('p','small','Sélectionne la matière puis le cours ou l’exercice. Les PDF sont visibles en mode Invité. Vérifie leur contenu avant de les ajouter. Taille maximale : 4 Mo. PDF, images et documents Office/OpenDocument. Aucun abonnement de stockage supplémentaire nécessaire dans les limites gratuites de Firestore.'));
