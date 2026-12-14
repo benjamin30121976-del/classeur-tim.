@@ -27,11 +27,11 @@ jobs:
           const {createHash}=require('node:crypto');
           const hash=x=>createHash('sha256').update(String(x)).digest('hex').slice(0,16);
           const origin='https://classeur-tim-v16.pages.dev';
-          const expected={lessons:['b87507a27ed2db49','62c4b5d341e4018b','b9141d486332b4c7','062bd5f029e37ff2','3c32e9ad6c3e9035','e2bfd800873cc9aa','713ade724def6ef2'],exercises:['ee6f2cc6234309d6','2e7f3cef3ad7829d','bd8e368841285a33','9e0b76f6b7a10c58','6e569c5f44aea209','44dd90697c4f2b7c','67cc91d612ea43b8'],homework:['c4d133846db1aaec','8b1ad6430412fd9c']};
-          const reads=new Set(['guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','getTimCourseContent','getMixedChallengePlan','getSpanishDailyMissions','getParentBonus']);
+          const expected={"lessons":["a8befcb2b80a45d1","fd6c3aa09e9485fa","fe6efaf8f6efe0d7","96a98c1819976554","a2c4bfb92c5771cf","32a06ce199accf33","50450d9c7ad46d98","2dde793b5b2f3db3","c8c9fb4b28e40795","2ebe6f36de31840f","0473c6f11a3ecafb","a948deb76cab158d","a3da4b7dbbc86a9a"],"exercises":["a5f9c4a939c79a6d","4e3b73c20616a15e","0691a913b9e9f0d5","973c24fe48cc89ac","5054d2d5240b1b93","3f03abdc00a2130f","fd0dddfc77b4718e","c934845c10f1d07f","96318fc06ec7dff7","fca582e8bc36e2af","b81683ae2846f764"],"homework":["7baea8639bd8dca0","a1e9bbbf7cc63ec9","773d94c61db0de79","403596cafc15bdf1","3c67aeeb67fe5f45"]};
+          const reads=new Set(['guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','getTimCourseContent','getParentCourseContent','getTimReleasedCorrections','getMixedChallengePlan','getSpanishDailyMissions','getParentBonus']);
           const bad=/^(right|also|why|expected|answer|answers|answerkeys?|solution|solutions|correction|corrections|explanation|rubric|correct|iscorrect|correctanswer|correctindex|feedback|accepted|parts|answerparts|email|uid|studentid|token)$/i;
           const safe=x=>!x||typeof x!=='object'||Object.entries(x).every(([k,v])=>!bad.test(k)&&safe(v));
-          const roles=[['invite','#guest-enter']];
+          const roles=[['invite','#guest-enter'],['parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS]];
           (async()=>{
             const browser=await chromium.launch();
             const results={};
@@ -54,18 +54,22 @@ jobs:
                     blocked++;return route.abort();
                   });
                   const page=await ctx.newPage();
-                  page.on('response',r=>{const u=new URL(r.url());if(u.hostname==='identitytoolkit.googleapis.com'&&u.pathname.endsWith(':signInWithPassword'))auth=r.status();if(u.origin===origin&&u.pathname==='/api/tim'){try{if(['getTimCourseContent','guestCourseCatalog'].includes(r.request().postDataJSON().action))catalog=r.status()}catch{}}});
+                  page.on('response',r=>{const u=new URL(r.url());if(u.hostname==='identitytoolkit.googleapis.com'&&u.pathname.endsWith(':signInWithPassword'))auth=r.status();if(u.origin===origin&&u.pathname==='/api/tim'){try{if(['getTimCourseContent','getParentCourseContent','guestCourseCatalog'].includes(r.request().postDataJSON().action))catalog=r.status()}catch{}}});
                   stage='ouverture';await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:30000});
                   stage='connexion';await page.locator(button).click({timeout:15000});
                   if(role!=='invite'){await page.locator('#login-email').fill(email);await page.locator('#login-password').fill(pass);await page.locator('#login-button').click();}
                   stage='catalogue';await page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:65000});
                   const data=await page.evaluate(()=>{
                     const c=window.__TIM_DATA;
-                    return {lessons:c.lessons.map(x=>x.id),exercises:c.exercises.map(x=>x.id),homework:(c.metadata?.timEntHomework||[]).map(x=>x.entId||x.id),guest:!!window.__TIM_GUEST,parent:!!window.__TIM_PARENT,fallback:!!window.__TIM_GUEST_CATALOG_INCOMPLETE,questions:window.__TIM_GUEST?c.exercises.flatMap(e=>e.questions||[]):[]};
+                    return {lessons:c.lessons.map(x=>x.id),exercises:c.exercises.map(x=>x.id),homework:(c.metadata?.timEntHomework||[]).map(x=>x.entId||x.id),guest:!!window.__TIM_GUEST,parent:!!window.__TIM_PARENT,fallback:!!(window.__TIM_GUEST_CATALOG_INCOMPLETE||window.__TIM_READONLY_FALLBACK),questions:window.__TIM_GUEST?c.exercises.flatMap(e=>e.questions||[]):[]};
                   });
                   const found={};for(const kind of Object.keys(expected))found[kind]=expected[kind].filter(x=>new Set(data[kind].map(hash)).has(x)).length;
                   const roleOK=data.guest===(role==='invite')&&data.parent===(role==='parent');
                   let guestSafe=null,guestQuestions=null,guestQuestionSafe=null;
+                  const checkIds=data.exercises.filter(x=>expected.exercises.includes(hash(x)));
+                  const quality=await page.evaluate(ids=>{const es=window.__TIM_DATA.exercises.filter(e=>ids.includes(e.id));return {series:es.length,questions:es.reduce((n,e)=>n+(e.questions||[]).length,0),corrections:es.flatMap(e=>e.questions||[]).filter(q=>Object.prototype.hasOwnProperty.call(q,'right')&&typeof q.why==='string'&&q.why.trim().length>0).length,kinds:es.reduce((a,e)=>(a[e.kind]=(a[e.kind]||0)+1,a),{})};},checkIds);
+                  console.log('QUALITE',role,JSON.stringify(quality));
+                  if(role==='tim'){const ui=await page.evaluate(async ids=>{const out=[];for(const id of ids){try{window.openExercise(id,{skipOpening:true});await new Promise(r=>setTimeout(r,350));const root=document.querySelector('#exercise-detail');out.push({questions:root?.querySelectorAll('.q').length||0,inputs:[...(root?.querySelectorAll('input,textarea,select')||[])].filter(e=>!e.disabled&&e.getClientRects().length).length});}catch{out.push({questions:0,inputs:0});}}return {series:out.length,affichees:out.filter(x=>x.questions===10).length,questions:out.reduce((n,x)=>n+x.questions,0),seriesAvecSaisie:out.filter(x=>x.inputs>0).length};},checkIds);console.log('ECRAN_TIM',JSON.stringify(ui));}
                   if(role==='invite'){
                     guestSafe=safe(data.questions);
                     const ids=data.exercises.filter(x=>expected.exercises.includes(hash(x)));
@@ -98,7 +102,7 @@ jobs:
                         const api=window.__TIM_BRIDGE?.attachments;
                         if(!api)return 'lecteur absent';
                         const files=await api.list('lesson',target);
-                        const file=files.find(f=>f.sha256==='e20a15c6f28bff96c0cad888abd2dd085a5cc752424caa281eef9e6d7b39765d');
+                        const file=files.find(f=>f.sha256==='a1b1420ea1ea5884575dcec77544c7fc79e5a8bb013f747d9533501ddc64f3ce');
                         if(!file)return 'non retrouvé';
                         const blob=await api.read(file),bytes=await blob.arrayBuffer();
                         const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -115,7 +119,9 @@ jobs:
                 const differences={};for(const k of ['lessons','exercises','homework']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);differences[k]={missing:[...a].filter(x=>!b.has(x)).length,extra:[...b].filter(x=>!a.has(x)).length};}
                 console.log('PARITE',role,JSON.stringify(differences));
               }
-              if(!results.invite)process.exitCode=1;
+              if(Object.keys(results).length!==3)process.exitCode=1;
+              for(const role of Object.keys(results)){for(const k of ['lessons','exercises'])if(expected[k].some(x=>!new Set(results[role][k].map(hash)).has(x)))process.exitCode=1;}
+              for(const role of ['tim','invite'])if(results.parent&&results[role])for(const k of ['lessons','exercises']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);if(a.size!==b.size||[...a].some(x=>!b.has(x)))process.exitCode=1;}
             }finally{await browser.close();}
           })().catch(()=>{console.error('Audit interrompu');process.exitCode=1;});
           JS
