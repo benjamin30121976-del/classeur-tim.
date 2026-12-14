@@ -1,3 +1,4 @@
+import {STUDY_CORRECTIONS} from './study-corrections.mjs';
 import {buildSpanishTasks,evaluateSpanishTask} from '../functions/spanish-training-engine.mjs';
 import {nov12Evaluate} from '../espagnol-12nov-correction.mjs';
 /* School backend for Cloudflare Pages + Firebase Spark.
@@ -1462,7 +1463,16 @@ async function gradeEnglishFreePractice(_db,uid,payload){
  allowedFamily(uid);
  try{return gradeEnglishFree(payload.id,payload.answers,payload.bankVersion);}catch{throw new ApiFault(400,'invalid-free-practice');}
 }
+async function getStudyPracticeCorrections(_db,uid,payload){
+ allowedFamily(uid);
+ const refs=payload?.refs;
+ if(!Array.isArray(refs)||!refs.length||refs.length>10||
+    refs.some(r=>!Number.isInteger(r?.topic)||!Number.isInteger(r?.index)||!STUDY_CORRECTIONS[r.topic]?.[r.index]))
+  throw new ApiFault(400,'invalid-study-references');
+ return {corrections:refs.map(r=>({...r,...STUDY_CORRECTIONS[r.topic][r.index]}))};
+}
 const ACTIONS={
+ getStudyPracticeCorrections,
  gradeEnglishFreePractice,
  familySpanishLegacyTask,
  familySpanishLegacyReview,
@@ -1655,6 +1665,7 @@ export async function handleRequest(request,env){
    return respond({data:result});
   }
   if(data.action==='gradeEnglishFreePractice')return respond({data:await gradeEnglishFreePractice(null,uid,data.payload||{})});
+  if(data.action==='getStudyPracticeCorrections')return respond({data:await getStudyPracticeCorrections(null,uid,data.payload||{})});
   const db=await firestore(env);
   const result=await ACTIONS[data.action](db,uid,data.payload||{},env);
   return respond({data:result});
