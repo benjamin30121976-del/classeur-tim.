@@ -1520,6 +1520,7 @@ const ACTIONS={
  getTimReleasedCorrections:releasedCorrections,
  getTimCourseContent:courseContent,
  getParentCourseContent:parentCourseContent,
+ auditPublishedImport,
  getSpanishTrainingProgress:oldTrainingProgress
 };
 function spanishPublicSessions(content){
@@ -1543,6 +1544,54 @@ async function guestSpanishLessonPdfs(db,content,{id,section}={}){
  if(!names.size)return [];
  const permittedFiles=await listGuestPdfs(db,{kind:'lesson',id:'ENTESP_2026'});
  return permittedFiles.filter(meta=>names.has(meta.fileName));
+}
+function guestCatalogueProjection(catalog){
+  // Projection pédagogique uniquement : aucune métadonnée privée ni pièce jointe.
+  const pick=(item,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
+  const cleanLesson=l=>pick(l,['id','title','subject','chapter','date','blocks','help','replacesId','savedAt','topic','summary','objectif','kind','timEntBatch','audioPhrases','entId','sourceKind','examples','category','teacherOriginal']);
+  const cleanExercise=e=>({...pick(e,['id','title','subject','lesson','category','kind','period','enabled','description','instructions','level','due','homeworkDue','homeworkBonus','realLessons','timEntBatch','publishedAt','questionBank','entHomeworkOriginal','replacesId','linkedHomework']),questions:(e.questions||[]).map(q=>pick(q,['q','prompt','question','text','statement','enonce','type','options','choices','figure','svg','diagramSvg','diagramAlt','subject','fr','translationFr']))});
+  const hidden=new Set(['right','also','why','expected','answer','answers','answerkey','answerkeys','solution','solutions','correction','corrections','explanation','rubric','email','uid','userid','studentid','token','attachment','attachments','downloadurl','correct','iscorrect','correctanswer','correctindex','feedback','accepted','parts','answerparts']);
+  const scrub=v=>Array.isArray(v)?v.map(scrub):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>!hidden.has(k.toLowerCase())).map(([k,x])=>[k,scrub(x)])):v;
+  const project=c=>scrub({lessons:c.lessons.map(cleanLesson),exercises:c.exercises.map(cleanExercise)});
+  // Même calendrier pédagogique que Parent et Tim, sans exposer les autres
+  // métadonnées, les documents privés, les résultats ni les corrigés d'exercices.
+  const homeworkFields=['entId','id','subject','due','dueDate','dueDateTime','homeworkDue','title','label','content','description','instructions'];
+  const publicHomeworks=list=>Array.isArray(list)?list.filter(h=>h&&typeof h==='object').map(h=>scrub(pick(h,homeworkFields))):[];
+  const m=catalog.content.metadata||{};
+  const calendar={
+    timEntHomework:publicHomeworks(m.timEntHomework),
+    entHomework:publicHomeworks(m.entHomework),
+    spanishEnt:{homework:publicHomeworks(m.spanishEnt?.homework)},
+    mathEnt:{homework:publicHomeworks(m.mathEnt?.homework)}
+  };
+  // Le lexique et les conjugaisons sont des références de cours, non des corrigés.
+  const stringFields=(item,fields)=>Object.fromEntries(fields.filter(k=>typeof item?.[k]==='string').map(k=>[k,item[k]]));
+  const vocab=(Array.isArray(catalog.content.vocab)?catalog.content.vocab:[]).filter(v=>typeof v?.es==='string'&&typeof v?.fr==='string').map(v=>stringFields(v,['es','fr','cat']));
+  const verbs=(Array.isArray(catalog.content.verbs)?catalog.content.verbs:[]).filter(v=>typeof v?.verb==='string'&&typeof v?.fr==='string'&&Array.isArray(v.forms)&&v.forms.every(f=>typeof f==='string')).map(v=>({...stringFields(v,['verb','fr']),forms:v.forms.slice(),source:'Cours espagnol'}));
+  const persons=(Array.isArray(catalog.content.persons)?catalog.content.persons:[]).filter(x=>typeof x==='string');
+  const plan=mixedPlan(new Date());
+  return {content:{...project(catalog.content),metadata:calendar,vocab,verbs,persons,spanishSessions:spanishPublicSessions(catalog.content)},additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission).map(cleanExercise)})};
+}
+async function auditPublishedImport(db,uid,payload){
+ permitted(uid,'parent');
+ const expected={lessons:payload?.lessons,exercises:payload?.exercises,homework:payload?.homework};
+ for(const [kind,ids] of Object.entries(expected)){
+  if(!Array.isArray(ids)||ids.length>150||new Set(ids).size!==ids.length||
+     ids.some(id=>typeof id!=='string'||(kind==='homework'?id.length<1||id.length>100:!validId(id))))
+    throw new ApiFault(400,'invalid-import-audit');
+ }
+ const parent=await readCompleteCourse(db),tim=sanitize(parent),invite=guestCatalogueProjection(tim);
+ const inspect=c=>{
+  const keys={
+   lessons:new Set([...c.content.lessons,...c.additions.lessons].map(x=>x.id)),
+   exercises:new Set([...c.content.exercises,...c.additions.exercises].map(x=>x.id)),
+   homework:new Set((c.content.metadata?.timEntHomework||[]).map(x=>String(x.entId||x.id)))
+  };
+  return Object.fromEntries(Object.entries(expected).map(([k,ids])=>[k,{expected:ids.length,found:ids.filter(id=>keys[k].has(id)).length}]));
+ };
+ const roles={parent:inspect(parent),tim:inspect(tim),invite:inspect(invite)};
+ const complete=Object.values(roles).every(role=>Object.values(role).every(x=>x.expected===x.found));
+ return {complete,roles,mode:'fresh-server-projections-read-only'};
 }
 export async function handleRequest(request,env){
  const url=new URL(request.url);
@@ -1570,31 +1619,7 @@ export async function handleRequest(request,env){
    }
    if(input?.action==='guestCourseCatalog'){
     const catalog=await authenticatedTimCourse(TIM_UID,request,async()=>courseContent(await firestore(env),TIM_UID));
-    // Projection pédagogique uniquement : aucune métadonnée privée ni pièce jointe.
-    const pick=(item,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
-    const cleanLesson=l=>pick(l,['id','title','subject','chapter','date','blocks','help','replacesId','savedAt','topic','summary','objectif','kind','timEntBatch','audioPhrases','entId','sourceKind','examples','category','teacherOriginal']);
-    const cleanExercise=e=>({...pick(e,['id','title','subject','lesson','category','kind','period','enabled','description','instructions','level','due','homeworkDue','homeworkBonus','realLessons','timEntBatch','publishedAt','questionBank','entHomeworkOriginal','replacesId','linkedHomework']),questions:(e.questions||[]).map(q=>pick(q,['q','prompt','question','text','statement','enonce','type','options','choices','figure','svg','diagramSvg','diagramAlt','subject','fr','translationFr']))});
-    const hidden=new Set(['right','also','why','expected','answer','answers','answerkey','answerkeys','solution','solutions','correction','corrections','explanation','rubric','email','uid','userid','studentid','token','attachment','attachments','downloadurl','correct','iscorrect','correctanswer','correctindex','feedback','accepted','parts','answerparts']);
-    const scrub=v=>Array.isArray(v)?v.map(scrub):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>!hidden.has(k.toLowerCase())).map(([k,x])=>[k,scrub(x)])):v;
-    const project=c=>scrub({lessons:c.lessons.map(cleanLesson),exercises:c.exercises.map(cleanExercise)});
-    // Même calendrier pédagogique que Parent et Tim, sans exposer les autres
-    // métadonnées, les documents privés, les résultats ni les corrigés d'exercices.
-    const homeworkFields=['entId','id','subject','due','dueDate','dueDateTime','homeworkDue','title','label','content','description','instructions'];
-    const publicHomeworks=list=>Array.isArray(list)?list.filter(h=>h&&typeof h==='object').map(h=>scrub(pick(h,homeworkFields))):[];
-    const m=catalog.content.metadata||{};
-    const calendar={
-      timEntHomework:publicHomeworks(m.timEntHomework),
-      entHomework:publicHomeworks(m.entHomework),
-      spanishEnt:{homework:publicHomeworks(m.spanishEnt?.homework)},
-      mathEnt:{homework:publicHomeworks(m.mathEnt?.homework)}
-    };
-    // Le lexique et les conjugaisons sont des références de cours, non des corrigés.
-    const stringFields=(item,fields)=>Object.fromEntries(fields.filter(k=>typeof item?.[k]==='string').map(k=>[k,item[k]]));
-    const vocab=(Array.isArray(catalog.content.vocab)?catalog.content.vocab:[]).filter(v=>typeof v?.es==='string'&&typeof v?.fr==='string').map(v=>stringFields(v,['es','fr','cat']));
-    const verbs=(Array.isArray(catalog.content.verbs)?catalog.content.verbs:[]).filter(v=>typeof v?.verb==='string'&&typeof v?.fr==='string'&&Array.isArray(v.forms)&&v.forms.every(f=>typeof f==='string')).map(v=>({...stringFields(v,['verb','fr']),forms:v.forms.slice(),source:'Cours espagnol'}));
-    const persons=(Array.isArray(catalog.content.persons)?catalog.content.persons:[]).filter(x=>typeof x==='string');
-    const plan=mixedPlan(new Date());
-    const response=respond({data:{content:{...project(catalog.content),metadata:calendar,vocab,verbs,persons,spanishSessions:spanishPublicSessions(catalog.content)},additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission).map(cleanExercise)})}});
+    const response=respond({data:guestCatalogueProjection(catalog)});
     response.headers.set('Cache-Control','no-store');
     return response;
    }
