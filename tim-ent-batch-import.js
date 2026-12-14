@@ -141,6 +141,28 @@ function checkPack(pack,manifest,existing={lessons:[],exercises:[]}){
  }
  const questions=exercises.flatMap(e=>e.questions.map(q=>String(q.q||'').trim().toLowerCase().replace(/\s+/g,' ')));
  const repetitions=questions.length-new Set(questions).size;
+ // Les rappels entre entraînements restent possibles. Pour une nouvelle
+ // évaluation créée dans le classeur, une formulation identique est refusée.
+ // Les devoirs originaux du professeur et les reprises identiques d'un ZIP
+ // déjà publié ne sont jamais modifiés.
+ const normal=q=>str(q.q).toLowerCase().replace(/\s+/g,' ');
+ const scored=e=>['homework-bonus','daily','weekly','sunday','bonus-day'].includes(e.kind);
+ const active=(existing.exercises||[]).filter(e=>!(existing.exercises||[]).some(v=>v.replacesId===e.id&&v.kind===e.kind&&v.subject===e.subject&&v.lesson===e.lesson));
+ const known=new Map();
+ for(const e of [...active,...exercises.filter(e=>!already.includes(e.id))]){
+  if(e.kind==='school')continue;
+  for(const q of e.questions||[]){
+   const k=normal(q);if(!k)continue;
+   if(!known.has(k))known.set(k,[]);
+   known.get(k).push(e.id);
+  }
+ }
+ for(const ex of exercises.filter(e=>scored(e)&&!already.includes(e.id))){
+  for(const q of ex.questions){
+   if((known.get(normal(q))||[]).length>1)
+    fail('Nouvelle évaluation avec un énoncé déjà utilisé : '+ex.id+'. Varier la situation, les données et le corrigé, sans changer la notion.');
+  }
+ }
  return {lessons:lessons.length,exercises:exercises.length,homework:homework.length,
   documents:docs.length,already,repetitions,remaining:all.filter(x=>!already.includes(x.id)).length};
 }
