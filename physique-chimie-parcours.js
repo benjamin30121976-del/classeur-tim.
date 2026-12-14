@@ -320,9 +320,10 @@ function buildLesson(id){
   terms.append(E('dt','',word),E('dd','',definition));
  }
  body.append(terms);
+ if(window.TIM_STUDY_TOOLS)body.append(window.TIM_STUDY_TOOLS.dictionary('Physique-chimie',[t]));
  extra.append(body);
  const sub=E('div','spx-quick-links');sub.style.cssText='display:grid;gap:8px;margin:12px 0';
- const free=E('p','','Aucun entraînement libre distinct disponible dans cette fiche.');
+ const free=E('section','panel');if(window.TIM_STUDY_TOOLS)free.append(window.TIM_STUDY_TOOLS.practice('Physique-chimie',[t]));else free.textContent='Module de révision indisponible.';
  const subChoices=[['Exercices du professeur','school'],['Évaluation de la leçon','evaluation'],['Entraînement libre','free']];
  for(const [label,key] of subChoices)sub.append(button(label,()=>select('exercises',key),'spx-quick-link tim-es-quick-link'));
  layout.replaceChildren(menu,sub,original,sheet,help,extra,exerciseSection,free);
@@ -455,10 +456,11 @@ function render(container,options={}){
     const sub=E('div','spx-quick-links'),body=E('div');panel.append(sub,body);
     sub.append(button('Exercices du professeur',()=>originalPanel(body,row.id,'exercises'),'spx-quick-link'),
      button('Évaluation de la leçon',()=>body.replaceChildren(E('p','','Aucune évaluation BIS distincte n’est associée à cette séance.')),'spx-quick-link'),
-     button('Entraînement libre',()=>body.replaceChildren(E('p','','Aucun entraînement libre distinct n’est associé à cette séance.')),'spx-quick-link'));
+     button('Entraînement libre',()=>body.replaceChildren(window.TIM_STUDY_TOOLS?.practice('Physique-chimie',[row])||E('p','','Module de révision indisponible.')),'spx-quick-link'));
     return;
    }
    panel.append(E('p','','Aucune leçon BIS distincte n’est associée à cette séance ENT.'));
+   if(window.TIM_STUDY_TOOLS)panel.append(window.TIM_STUDY_TOOLS.complement('Physique-chimie',[row]),window.TIM_STUDY_TOOLS.dictionary('Physique-chimie',[row]));
   }
   labels.forEach(([key,label])=>nav.append(button(label,()=>select(key),'spx-quick-link')));
   select('ent');
