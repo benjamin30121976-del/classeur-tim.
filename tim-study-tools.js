@@ -13,11 +13,30 @@ function textOf(x){
  if(typeof x!=='object')return '';
  return ['title','chapter','topic','summary','original','originalText','originalContent','rule','blocks','h','body','items','rows','text','steps','examples','terms','vocab','help','simple','example','audioPhrases','fr'].map(k=>textOf(x[k])).join(' ');
 }
+// Les thèmes sont des compléments généraux rédigés séparément des sources ENT.
+function context(subject,lessons=[]){
+ const rows=Array.isArray(lessons)?lessons:[lessons];
+ const bank=window.TIM_STUDY_TOPICS||[];
+ const titles=normalize(rows.map(l=>[l?.title,l?.topic].filter(Boolean).join(' ')).join(' '));
+ const chapters=normalize(rows.map(l=>l?.chapter||l?.group||'').join(' '));
+ const actual=normalize(textOf(rows));
+ const emc=subject==='Histoire-géographie'&&/\bemc\b|enseignement moral et civique/.test(titles+' '+chapters);
+ const relevant=bank.filter(t=>t.subject===(emc?'EMC':subject));
+ const hits=(value)=>relevant.filter(t=>new RegExp(t.match,'i').test(value));
+ for(const [scope,value] of [['notion',titles],['chapitre',chapters],['contenu',actual]]){
+  const found=hits(value);if(found.length)return {scope,topics:found};
+ }
+ return {scope:'matiere',topics:relevant};
+}
+const scopeNote=c=>c.scope==='matiere'?'Révision générale de la matière : le thème précis de cette séance n’est pas établi. Aucun contenu du professeur n’est reconstitué.':c.scope==='chapitre'?'Révision du chapitre indiqué, sans prétendre reconstituer le déroulement de la séance.':'Complément de révision portant sur les notions repérées dans la fiche ; distinct du cours du professeur.';
 function entries(subject,lessons=[],all=false){
  const rows=Array.isArray(lessons)?lessons:[lessons], body=normalize(textOf(rows));
  const matches=new Map();
  const add=(a,b)=>{if(typeof a!=='string'||typeof b!=='string')return;a=a.trim();b=b.trim();if(a&&b&&a.length<=130&&b.length<=700&&!matches.has(normalize(a)))matches.set(normalize(a),{term:a,definition:b});};
+ const selection=context(subject,rows);
  for(const [a,b,re] of BANK[subject]||[])if(all||new RegExp(re,'i').test(body))add(a,b);
+ const bank=all?(window.TIM_STUDY_TOPICS||[]).filter(t=>t.subject===subject):selection.topics;
+ for(const topic of bank)for(const [a,b] of topic.terms||[])add(a,b);
  for(const l of rows){
   for(const key of ['terms','vocab','vocabulary','dictionary','glossary','lexicon']){
    if(!Array.isArray(l?.[key]))continue;
@@ -39,6 +58,7 @@ function dictionary(subject,lessons=[],all=false){
  const box=E('section',undefined,'panel tim-study-dictionary');box.dataset.subject=subject;
  box.append(E('h3',all?'Dictionnaire — '+subject:'Dictionnaire de la leçon'),E('p','Définitions et traductions utiles à la compréhension. Références de révision, distinctes du cours original.','small'));
  const rows=entries(subject,lessons,all);
+ if(!all)box.append(E('p',scopeNote(context(subject,lessons)),'small'));
  if(!rows.length){box.append(E('p','Aucun terme suffisamment précis n’a été identifié dans cette fiche. Consulte le dictionnaire de la matière.','small'));return box;}
  const input=E('input',undefined,'search');input.type='search';input.placeholder='Rechercher un mot';input.setAttribute('aria-label','Rechercher un mot du dictionnaire');
  const list=E('dl',undefined,'tim-study-terms');list.style.cssText='display:grid;gap:6px;overflow-wrap:anywhere;margin:12px 0';
@@ -49,37 +69,80 @@ function dictionary(subject,lessons=[],all=false){
 }
 function practice(subject,lessons){
  const box=E('section',undefined,'panel tim-study-practice');
- const rows=entries(subject,lessons);
- box.append(E('h3','Révision libre du vocabulaire'),E('p','Activité indépendante, sans note enregistrée ni XP. Les évaluations et leurs corrections restent inchangées.','small'));
- if(!rows.length){box.append(E('p','Pas assez de notions identifiées pour fabriquer une révision fiable.'));return box;}
- const pool=E('div');box.append(pool);
+ const c=context(subject,lessons);
+ box.dataset.scope=c.scope;
+ const unique=new Map();
+ for(const t of c.topics)for(const [question,answer,why] of t.questions||[]){
+  const k=normalize(question).replace(/\s+/g,' ').trim();
+  if(question&&answer&&why&&!unique.has(k))unique.set(k,{question,answer,why,topic:t.title});
+ }
+ const rows=[...unique.values()];
+ box.append(E('h3','Entraînement libre — comprendre et appliquer'),E('p',scopeNote(c),'small'),
+  E('p','Séries de dix questions inédites dans ce module, sans note ni XP. Relis le corrigé après avoir essayé ; tu peux recommencer.','small'));
+ if(rows.length<10){box.append(E('p','La banque de révision spécifique est encore insuffisante.'));return box;}
+ const pool=E('div');box.append(pool);let cursor=0;
  const render=()=>{
-  pool.replaceChildren();const shuffled=rows.slice();for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
-  const tasks=shuffled.slice(0,10);pool.append(E('p',tasks.length+' notions à expliquer avec tes mots.','small'));
+  pool.replaceChildren();const tasks=Array.from({length:10},(_,i)=>rows[(cursor+i)%rows.length]);cursor=(cursor+10)%rows.length;
+  pool.append(E('p','10 questions · '+rows.length+' disponibles dans cette sélection.','small'));
   tasks.forEach((r,i)=>{
    const section=E('section',undefined,'tim-study-question');section.style.cssText='padding:12px 0;border-top:1px solid currentColor';
-   section.append(E('h4',(i+1)+'. Explique ou traduis : '+r.term));
+   section.append(E('p',r.topic,'small'),E('h4',(i+1)+'. '+r.question));
    if(!window.__TIM_GUEST){
     const field=E('textarea',undefined,'answer');field.rows=2;field.setAttribute('aria-label','Réponse libre '+(i+1));
-    const details=E('details');details.append(E('summary','Comparer avec la définition expliquée'),E('p',r.definition),E('p','Vérifie le sens et les mots importants ; ta réponse peut être formulée autrement.','small'));
+    const details=E('details');details.append(E('summary','Comparer avec le corrigé'),E('strong','Réponse : '+r.answer),E('p','Explication : '+r.why),E('p','Compare ton raisonnement, pas seulement la formulation.','small'));
     section.append(field,details);
    }
    pool.append(section);
   });
   if(window.__TIM_GUEST)pool.append(E('p','Consultation uniquement : aucune saisie, note ni correction.','small'));
  };
- box.insertBefore(button('Nouvelle série de révision',render),pool);render();return box;
+ box.insertBefore(button('Nouvelle série de 10 questions',render),pool);render();return box;
 }
 function complement(subject,lessons){
- const rows=entries(subject,lessons);
+ const c=context(subject,lessons);
  const box=E('section',undefined,'panel tim-study-complement');
- box.append(E('h3','Complément pédagogique — notions à maîtriser'));
- if(rows.length){
- box.append(E('p','Cette aide ne remplace ni le texte ENT ni une leçon BIS rédigée et validée.'));
- const list=E('ul');for(const r of rows)list.append(E('li',r.term+' : '+r.definition));box.append(list);
- box.append(E('p','Lis les définitions, reformule-les avec tes mots, puis utilise la révision libre.'));
- }else box.append(E('p','La fiche disponible ne permet pas de rédiger un complément fiable. Un cours BIS spécifique reste à préparer.'));
+ box.dataset.scope=c.scope;
+ box.append(E('h3','Complément pédagogique — méthode et exemple'),E('p',scopeNote(c),'small'));
+ for(const topic of c.topics){
+  const part=E('details');part.open=c.topics.length===1;
+  part.append(E('summary',topic.title),E('h4','Méthode étape par étape'));
+  const list=E('ol');for(const line of topic.method||[])list.append(E('li',line));part.append(list);
+  part.append(E('h4','Exemple résolu'),E('p',topic.example));
+  const terms=E('ul');for(const [term,definition] of topic.terms||[])terms.append(E('li',term+' : '+definition));part.append(terms);
+  box.append(part);
+ }
+ if(!c.topics.length)box.append(E('p','Aucun complément fiable préparé pour cette matière.'));
  return box;
+}
+// La correction enregistrée ne change jamais. Les règles ci-dessous sont
+// seulement une aide de lecture après ouverture d'une correction autorisée.
+function correctionHelp(subject,prompt,explanation){
+ const q=normalize(prompt),e=normalize(explanation);
+ if(subject==='Anglais'){
+  if(/truck driver/.test(q))return 'Truck signifie camion et driver conducteur : le groupe nominal se traduit par chauffeur de camion.';
+  if(/at church/.test(q))return 'Church signifie église. Dans cette expression, at indique un lieu : à l’église.';
+  if(/beginning.*career/.test(q))return 'Beginning signifie début ; career signifie carrière. His indique le possesseur masculin, donc « de sa carrière ».';
+  if(/chronological connector|\bthen\b/.test(q+' '+e))return 'Pour ordonner des événements : first (d’abord), then (ensuite), later (plus tard). Choisis selon la chronologie.';
+  if(/after did|negative past|did not|didn.t|correct question|\bauxiliary\b/.test(q+' '+e))return 'Did ou did not porte la marque du passé. Le verbe principal reste à sa base (sans -ed ni forme irrégulière passée).';
+  if(/form of .?be|he, she and it|\bwas\b|\bwere\b/.test(q+' '+e))return 'Au prétérit de be : I/he/she/it → was ; you/we/they → were. Contrairement aux verbes ordinaires, be n’utilise pas did pour ses questions.';
+  if(/irregular|past of|simple past|past form/.test(q+' '+e))return 'Le prétérit situe une action achevée dans le passé. Pour un verbe irrégulier, on apprend sa deuxième forme ; pour un verbe régulier, on ajoute généralement -ed.';
+  if(/superlativ|comparativ|more.*than|\bthan\b/.test(q+' '+e))return 'Comparatif : adjectif court + -er ou more + adjectif long, suivi de than. Superlatif : the + -est ou the most + adjectif. Attention aux irréguliers.';
+ }
+ if(subject==='Mathématiques'){
+  if(/aire|surface/.test(q)&&/coefficient|agrandi|reduction|semblable/.test(q+' '+e))return 'Étape 1 : identifier k, le rapport des longueurs. Étape 2 : calculer k². Étape 3 : multiplier l’aire initiale par k² ; garder une unité carrée.';
+  if(/volume/.test(q)&&/coefficient|agrandi|reduction/.test(q+' '+e))return 'Le volume est multiplié par k³, pas k ni k². Calcule d’abord le cube du coefficient, puis multiplie le volume initial.';
+  if(/coefficient|homologue|correspondant|semblable|thales/.test(q+' '+e))return 'Repère les côtés homologues. Écris les rapports dans le même ordre et avec des unités compatibles ; justifie la proportionnalité avant de conclure.';
+  if(/resous|equation|deux membres/.test(q+' '+e))return 'Isole x en effectuant la même opération dans les deux membres. Remplace ensuite x par le résultat dans l’égalité de départ pour vérifier.';
+  if(/exposant|puissance/.test(q+' '+e))return 'Pour des puissances de même base, additionne les exposants lors d’un produit et soustrais-les lors d’un quotient. Vérifie le signe de l’exposant final.';
+  if(/fraction|numerateur|denominateur/.test(q+' '+e))return 'Vérifie le signe du résultat, puis simplifie les facteurs communs. Pour une addition, utilise d’abord un dénominateur commun.';
+ }
+ if(subject==='Espagnol'){
+  if(/nacio|nacer|pasado|pass[eé] simple|preterito/.test(q+' '+e))return 'Repère le sujet et le temps. Au passé simple espagnol, la 3e personne des verbes réguliers en -er/-ir se termine par -ió ; les verbes irréguliers s’apprennent séparément.';
+  if(/interrogat|donde|quien|como/.test(q+' '+e))return 'Les mots interrogatifs portent un accent lorsqu’ils servent à poser une question ; en espagnol, la question commence par ¿ et finit par ?.';
+ }
+ if(subject==='Histoire-géographie'&&/secteur|espace productif|filiere|productif/.test(q+' '+e))return 'Classe l’activité selon ce qu’elle fait : produire une ressource (primaire), transformer/fabriquer (secondaire), fournir un service (tertiaire). Puis justifie par l’activité concrète.';
+ if(subject==='Physique-chimie'&&/equilibr|reaction|atome/.test(q+' '+e))return 'Fais un tableau des éléments à gauche et à droite. Multiplie les indices de chaque formule par son coefficient ; ajuste uniquement les coefficients et vérifie le bilan.';
+ return '';
 }
 function menu(root){
  if(!root||root.querySelector('[data-tim-study-menu]'))return;
@@ -89,5 +152,5 @@ function menu(root){
  for(const subject of Object.keys(BANK).filter(s=>s!=='Espagnol'))controls.append(button(subject,()=>panel.replaceChildren(dictionary(subject,[],true))));
  host.append(controls,panel);
 }
-window.TIM_STUDY_TOOLS={entries,dictionary,practice,complement,menu};
+window.TIM_STUDY_TOOLS={entries,context,dictionary,practice,complement,correctionHelp,menu};
 })();
