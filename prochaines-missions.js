@@ -90,19 +90,19 @@ function card(task,opts,done,today,unlinked=false){
  }
  const matched=opts.bonuses.filter(ex=>linked(ex,task));
  const available=unlinked?(task.ex?[task.ex]:[]):matched;
- if(available.length){
+ if(available.length&&!window.__TIM_GUEST){
   const count=available.filter(ex=>done.has(String(ex.id))).length;
   const progress=E('div','future-progress');
   progress.append(E('span','',count+' / '+available.length+' entraînement'+(available.length>1?'s':'')+' bonus terminé'+(count>1?'s':'')));
   const track=E('div','future-track'),bar=E('span','future-bar');
   bar.style.width=(100*count/available.length)+'%';track.append(bar);progress.append(track);node.append(progress);
- }else if(!unlinked){
+ }else if(!available.length&&!unlinked){
   node.append(E('p','future-no-bonus','Aucun exercice bonus associé précisément à cette consigne pour le moment.'));
  }
  const actions=E('div','future-actions');
  for(const ex of available){
   const completed=done.has(String(ex.id));
-  actions.append(makeButton((completed?'Voir la correction':'Faire le bonus')+' · '+text(ex.title||'Révision'),()=>opts.openBonus?.(ex.id),completed?'secondary':'primary'));
+  actions.append(makeButton((window.__TIM_GUEST?'Consulter le bonus':completed?'Voir la correction':'Faire le bonus')+' · '+text(ex.title||'Révision'),()=>opts.openBonus?.(ex.id),completed?'secondary':'primary'));
  }
  if(!unlinked && opts.openSubject)actions.append(makeButton('Voir la matière',()=>opts.openSubject(task.subject),'secondary'));
  if(actions.children.length)node.append(actions);
