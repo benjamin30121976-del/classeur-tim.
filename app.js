@@ -1346,7 +1346,7 @@ function renderFeedback(ex,t,root){
   perfect?'Toutes les réponses sont correctes — aucune correction nécessaire.':
   t.needsReview?'Rédaction enregistrée — à revoir':'Correction détaillée : '+Number(t.score).toLocaleString('fr-FR')+'/'+Number(t.total).toLocaleString('fr-FR')));
  box.append(E('p','subtle','Validé le '+new Date(t.date).toLocaleString('fr-FR')+'. Les réponses sont verrouillées sur tous les appareils.'));
- // Questions et réponses toujours relisibles, sans expliquer les réponses déjà correctes.
+ // Les corrections autorisées restent consultables, y compris pour les réponses justes.
  const review=E('details','summary-details');
  review.append(E('summary','','Revoir mon exercice — questions et réponses'));
  for(const [i,a] of t.answers.entries()){
@@ -1354,6 +1354,13 @@ function renderFeedback(ex,t,root){
   const row=E('div','separated');
   row.append(E('strong','',(i+1)+'. '+safe(correctedPrompt(i,a.question||q.q||'Question'))));correctedFigure(row,i);if(typeof renderImportedQuestionDiagram==='function')renderImportedQuestionDiagram(row,ex,q);row.append(E('p','','Ma réponse : '+safe(given)));
   showWrittenMethod(row,a);
+  if(!window.__TIM_GUEST&&a.correct!==null&&!a.neutralized&&a.expected!==undefined&&a.expected!==null){
+   row.append(E('p',a.correct?'correct':'wrong',a.correct?'Bonne réponse.':'Réponse à revoir.'));
+   row.append(E('p','correct','Réponse attendue : '+safe(a.expected)));
+   if(safe(a.explanation).trim())row.append(E('p','subtle','Explication enregistrée : '+safe(a.explanation)));
+   const method=window.TIM_STUDY_TOOLS?.correctionHelp(q.subject||ex.subject,a.question||q.q,a.explanation);
+   if(method)row.append(E('p','note info','Méthode en français : '+method));
+  }
   review.append(row);
  }
  if(!isBonusDay)box.append(review);
@@ -1387,6 +1394,8 @@ function renderFeedback(ex,t,root){
     explanationNode.style.fontWeight='650';
    }
    p.append(explanationNode);
+   const extraMethod=window.TIM_STUDY_TOOLS?.correctionHelp(q.subject||ex.subject,a.question||q.q,explanation);
+   if(extraMethod&&!window.__TIM_GUEST)p.append(E('p','note info','Méthode en français : '+extraMethod));
    // Complément pédagogique d'affichage uniquement : aucune modification du corrigé,
    // de la réponse enregistrée, du score, de la tentative ou des XP.
    const currentQuestion=String(a.question||q.q||'');
@@ -2399,10 +2408,10 @@ function openTimEntGroupedLesson(l){
     if(group.subject==='Physique-chimie'&&/équations de réaction/i.test(bis.title))panel.append(timEntReactionDiagram());
     const examples=[...new Set([...(bis.examples||[]),...(bis.help?.example?[bis.help.example]:[])])];
     if(examples.length){const section=E('section','panel');section.append(E('h3','','Exemples guidés'));for(const e of examples)section.append(E('p','v16-prewrap',e));panel.append(section);}
-   }else{panel.append(notice('Aucune leçon BIS disponible pour cette entrée.'));if(window.TIM_STUDY_TOOLS)panel.append(window.TIM_STUDY_TOOLS.complement(group.subject,group.rows));}
-   if(window.TIM_STUDY_TOOLS)panel.append(window.TIM_STUDY_TOOLS.dictionary(group.subject,group.rows));
+   }else panel.append(notice('Pas de BIS spécifique publiée pour cette séance. Le complément de révision ci-dessous est distinct de l’original ENT.'));
+   if(window.TIM_STUDY_TOOLS){panel.append(window.TIM_STUDY_TOOLS.complement(group.subject,group.rows));panel.append(window.TIM_STUDY_TOOLS.dictionary(group.subject,group.rows));}
   }else if(i===2){
-   if(!bis){panel.append(notice('Aucune explication complémentaire disponible pour cette entrée.'));if(window.TIM_STUDY_TOOLS)panel.append(window.TIM_STUDY_TOOLS.complement(group.subject,group.rows));return;}
+   if(!bis){panel.append(notice('Aucune aide propre à cette séance n’a été publiée. Voici une révision complémentaire, clairement distinguée de la source ENT.'));if(window.TIM_STUDY_TOOLS)panel.append(window.TIM_STUDY_TOOLS.complement(group.subject,group.rows));return;}
    const help=bis.help||{};
    const guide=timEntStudyGuide(bis);
    panel.append(E('p','',help.simple||''));
