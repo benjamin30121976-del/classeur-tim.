@@ -1588,8 +1588,13 @@ export async function handleRequest(request,env){
       spanishEnt:{homework:publicHomeworks(m.spanishEnt?.homework)},
       mathEnt:{homework:publicHomeworks(m.mathEnt?.homework)}
     };
+    // Le lexique et les conjugaisons sont des références de cours, non des corrigés.
+    const stringFields=(item,fields)=>Object.fromEntries(fields.filter(k=>typeof item?.[k]==='string').map(k=>[k,item[k]]));
+    const vocab=(Array.isArray(catalog.content.vocab)?catalog.content.vocab:[]).filter(v=>typeof v?.es==='string'&&typeof v?.fr==='string').map(v=>stringFields(v,['es','fr','cat']));
+    const verbs=(Array.isArray(catalog.content.verbs)?catalog.content.verbs:[]).filter(v=>typeof v?.verb==='string'&&typeof v?.fr==='string'&&Array.isArray(v.forms)&&v.forms.every(f=>typeof f==='string')).map(v=>({...stringFields(v,['verb','fr']),forms:v.forms.slice(),source:'Cours espagnol'}));
+    const persons=(Array.isArray(catalog.content.persons)?catalog.content.persons:[]).filter(x=>typeof x==='string');
     const plan=mixedPlan(new Date());
-    const response=respond({data:{content:{...project(catalog.content),metadata:calendar,spanishSessions:spanishPublicSessions(catalog.content)},additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission).map(cleanExercise)})}});
+    const response=respond({data:{content:{...project(catalog.content),metadata:calendar,vocab,verbs,persons,spanishSessions:spanishPublicSessions(catalog.content)},additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission).map(cleanExercise)})}});
     response.headers.set('Cache-Control','no-store');
     return response;
    }
