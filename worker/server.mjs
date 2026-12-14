@@ -1618,7 +1618,22 @@ async function auditPublishedImport(db,uid,payload){
      ids.some(id=>typeof id!=='string'||(kind==='homework'?id.length<1||id.length>100:!validId(id))))
     throw new ApiFault(400,'invalid-import-audit');
  }
- const parent=await readCompleteCourse(db),tim=sanitize(parent),invite=guestCatalogueProjection(tim);
+ // Pour un lot quotidien, relire seulement les documents attendus.
+ // Un audit historique volumineux conserve le parcours par collections.
+ const total=expected.lessons.length+expected.exercises.length;
+ let parent;
+ if(total<=24){
+  const main=await db.get('content/main');
+  if(!main||!Array.isArray(main.lessons)||!Array.isArray(main.exercises))throw new ApiFault(503,'student-course-incomplete');
+  const getExpected=async(kind)=> (await Promise.all(expected[kind].map(async id=>{
+   const value=await db.get(kind+'/'+id);
+   if(value){let row=value;if(typeof value.payloadJson==='string'){try{row=JSON.parse(value.payloadJson);}catch{throw new ApiFault(502,'corrupt-course-document');}}if(row?.id!==id)throw new ApiFault(502,'corrupt-course-document');return row;}
+   return null;
+  }))).filter(Boolean);
+  const [lessons,exercises]=await Promise.all([getExpected('lessons'),getExpected('exercises')]);
+  parent={content:main,additions:{lessons,exercises},additionsIncomplete:false};
+ }else parent=await readCompleteCourse(db);
+ const tim=sanitize(parent),invite=guestCatalogueProjection(tim);
  const inspect=c=>{
   const keys={
    lessons:new Set([...c.content.lessons,...c.additions.lessons].map(x=>x.id)),
