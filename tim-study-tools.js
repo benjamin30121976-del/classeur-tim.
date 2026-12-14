@@ -80,6 +80,11 @@ function practice(subject,lessons){
  const rows=[...unique.values()];
  box.append(E('h3','Entraînement libre — comprendre et appliquer'),E('p',scopeNote(c),'small'),
   E('p','Séries de dix questions inédites dans ce module, sans note ni XP. Relis le corrigé après avoir essayé ; tu peux recommencer.','small'));
+ const memory=E('details',undefined,'tim-study-memory');
+ memory.append(E('summary','Mémoriser durablement — 4 rappels'),E('p','Reviens sur la même notion à J+1, J+3, J+7 et J+14. Essaie de retrouver la règle sans regarder, explique-la, puis applique-la à une question différente.'));
+ const day=(Array.isArray(lessons)?lessons:[lessons]).map(l=>String(l?.date||'').slice(0,10)).filter(v=>/^20\d{2}-\d{2}-\d{2}$/.test(v)).sort().at(-1);
+ if(day){const d=new Date(day+'T12:00:00Z');if(Number.isFinite(d.getTime())){const list=E('ul');for(const n of [1,3,7,14]){const next=new Date(d);next.setUTCDate(next.getUTCDate()+n);list.append(E('li','J+'+n+' : '+new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',timeZone:'UTC'}).format(next)));}memory.append(list);}}
+ memory.append(E('p','Rappels conseillés, sans note, XP ni suivi enregistré. Les évaluations et défis utilisent des énoncés distincts.','small'));box.append(memory);
  if(rows.length<10){box.append(E('p','La banque de révision spécifique est encore insuffisante.'));return box;}
  const pool=E('div');box.append(pool);let cursor=0;
  const render=()=>{
