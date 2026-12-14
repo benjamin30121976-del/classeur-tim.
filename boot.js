@@ -37,7 +37,7 @@ async function cloudflareReady(){
 async function protectedCall(name,data={}){
  if(window.__TIM_READONLY_FALLBACK&&activeUser?.uid===TIM_UID&&!/^(get|familySpanishLegacyTask$)/.test(name))throw Error('Lecture seule : validation indisponible.');
  // Les catalogues sont toujours servis par la route Cloudflare actuelle.
- const catalogueCall=name==='getTimCourseContent'||name==='getParentCourseContent'||name==='gradeEnglishFreePractice';
+ const catalogueCall=name==='getTimCourseContent'||name==='getParentCourseContent'||name==='gradeEnglishFreePractice'||name==='auditPublishedImport';
  if(!catalogueCall&&!await cloudflareReady())return httpsCallable(functionsApi,name)(data);
  if(!activeUser)throw Error('Compte Firebase non connecté.');
  const token=await activeUser.getIdToken();
@@ -1577,6 +1577,12 @@ async function openSession(user){
   entResumeVersion:3,
   publish:publishCoursePack,
   publishEntHomeworks,
+  auditEntImport:async expected=>{
+   if(activeUser?.uid!==PARENT_UID||window.__TIM_GUEST)throw Error('Audit réservé au Parent.');
+   const result=(await cloudCallable('auditPublishedImport')(expected)).data;
+   if(result?.mode!=='fresh-server-projections-read-only'||!result.roles)throw Error('Rapport de publication indisponible.');
+   return result;
+  },
   saveLesson:saveEditableLesson,
   attachments:makeAttachmentBridge(db,()=>activeUser,PARENT_UID,TIM_UID),
   saveSpanishEnt,
