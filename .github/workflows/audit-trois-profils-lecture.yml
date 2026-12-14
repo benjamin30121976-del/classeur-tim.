@@ -126,37 +126,34 @@ jobs:
                   const dictionaryFingerprint=inventory.dictionaryFingerprint.map(hash).sort();
                   delete inventory.publicFingerprint;delete inventory.dictionaryFingerprint;
                   console.log('INVENTAIRE',role,JSON.stringify(inventory));
-                  if(role==='parent'){
-                    const audit=await page.evaluate(()=>{
-                      const es=window.__TIM_DATA.exercises.filter(e=>e.timEntBatch===true&&!e.questionBank);
-                      const groups=new Map();
-                      const kind=e=>e.kind||e.category||'autre';
-                      const normalize=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
-                      for(const e of es)for(const [i,q] of (e.questions||[]).entries()){
-                        const p=normalize(q.q);if(!groups.has(p))groups.set(p,[]);
-                        groups.get(p).push({id:e.id,index:i,kind:kind(e),subject:q.subject||e.subject,completed:(window.__CLOUD_ATTEMPTS||[]).some(a=>a.id===e.id)});
-                      }
-                      const doubles=[...groups].filter(([,v])=>v.length>1);
-                      return {all:es.reduce((n,e)=>n+(e.questions||[]).length,0),groups:groups.size,doubles,attemptsKnown:Array.isArray(window.__CLOUD_ATTEMPTS)};
-                    });
-                    const details=audit.doubles.map(([p,v])=>({h:hash(p),n:v.length,types:v.map(x=>x.kind),subjects:[...new Set(v.map(x=>x.subject))],exerciseHashes:v.map(x=>hash(x.id)),indexes:v.map(x=>x.index)}));
-                    console.log('DOUBLONS',JSON.stringify({all:audit.all,unique:audit.groups,repetitions:audit.all-audit.groups,groups:details.length,details}));
-                    // Rapport temporaire : uniquement les questions concernées, chiffrées
-                    // avec une clé publique éphémère. Aucun résultat ni identifiant de compte.
-                    const unknown=['9069037e89332d3c','3c5ec89718150c8d','479b9e799b6cb645','1d763634ac9c8aaa','ec7697281d620233','aff004cbdf2a06db','7e88cbc5e79ca1e9','f5743287f8f9d395','a0ec2c2fe4518948'];
-                    const refs=audit.doubles.filter(([p])=>unknown.includes(hash(p))).flatMap(([p,v])=>v.map(x=>({id:x.id,index:x.index})));
-                    const sample=await page.evaluate(refs=>{
-                      const es=window.__TIM_DATA.exercises;
-                      return refs.map(r=>{const e=es.find(x=>x.id===r.id);return {id:r.id,index:r.index,title:e.title,kind:e.kind,subject:e.subject,lesson:e.lesson,question:e.questions[r.index]};});
-                    },refs);
-                    const crypto=require('node:crypto'),zlib=require('node:zlib');
-                    const k=crypto.randomBytes(32),iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',k,iv);
-                    const ct=Buffer.concat([cipher.update(zlib.gzipSync(Buffer.from(JSON.stringify(sample)))),cipher.final()]);
-                    const wrapped=crypto.publicEncrypt({key:"-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1NLFCAmGILOzLtgYHd51\nvdMoVJV1qJcuLxGeW5ZCAVJgdpv1xsiJArRRqziqb0tkp3HP7tasomV9Eourv+Fb\nTaP875EiD5+7fGF/VFagVWcLBMdgJnMqZqyMks4KG4nsPbzyJXj7ox0Uk6n26Eoj\n5vYeFoYkJcbx/egYD1b3iVvk/6m+F6OMVm2UeFjzenXD+ujcQpGUBGZSAitG6fES\n7wBLLZardAeJxAcueLOAI+keSuNLqolclsYX4JZZXh6FnCvI2RrcD6Lzb9b9POjn\nzgpZxEGISvTPy2wFKVxrNInTorI56wt3C4n8lp6ykc8+sAFK3KypNSyqSGirOsAN\nbwIDAQAB\n-----END PUBLIC KEY-----",padding:crypto.constants.RSA_PKCS1_OAEP_PADDING,oaepHash:'sha256'},k);
-                    const envelope=JSON.stringify({key:wrapped.toString('base64'),iv:iv.toString('base64'),tag:cipher.getAuthTag().toString('base64'),data:ct.toString('base64')});
-                    console.log('SOURCES_CHIFFREES',envelope);
-
-                  }
+                  const variety=await page.evaluate(async role=>{
+                    const c=window.__TIM_DATA,active=c.exercises.filter(e=>typeof window.visibleEntExercise!=='function'||window.visibleEntExercise(e));
+                    const raw=c.exercises.filter(e=>e.timEntBatch===true&&!e.questionBank);
+                    const live=active.filter(e=>e.timEntBatch===true&&!e.questionBank);
+                    const norm=q=>String(q.q||'').trim().toLowerCase().replace(/\s+/g,' ');
+                    const counts=new Map();
+                    for(const e of live)for(const q of e.questions||[]){const k=norm(q);if(!counts.has(k))counts.set(k,[]);counts.get(k).push(e.kind);}
+                    const dup=[...counts.values()].filter(v=>v.length>1);
+                    const variation=live.filter(e=>e.id.startsWith('VQ_')&&e.replacesId);
+                    const originals=new Set(variation.map(e=>e.replacesId));
+                    const check={catalogue:raw.length,actifs:live.length,variantes:variation.length,originauxEncoreVisibles:live.filter(e=>originals.has(e.id)).length,questions:live.reduce((n,e)=>n+(e.questions||[]).length,0),repetitions:dup.reduce((n,x)=>n+x.length-1,0),repetitionsNotees:dup.reduce((n,x)=>n+x.length-1-Math.max(0,x.filter(k=>k==='training').length-1),0),series10:0,questionsAffichees:0,seriesAvecSaisie:0,correctionsCatalogue:0,refusDoublonImport:null};
+                    for(const e of variation){
+                      window.openExercise(e.id,{skipOpening:true});await new Promise(r=>setTimeout(r,60));
+                      const root=document.querySelector('#exercise-detail'),questions=root?.querySelectorAll('.q').length||0;
+                      if(questions===10)check.series10++;check.questionsAffichees+=questions;
+                      if([...(root?.querySelectorAll('input,textarea,select')||[])].some(n=>!n.disabled&&n.getClientRects().length))check.seriesAvecSaisie++;
+                      check.correctionsCatalogue+=(e.questions||[]).filter(q=>Object.hasOwn(q,'right')&&q.why?.length>=30).length;
+                    }
+                    if(role==='parent'&&variation.length){
+                      const trial={...variation[0],id:'AUDIT_DUPLICATE_NO_WRITE'};
+                      delete trial.replacesId;
+                      try{window.TIM_ENT_BATCH.checkPack({lessons:[],exercises:[trial]},{schema:'tim-ent-batch-v1',sources:[],documents:[],homework:[]},c);check.refusDoublonImport=false;}
+                      catch(e){check.refusDoublonImport=String(e.message).includes('Nouvelle évaluation avec un énoncé déjà utilisé');}
+                    }
+                    return check;
+                  },role);
+                  console.log('VARIETE',role,JSON.stringify(variety));
+                  if(variety.variantes!==12||variety.originauxEncoreVisibles||variety.series10!==12||(role==='invite'&&(variety.seriesAvecSaisie||variety.correctionsCatalogue))||(role==='tim'&&variety.seriesAvecSaisie!==12)||(role==='parent'&&variety.refusDoublonImport!==true))process.exitCode=1;
                   stage='calendrier';
                   const calendar=await page.evaluate(()=>{const b=document.querySelector('[data-nav="prochaines"]');if(!b)throw Error('onglet absent');b.click();const root=document.querySelector('#prochaines');return {cards:root?.querySelectorAll('.future-card').length||0,guestProgress:root?.querySelectorAll('.future-progress').length||0,guestBonusLabels:[...(root?.querySelectorAll('.future-actions button')||[])].filter(x=>/Consulter le bonus/.test(x.textContent)).length,guestWriteLabels:[...(root?.querySelectorAll('.future-actions button')||[])].filter(x=>/Faire le bonus|Voir la correction/.test(x.textContent)).length};});
                   console.log('CALENDRIER',role,JSON.stringify({missions:data.calendar.length,...calendar}));
@@ -190,7 +187,7 @@ jobs:
                     }
                     const original=window.__TIM_BRIDGE?.attachments;
                     if(original)window.__TIM_BRIDGE.attachments={...original,list:async()=>[],read:async()=>{throw Error('lecture locale audit');}};
-                    const count={groupes:selected.size,ouverts:0,quatreOnglets:0,ent:0,bis:0,aide:0,exercices:0,libresDisponibles:0,lexiqueVisible:0,dictionnairesAvecTermes:0,complementsAvecTermes:0,revisionsAvecQuestions:0,revisionsQuestions:0,seriesDix:0,seriesRenouvelables:0,methodesAvecExemple:0,revisionGenerale:0,revisionChapitre:0,revisionCiblee:0,correctionsLibres:0,correctionsVisiteur:0,saisieVisiteur:0,debordements:0,erreurs:0};
+                    const count={groupes:selected.size,ouverts:0,quatreOnglets:0,ent:0,bis:0,aide:0,exercices:0,libresDisponibles:0,lexiqueVisible:0,dictionnairesAvecTermes:0,complementsAvecTermes:0,revisionsAvecQuestions:0,revisionsQuestions:0,seriesDix:0,seriesRenouvelables:0,methodesAvecExemple:0,revisionGenerale:0,revisionChapitre:0,revisionCiblee:0,correctionsLibres:0,correctionsVisiteur:0,saisieVisiteur:0,rappelsEspaces:0,debordements:0,erreurs:0};
                     const subjects={};
                     const active=()=>document.querySelector('.page.active');
                     const over=()=>document.documentElement.scrollWidth>innerWidth+3;
@@ -223,6 +220,7 @@ jobs:
                           tabs[3]?.click();const free=[...(content()?.querySelectorAll('button')||[])].find(b=>/Entraînement libre/.test(b.textContent));free?.click();await next();
                           const practice=content()?.querySelector('.tim-study-practice');
                           if(content()?.querySelector('.tim-writing-workshop')||practice?.querySelector('.tim-study-question'))count.libresDisponibles++;
+                          if(practice?.querySelector('.tim-study-memory'))count.rappelsEspaces++;
                           if(practice?.querySelector('.tim-study-question')){
                             count.revisionsAvecQuestions++;
                             const questions=()=>[...practice.querySelectorAll('.tim-study-question h4')].map(e=>e.textContent.replace(/^\d+\.\s*/,'').trim());
@@ -312,7 +310,7 @@ jobs:
                     if(projection?.complete!==true)process.exitCode=1;
                   }
                   results[role]={lessons:data.lessons,exercises:data.exercises,homework:data.homework,calendar:data.calendar,fingerprints,dictionaryFingerprint};
-                  if(nav.count.erreurs||nav.count.lexiqueVisible!==nav.count.groupes||nav.count.dictionnairesAvecTermes!==nav.count.groupes||nav.count.methodesAvecExemple!==nav.count.groupes||nav.count.seriesDix!==nav.count.groupes||nav.count.seriesRenouvelables!==nav.count.groupes||nav.count.correctionsVisiteur||nav.count.saisieVisiteur||nav.bank.questions!==180||nav.bank.distinctes!==180||nav.bank.sansCorrigePublic!==180||nav.correctionTest.fichierPrive!==404||(role==='invite'?nav.correctionTest.refusInvite!==403:nav.correctionTest.corrigesRecus!==10)||(role!=='invite'&&(!nav.correctionTest.reponseJusteVisible||!nav.correctionTest.explicationVisible||!nav.correctionTest.methodeFrancaise||nav.count.correctionsLibres!==nav.count.groupes*10))||nav.dict.matieres<8||nav.dict.motsAffiches!==inventory.dict.mots||nav.dict.verbesAffiches!==inventory.dict.verbes||!svt.visible||svt.catalogue<20)process.exitCode=1;
+                  if(nav.count.rappelsEspaces!==nav.count.groupes||nav.count.erreurs||nav.count.lexiqueVisible!==nav.count.groupes||nav.count.dictionnairesAvecTermes!==nav.count.groupes||nav.count.methodesAvecExemple!==nav.count.groupes||nav.count.seriesDix!==nav.count.groupes||nav.count.seriesRenouvelables!==nav.count.groupes||nav.count.correctionsVisiteur||nav.count.saisieVisiteur||nav.bank.questions!==180||nav.bank.distinctes!==180||nav.bank.sansCorrigePublic!==180||nav.correctionTest.fichierPrive!==404||(role==='invite'?nav.correctionTest.refusInvite!==403:nav.correctionTest.corrigesRecus!==10)||(role!=='invite'&&(!nav.correctionTest.reponseJusteVisible||!nav.correctionTest.explicationVisible||!nav.correctionTest.methodeFrancaise||nav.count.correctionsLibres!==nav.count.groupes*10))||nav.dict.matieres<8||nav.dict.motsAffiches!==inventory.dict.mots||nav.dict.verbesAffiches!==inventory.dict.verbes||!svt.visible||svt.catalogue<20)process.exitCode=1;
                   if(!roleOK||data.fallback||catalog!==200||pdf!=='lecture et empreinte OK'||(role!=='invite'&&auth!==200)||(role==='invite'&&(!guestSafe||!guestQuestionSafe||guestQuestions!==expected.exercises.length)))process.exitCode=1;
                   console.log('AUDIT',role,JSON.stringify({auth,catalog,roleOK,fallback:data.fallback,totalLessons:data.lessons.length,totalExercises:data.exercises.length,found,pdf,guestSafe,guestQuestions,guestQuestionSafe,blocked}));
                 } catch {console.log('AUDIT',role,JSON.stringify({auth,catalog,stage,blocked,error:true}));}
