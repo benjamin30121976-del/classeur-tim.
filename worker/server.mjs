@@ -1577,8 +1577,19 @@ export async function handleRequest(request,env){
     const hidden=new Set(['right','also','why','expected','answer','answers','answerkey','answerkeys','solution','solutions','correction','corrections','explanation','rubric','email','uid','userid','studentid','token','attachment','attachments','downloadurl','correct','iscorrect','correctanswer','correctindex','feedback','accepted','parts','answerparts']);
     const scrub=v=>Array.isArray(v)?v.map(scrub):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>!hidden.has(k.toLowerCase())).map(([k,x])=>[k,scrub(x)])):v;
     const project=c=>scrub({lessons:c.lessons.map(cleanLesson),exercises:c.exercises.map(cleanExercise)});
+    // Même calendrier pédagogique que Parent et Tim, sans exposer les autres
+    // métadonnées, les documents privés, les résultats ni les corrigés d'exercices.
+    const homeworkFields=['entId','id','subject','due','dueDate','dueDateTime','homeworkDue','title','label','content','description','instructions'];
+    const publicHomeworks=list=>Array.isArray(list)?list.filter(h=>h&&typeof h==='object').map(h=>scrub(pick(h,homeworkFields))):[];
+    const m=catalog.content.metadata||{};
+    const calendar={
+      timEntHomework:publicHomeworks(m.timEntHomework),
+      entHomework:publicHomeworks(m.entHomework),
+      spanishEnt:{homework:publicHomeworks(m.spanishEnt?.homework)},
+      mathEnt:{homework:publicHomeworks(m.mathEnt?.homework)}
+    };
     const plan=mixedPlan(new Date());
-    const response=respond({data:{content:{...project(catalog.content),spanishSessions:spanishPublicSessions(catalog.content)},additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission).map(cleanExercise)})}});
+    const response=respond({data:{content:{...project(catalog.content),metadata:calendar,spanishSessions:spanishPublicSessions(catalog.content)},additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission).map(cleanExercise)})}});
     response.headers.set('Cache-Control','no-store');
     return response;
    }
