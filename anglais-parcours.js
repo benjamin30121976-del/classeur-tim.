@@ -93,11 +93,11 @@ function tabbedCourse(course,allBis,pack,preferredBis=null){
    if(tab==='free'){
     add(body,'h3','Entraînements libres — 10 questions par notion');
     add(body,'p','À refaire autant de fois que souhaité, sans note enregistrée ni XP.');
-    if(!allBis.length){add(body,'p','Aucune notion BIS n’est associée à cette séance.');return;}
+    if(!allBis.length){if(window.TIM_STUDY_TOOLS)body.append(window.TIM_STUDY_TOOLS.practice('Anglais',[course]));else add(body,'p','Aucune notion BIS n’est associée à cette séance.');return;}
     const slot=E('div');for(const item of allBis){body.append(button(item.title+' · Entraînement libre',()=>window.TIM_ENGLISH_TRAINING?.mountFree('ENF_L'+item.id.slice(-2)+'_01',slot)));}body.append(slot);return;
    }
   }
-  if(['bis','help','train'].includes(tab)&&!allBis.length){add(body,'p','Aucune leçon BIS distincte n’est associée à cette séance.');return;}
+  if(['bis','help','train'].includes(tab)&&!allBis.length){add(body,'p','Aucune leçon BIS distincte n’est associée à cette séance.');if(tab!=='train'&&window.TIM_STUDY_TOOLS){body.append(window.TIM_STUDY_TOOLS.complement('Anglais',[course]),window.TIM_STUDY_TOOLS.dictionary('Anglais',[course]));}return;}
   if(['bis','help'].includes(tab)&&allBis.length>1){
    const label=E('label','Notion à travailler');const select=E('select');select.style.cssText='display:block;width:100%;margin:7px 0 14px;padding:10px';
    const empty=E('option','Choisir une notion');empty.value='';select.append(empty);
@@ -126,6 +126,7 @@ function tabbedCourse(course,allBis,pack,preferredBis=null){
   }else if(tab==='bis'){
    add(body,'h3','2 · Leçons BIS expliquées');
    bis.forEach(b=>bisContent(body,b));
+   if(window.TIM_STUDY_TOOLS)body.append(window.TIM_STUDY_TOOLS.dictionary('Anglais',[course,...bis]));
   }else if(tab==='help'){
    add(body,'h3','3 · Je n’ai pas compris');
    for(const b of bis){
