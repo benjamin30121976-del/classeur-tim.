@@ -139,8 +139,10 @@ function checkPack(pack,manifest,existing={lessons:[],exercises:[]}){
      !Number.isInteger(d.size)||d.size<1||d.size>limit)
    fail('Document ENT invalide ou dépasse 4 Mo : '+path);
  }
+ const questions=exercises.flatMap(e=>e.questions.map(q=>String(q.q||'').trim().toLowerCase().replace(/\s+/g,' ')));
+ const repetitions=questions.length-new Set(questions).size;
  return {lessons:lessons.length,exercises:exercises.length,homework:homework.length,
-  documents:docs.length,already,remaining:all.filter(x=>!already.includes(x.id)).length};
+  documents:docs.length,already,repetitions,remaining:all.filter(x=>!already.includes(x.id)).length};
 }
 async function sha(bytes){
  const digest=await crypto.subtle.digest('SHA-256',bytes);
@@ -194,7 +196,7 @@ function render(){
    const r=prepared.report;
    status.textContent=r.lessons+' leçons · '+r.exercises+' exercices corrigés · '+
      r.homework+' devoirs · '+r.documents+' originaux vérifiés (SHA-256). '+
-     r.already.length+' contenu(s) déjà présent(s). Aucun import effectué.';
+     r.already.length+' contenu(s) déjà présent(s). Aucun import effectué.'+(r.repetitions?' Attention : '+r.repetitions+' répétition(s) d’énoncés dans ce lot ; à contrôler.':'');
    submit.disabled=false;
   }catch(e){status.textContent='Lot refusé : '+String(e?.message||e);}
  };
@@ -234,7 +236,11 @@ function render(){
       fail('Contrôle d’intégrité après publication impossible : '+d.fileName);
     docsDone++;
    }
-   status.textContent='Import vérifié : '+added+' cours/exercices ajoutés, '+(prepared.report.lessons+prepared.report.exercises-added)+' déjà présents, '+hw+' devoirs ajoutés ou actualisés, '+
+   status.textContent='Vérification en lecture seule des projections Parent, Tim et Invité…';
+   if(!api.auditEntImport)fail('Contrôle automatique non disponible ; les contenus déjà publiés ne sont pas annulés.');
+   const audit=await api.auditEntImport({lessons:prepared.pack.lessons.map(x=>x.id),exercises:prepared.pack.exercises.map(x=>x.id),homework:prepared.manifest.homework.map(x=>String(x.entId))});
+   if(audit.complete!==true)fail('Écart entre les projections du catalogue : '+JSON.stringify(audit.roles));
+   status.textContent='Import vérifié (trois projections du serveur) : '+added+' cours/exercices ajoutés, '+(prepared.report.lessons+prepared.report.exercises-added)+' déjà présents, '+hw+' devoirs ajoutés ou actualisés, '+
     docsDone+' documents ajoutés, '+skipped+' documents déjà présents. Recharge le classeur pour voir les nouveautés.';
    panel.dataset.importComplete='1';
   }catch(e){
