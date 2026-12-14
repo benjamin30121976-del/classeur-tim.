@@ -169,6 +169,30 @@ async function submitExercise(db,uid,payload){
   if(replacement?.id===revisionId&&replacement.timEntBatch===true&&replacement.replacesId===id&&replacement.kind===exercise.kind&&replacement.subject===exercise.subject)
    throw new ApiFault(409,'exercise-replaced');
  }
+ // Versions de variété pédagogique : une seule tentative pour la famille
+ // original / variante. La transaction lit le nouveau document avant de
+ // valider l'original et les anciennes copies avant de valider la variante.
+ const variationKinds=new Set(['homework-bonus','bonus-day']);
+ const unpackVariation=stored=>{if(typeof stored?.payloadJson==='string'){try{return JSON.parse(stored.payloadJson);}catch{throw new ApiFault(409,'exercise-invalid');}}return stored;};
+ let varietyPrior=null;
+ if(exercise.timEntBatch===true&&variationKinds.has(exercise.kind)){
+  if(id.startsWith('VQ_')){
+   varietyPrior=id.slice(3);
+   if(!validId(varietyPrior)||exercise.replacesId!==varietyPrior)throw new ApiFault(409,'exercise-invalid');
+   const original=unpackVariation(await db.get('exercises/'+varietyPrior,transaction));
+   if(original?.id!==varietyPrior||original.timEntBatch!==true||original.kind!==exercise.kind||
+      original.subject!==exercise.subject||original.lesson!==exercise.lesson||original.replacesId)
+    throw new ApiFault(409,'exercise-invalid');
+  }else if(validId('VQ_'+id)){
+   const variant=unpackVariation(await db.get('exercises/VQ_'+id,transaction));
+   if(variant?.id==='VQ_'+id&&variant.replacesId===id&&variant.timEntBatch===true&&variant.kind===exercise.kind&&variant.subject===exercise.subject&&variant.lesson===exercise.lesson)
+    throw new ApiFault(409,'exercise-replaced');
+  }
+ }
+ if(varietyPrior){
+  const [attempt,copy]=await Promise.all([db.get('attempts/'+varietyPrior,transaction),db.get('privateAttempts/'+varietyPrior,transaction)]);
+  if(attempt||copy)throw new ApiFault(409,'already-exists');
+ }
  const alternateSundayId=id==='SUNDAY_BILAN_20261115'?'SUNDAY_20261115':id==='SUNDAY_20261115'?'SUNDAY_BILAN_20261115':null;
  const [publicRecord,privateRecord,xpRecord,alternateSundayRecord,priorEntRecord,priorEntPrivate]=await Promise.all([
   db.get('attempts/'+id,transaction),db.get('privateAttempts/'+id,transaction),db.get('xpState/tim',transaction),
