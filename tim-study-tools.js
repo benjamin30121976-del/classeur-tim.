@@ -72,9 +72,10 @@ function practice(subject,lessons){
  const c=context(subject,lessons);
  box.dataset.scope=c.scope;
  const unique=new Map();
- for(const t of c.topics)for(const [question,answer,why] of t.questions||[]){
-  const k=normalize(question).replace(/\s+/g,' ').trim();
-  if(question&&answer&&why&&!unique.has(k))unique.set(k,{question,answer,why,topic:t.title});
+ const bank=window.TIM_STUDY_TOPICS||[];
+ for(const t of c.topics)for(const [index,row] of (t.questions||[]).entries()){
+  const question=row[0],k=normalize(question).replace(/\s+/g,' ').trim();
+  if(question&&!unique.has(k))unique.set(k,{question,topic:t.title,ref:{topic:bank.indexOf(t),index}});
  }
  const rows=[...unique.values()];
  box.append(E('h3','Entraînement libre — comprendre et appliquer'),E('p',scopeNote(c),'small'),
@@ -84,12 +85,35 @@ function practice(subject,lessons){
  const render=()=>{
   pool.replaceChildren();const tasks=Array.from({length:10},(_,i)=>rows[(cursor+i)%rows.length]);cursor=(cursor+10)%rows.length;
   pool.append(E('p','10 questions · '+rows.length+' disponibles dans cette sélection.','small'));
+  let correctionPromise=null;
+  const getCorrections=()=>{
+   if(!correctionPromise){
+    const api=window.__TIM_BRIDGE?.studyPracticeCorrections;
+    if(typeof api!=='function')return Promise.reject(Error('Service indisponible.'));
+    correctionPromise=api(tasks.map(x=>x.ref)).then(result=>{
+     if(!Array.isArray(result?.corrections)||result.corrections.length!==10)throw Error('Corrigés incomplets.');
+     return result.corrections;
+    }).catch(error=>{correctionPromise=null;throw error;});
+   }
+   return correctionPromise;
+  };
   tasks.forEach((r,i)=>{
    const section=E('section',undefined,'tim-study-question');section.style.cssText='padding:12px 0;border-top:1px solid currentColor';
    section.append(E('p',r.topic,'small'),E('h4',(i+1)+'. '+r.question));
    if(!window.__TIM_GUEST){
     const field=E('textarea',undefined,'answer');field.rows=2;field.setAttribute('aria-label','Réponse libre '+(i+1));
-    const details=E('details');details.append(E('summary','Comparer avec le corrigé'),E('strong','Réponse : '+r.answer),E('p','Explication : '+r.why),E('p','Compare ton raisonnement, pas seulement la formulation.','small'));
+    const details=E('details'),answer=E('div',undefined,'tim-study-correction');
+    details.append(E('summary','Comparer avec le corrigé'),answer);
+    details.addEventListener('toggle',async()=>{
+     if(!details.open||answer.dataset.loaded==='1')return;
+     answer.textContent='Chargement du corrigé…';
+     try{
+      const data=(await getCorrections()).find(x=>x.topic===r.ref.topic&&x.index===r.ref.index);
+      if(!data?.answer||!data?.why)throw Error('Corrigé introuvable.');
+      answer.replaceChildren(E('strong','Réponse : '+data.answer),E('p','Explication : '+data.why),E('p','Compare ton raisonnement, pas seulement la formulation.','small'));
+      answer.dataset.loaded='1';
+     }catch{answer.textContent='Corrigé momentanément indisponible. Ferme et rouvre ce panneau pour réessayer.';}
+    });
     section.append(field,details);
    }
    pool.append(section);
