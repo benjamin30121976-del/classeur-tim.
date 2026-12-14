@@ -60,6 +60,7 @@ function packAssignments(data){
 function bonuses(data){
  return (Array.isArray(data?.exercises)?data.exercises:[])
   .filter(ex=>ex?.homeworkBonus===true&&Array.isArray(ex.questions)&&ex.questions.length>=10)
+  .filter(ex=>typeof window.visibleEntExercise!=='function'||window.visibleEntExercise(ex))
   .filter(ex=>iso.test(String(ex.homeworkDue||'')))
   .sort((a,b)=>String(a.homeworkDue).localeCompare(String(b.homeworkDue)));
 }
