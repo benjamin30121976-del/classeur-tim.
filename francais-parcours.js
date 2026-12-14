@@ -106,7 +106,7 @@ function courseTabs(course,chapterBis,pack){
    }
    pane.append(sub);
    if(name==='exercises')return;
-   if(name==='free'){add(pane,'p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche. Les évaluations conservent leurs règles.');return;}
+   if(name==='free'){if(window.TIM_STUDY_TOOLS)pane.append(window.TIM_STUDY_TOOLS.practice('Français',[course,...chapterBis]));else add(pane,'p','Module de révision indisponible.');return;}
   }
   if(name==='ent'){
    add(pane,'h3','1 · Leçon ENT — '+(course.teacher==='SIMIEZ'?'M. Simiez':'M. Lunel'));
@@ -117,6 +117,7 @@ function courseTabs(course,chapterBis,pack){
    if(pack.attachments.some(x=>x.target===course.id))await window.TIM_FR_DOCUMENTS?.render(course.id,docs);
   }else if(name==='bis'){
    add(pane,'h3','2 · Leçon BIS — explication simplifiée');showBis(pane,chapterBis);
+   if(window.TIM_STUDY_TOOLS){if(!chapterBis.length)pane.append(window.TIM_STUDY_TOOLS.complement('Français',[course]));pane.append(window.TIM_STUDY_TOOLS.dictionary('Français',[course,...chapterBis]));}
   }else if(name==='help'){
    add(pane,'h3','3 · Je n’ai pas compris');
    for(const b of chapterBis){add(pane,'h4',b.title);b.help.forEach(line=>add(pane,'p','• '+line));}
