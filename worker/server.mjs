@@ -323,7 +323,7 @@ async function readCompleteCourse(db){
     // Un quota épuisé ne se rétablit pas après 200 ms : éviter
     // deux nouvelles requêtes identiques pour chaque collection.
     if(error?.code==='firestore-limit-429'||error?.code==='firestore-quota-exceeded'||
-       attempt===2)return {items:[],available:false};
+       attempt===2)return {items:[],available:false,error};
     await new Promise(resolve=>setTimeout(resolve,200*(attempt+1)));
    }
   }
@@ -333,8 +333,12 @@ async function readCompleteCourse(db){
  ]);
  // Interdire de présenter une base partielle comme l'intégralité des cours.
  // Un quota épuisé ne devient jamais silencieusement « zéro exercice ».
- if(!lessonList.available||!exerciseList.available)
+ if(!lessonList.available||!exerciseList.available){
+  const failures=[lessonList.error,exerciseList.error].filter(Boolean);
+  const known=failures.find(e=>['firestore-limit-429','firestore-quota-exceeded','firestore-service-permission'].includes(e?.code));
+  if(known)throw known;
   throw new ApiFault(503,'student-course-incomplete');
+ }
  const lessons=lessonList.items,exercises=exerciseList.items;
  // Les ajouts du classeur sont stockés avec un payloadJson. Le convertir
  // AVANT de filtrer les corrigés, pour que Tim voie le défi publié sans fuite
@@ -1604,7 +1608,7 @@ function guestCatalogueProjection(catalog){
   const verbs=(Array.isArray(catalog.content.verbs)?catalog.content.verbs:[]).filter(v=>typeof v?.verb==='string'&&typeof v?.fr==='string'&&Array.isArray(v.forms)&&v.forms.every(f=>typeof f==='string')).map(v=>({...stringFields(v,['verb','fr']),forms:v.forms.slice(),source:'Cours espagnol'}));
   const persons=(Array.isArray(catalog.content.persons)?catalog.content.persons:[]).filter(x=>typeof x==='string');
   const plan=mixedPlan(new Date());
-  return {content:{...project(catalog.content),metadata:calendar,vocab,verbs,persons,spanishSessions:spanishPublicSessions(catalog.content)},additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission).map(cleanExercise)})};
+  return {catalogueStale:catalog.catalogueStale===true,content:{...project(catalog.content),metadata:calendar,vocab,verbs,persons,spanishSessions:spanishPublicSessions(catalog.content)},additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission).map(cleanExercise)})};
 }
 async function auditPublishedImport(db,uid,payload){
  permitted(uid,'parent');
