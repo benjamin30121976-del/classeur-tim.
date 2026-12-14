@@ -9,7 +9,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     env:
       P_EMAIL: ${{ secrets.TIM_PARENT_EMAIL }}
       P_PASS: ${{ secrets.TIM_PARENT_PASSWORD }}
@@ -94,6 +94,35 @@ jobs:
                     guestQuestionSafe=checks.every(x=>safe(x.questions));
                     console.log('ECRAN_INVITE',JSON.stringify({series:checks.length,questionsCatalogue:checks.reduce((n,x)=>n+x.count,0),questionsAffichees:checks.reduce((n,x)=>n+x.displayed,0),champsActifs:checks.reduce((n,x)=>n+x.controls,0),boutonsValidation:checks.reduce((n,x)=>n+x.validate,0),seriesConformes:guestQuestions}));
                   }
+                  stage='inventaire pédagogique';
+                  const inventory=await page.evaluate(()=>{
+                    const c=window.__TIM_DATA, rows=c.lessons||[], exercises=c.exercises||[];
+                    const subj=x=>x.subject||'Espagnol', bis=x=>x.kind==='bis'||x.category==='bis'||/^MBIS\\d{2}$/.test(x.id||'');
+                    const validText=v=>typeof v==='string'&&v.trim().length>0;
+                    const glossary=l=>['dictionary','glossary','lexicon','vocab','vocabulary','dictionnaire','lexique'].some(k=>Array.isArray(l[k])&&l[k].length)|| (l.blocks||[]).some(b=>/dictionnaire|lexique|vocabulaire|mots.cl[eé]s|d[eé]finitions/i.test(String(b.h||b.title||'')));
+                    const data={};
+                    const subjectNames=[...new Set(rows.map(subj))].sort();
+                    for(const subject of subjectNames){
+                      const lessons=rows.filter(l=>subj(l)===subject), exs=exercises.filter(e=>subj(e)===subject);
+                      data[subject]={fiches:lessons.length,bis:lessons.filter(bis).length,entBatch:lessons.filter(l=>l.timEntBatch&&l.kind==='ent'&&l.sourceKind!=='homework').length,nonVides:lessons.filter(l=>Array.isArray(l.blocks)&&l.blocks.length>0).length,aide:lessons.filter(l=>validText(l.help?.simple)&&Array.isArray(l.help?.steps)&&l.help.steps.length>0).length,lexiqueDetecte:lessons.filter(glossary).length,series:exs.length,questions:exs.reduce((n,e)=>n+(e.questions||[]).length,0)};
+                    }
+                    const groups=new Map();
+                    for(const l of rows.filter(l=>l.timEntBatch===true&&!l.replacesId&&l.sourceKind!=='homework')){const k=JSON.stringify([subj(l),String(l.entId||l.id)]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(l);}
+                    const grouped=[...groups.values()].map(g=>({g,ent:g.find(l=>l.kind==='ent'),bis:g.find(bis)}));
+                    const questions=exercises.flatMap(e=>(e.questions||[]).map(q=>({q,e})));
+                    const review=questions.filter(({q,e})=>!e.questionBank&&e.timEntBatch===true);
+                    const uniqueQ=new Set(review.map(({q})=>String(q.q||'').trim().toLowerCase().replace(/\\s+/g,' ')));
+                    const quality={questions:questions.length,seriesSansQuestions:exercises.filter(e=>!e.questions?.length).length,seriesTaille:exercises.reduce((a,e)=>(a[(e.questions||[]).length]=(a[(e.questions||[]).length]||0)+1,a),{}),lotEntQuestions:review.length,lotEntEnoncesDistincts:uniqueQ.size,lotEntCorrections:review.filter(({q})=>Object.hasOwn(q,'right')&&validText(q.why)).length,lotEntCorrectionsCourtes:review.filter(({q})=>Object.hasOwn(q,'right')&&String(q.why||'').trim().length<30).length,lotEntLanguesSansTraduction:review.filter(({q,e})=>['Espagnol','Anglais'].includes(q.subject||e.subject)&&!validText(q.fr||q.translationFr)).length};
+                    const groupStats={seances:grouped.length,entEtBis:grouped.filter(x=>x.ent&&x.bis).length,avecAide:grouped.filter(x=>validText(x.bis?.help?.simple)).length,avecLexique:grouped.filter(x=>x.g.some(glossary)).length,avecEntrainement:grouped.filter(x=>exercises.some(e=>x.g.some(l=>l.id===e.lesson)&&e.kind==='training'&&!e.homeworkBonus)).length};
+                    const dict={mots:Array.isArray(c.vocab)?c.vocab.length:0,verbes:Array.isArray(c.verbs)?c.verbs.length:0,matieres:[...document.querySelectorAll('#dico-subjects button.tile strong')].map(e=>e.textContent.trim()),placeholder:!!document.querySelector('#dico-subjects .tool-placeholder')};
+                    const current=window.__TIM_CHALLENGES||{};
+                    const challenges={quotidiens:(current.dailyIds||[]).length,samedi:!!current.weekly,dimanche:!!current.sunday,bonus:exercises.filter(e=>e.kind==='bonus-day').length,bonusDevoir:exercises.filter(e=>e.homeworkBonus===true).length};
+                    const publicFingerprint=rows.map(l=>JSON.stringify([l.id,l.title,l.subject||'',l.chapter||'',(l.blocks||[]).length]));
+                    return {subjects:data,quality,groupStats,dict,challenges,publicFingerprint};
+                  });
+                  const fingerprints=inventory.publicFingerprint.map(hash).sort();
+                  delete inventory.publicFingerprint;
+                  console.log('INVENTAIRE',role,JSON.stringify(inventory));
                   stage='calendrier';
                   const calendar=await page.evaluate(()=>{const b=document.querySelector('[data-nav="prochaines"]');if(!b)throw Error('onglet absent');b.click();const root=document.querySelector('#prochaines');return {cards:root?.querySelectorAll('.future-card').length||0,guestProgress:root?.querySelectorAll('.future-progress').length||0,guestBonusLabels:[...(root?.querySelectorAll('.future-actions button')||[])].filter(x=>/Consulter le bonus/.test(x.textContent)).length,guestWriteLabels:[...(root?.querySelectorAll('.future-actions button')||[])].filter(x=>/Faire le bonus|Voir la correction/.test(x.textContent)).length};});
                   console.log('CALENDRIER',role,JSON.stringify({missions:data.calendar.length,...calendar}));
@@ -114,19 +143,85 @@ jobs:
                       },target);
                     }catch{pdf='lecture échouée';}
                   }
-                  results[role]={lessons:data.lessons,exercises:data.exercises,homework:data.homework,calendar:data.calendar};
+                  stage='navigation locale';
+                  // Les originaux ont déjà été testés en production. Les ouvertures
+                  // suivantes examinent le DOM depuis le catalogue chargé sans lectures
+                  // de pièces jointes répétitives (ni requêtes de validation).
+                  const nav=await page.evaluate(async()=>{
+                    const c=window.__TIM_DATA;
+                    const selected=new Map();
+                    for(const l of c.lessons.filter(l=>l.timEntBatch===true&&!l.replacesId&&l.sourceKind!=='homework')){
+                      const k=JSON.stringify([l.subject||'Espagnol',l.entId||l.id]);
+                      if(!selected.has(k)||l.kind==='ent')selected.set(k,l);
+                    }
+                    const original=window.__TIM_BRIDGE?.attachments;
+                    if(original)window.__TIM_BRIDGE.attachments={...original,list:async()=>[],read:async()=>{throw Error('lecture locale audit');}};
+                    const count={groupes:selected.size,ouverts:0,quatreOnglets:0,ent:0,bis:0,aide:0,exercices:0,libresDisponibles:0,lexiqueVisible:0,debordements:0,erreurs:0};
+                    const subjects={};
+                    const active=()=>document.querySelector('.page.active');
+                    const over=()=>document.documentElement.scrollWidth>innerWidth+3;
+                    const content=()=>document.querySelector('#lesson-detail .tim-ent-unified-panel');
+                    const next=()=>new Promise(r=>setTimeout(r,15));
+                    try{
+                      for(const l of selected.values()){
+                        try{
+                          window.openLesson(l.id);await next();
+                          const root=document.querySelector('#lesson-detail');
+                          const nav=root?.querySelector('.tim-lesson-tabs');
+                          const tabs=[...(nav?.querySelectorAll('button')||[])];
+                          if(active()?.id!=='cours'||!root?.classList.contains('active')){count.erreurs++;continue;}
+                          count.ouverts++;
+                          if(tabs.length===4)count.quatreOnglets++;
+                          const p=content();
+                          if(p&&p.textContent.length>80&&!/Texte ENT non disponible/.test(p.textContent))count.ent++;
+                          tabs[1]?.click();await next();
+                          if(content()&&!/Aucune leçon BIS disponible/.test(content().textContent)&&content().textContent.length>100)count.bis++;
+                          if(/dictionnaire|lexique|vocabulaire|mots.cl[eé]s|d[eé]finitions/i.test(content()?.textContent||''))count.lexiqueVisible++;
+                          tabs[2]?.click();await next();
+                          if(content()&&!/Aucune explication complémentaire/.test(content().textContent)&&content().textContent.length>80)count.aide++;
+                          tabs[3]?.click();await next();
+                          const exercise=[...(content()?.querySelectorAll('button')||[])].find(b=>/Évaluation de la leçon/.test(b.textContent));exercise?.click();await next();
+                          if(content()&&exercise&&!/Aucun entraînement associé/.test(content().textContent))count.exercices++;
+                          tabs[3]?.click();const free=[...(content()?.querySelectorAll('button')||[])].find(b=>/Entraînement libre/.test(b.textContent));free?.click();await next();
+                          if(content()?.querySelector('.tim-writing-workshop'))count.libresDisponibles++;
+                          if(over())count.debordements++;
+                        }catch{count.erreurs++;}
+                      }
+                      const names=[...new Set(c.lessons.map(l=>l.subject||'Espagnol'))];
+                      for(const name of names){try{
+                        document.querySelector('[data-nav="matieres"]')?.click();
+                        const root=document.getElementById('matieres-content');
+                        const buttons=[...(root?.querySelectorAll('button')||[])];
+                        const b=buttons.find(b=>b.textContent.includes(name));
+                        if(!b){subjects[name]='accès non retrouvé';continue;}
+                        b.click();await new Promise(r=>setTimeout(r,150));
+                        subjects[name]=root?.textContent.trim().length>20?'ouvert':'vide';
+                      }catch{subjects[name]='erreur';}}
+                      document.querySelector('[data-nav="dico"]')?.click();
+                      document.querySelector('[data-dico="subjects"]')?.click();
+                      const dict={matieres:[...document.querySelectorAll('#dico-subjects button.tile strong')].length};
+                      document.querySelector('[data-dico="spanish"]')?.click();
+                      document.querySelector('[data-dico="words"]')?.click();
+                      dict.motsAffiches=document.querySelectorAll('#dico-words .gloss-row').length;
+                      document.querySelector('[data-dico="verbs"]')?.click();
+                      dict.verbesAffiches=document.querySelectorAll('#dico-verbs .tile').length;
+                      return {count,subjects,dict};
+                    }finally{if(original)window.__TIM_BRIDGE.attachments=original;}
+                  });
+                  console.log('NAVIGATION',role,JSON.stringify(nav));
+                  results[role]={lessons:data.lessons,exercises:data.exercises,homework:data.homework,calendar:data.calendar,fingerprints};
                   if(!roleOK||data.fallback||catalog!==200||pdf!=='lecture et empreinte OK'||(role!=='invite'&&auth!==200)||(role==='invite'&&(!guestSafe||!guestQuestionSafe||guestQuestions!==expected.exercises.length)))process.exitCode=1;
                   console.log('AUDIT',role,JSON.stringify({auth,catalog,roleOK,fallback:data.fallback,totalLessons:data.lessons.length,totalExercises:data.exercises.length,found,pdf,guestSafe,guestQuestions,guestQuestionSafe,blocked}));
                 } catch {console.log('AUDIT',role,JSON.stringify({auth,catalog,stage,blocked,error:true}));}
                 finally{await ctx.close();}
               }
               for(const role of ['tim','invite'])if(results.parent&&results[role]){
-                const differences={};for(const k of ['lessons','exercises','homework','calendar']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);differences[k]={missing:[...a].filter(x=>!b.has(x)).length,extra:[...b].filter(x=>!a.has(x)).length};}
+                const differences={};for(const k of ['lessons','exercises','homework','calendar','fingerprints']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);differences[k]={missing:[...a].filter(x=>!b.has(x)).length,extra:[...b].filter(x=>!a.has(x)).length};}
                 console.log('PARITE',role,JSON.stringify(differences));
               }
               if(Object.keys(results).length!==3)process.exitCode=1;
               for(const role of Object.keys(results)){for(const k of ['lessons','exercises','homework'])if(expected[k].some(x=>!new Set(results[role][k].map(hash)).has(x)))process.exitCode=1;}
-              for(const role of ['tim','invite'])if(results.parent&&results[role])for(const k of ['lessons','exercises','homework','calendar']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);if(a.size!==b.size||[...a].some(x=>!b.has(x)))process.exitCode=1;}
+              for(const role of ['tim','invite'])if(results.parent&&results[role])for(const k of ['lessons','exercises','homework','calendar','fingerprints']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);if(a.size!==b.size||[...a].some(x=>!b.has(x)))process.exitCode=1;}
             }finally{await browser.close();}
           })().catch(()=>{console.error('Audit interrompu');process.exitCode=1;});
           JS
