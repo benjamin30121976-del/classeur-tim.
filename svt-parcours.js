@@ -114,7 +114,7 @@ function courseTabs(course,bis,pack){
    }
    content.append(sub);
    if(tab==='exercises')return;
-   if(tab==='free'){add(content,'p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche. Les évaluations conservent leurs règles.');return;}
+   if(tab==='free'){if(window.TIM_STUDY_TOOLS)content.append(window.TIM_STUDY_TOOLS.practice('SVT',[course,...bis]));else add(content,'p','Module de révision indisponible.');return;}
   }
   if(tab==='ent'&&course.synthetic){
    add(content,'h3','1 · Repères ENT — aucune séance consacrée exclusivement à cette fiche');
@@ -133,6 +133,7 @@ function courseTabs(course,bis,pack){
   }else if(tab==='bis'){
    add(content,'h3','2 · Leçon BIS — explications simplifiées');
    showBis(content,bis);
+   if(window.TIM_STUDY_TOOLS){if(!bis.length)content.append(window.TIM_STUDY_TOOLS.complement('SVT',[course]));content.append(window.TIM_STUDY_TOOLS.dictionary('SVT',[course,...bis]));}
   }else if(tab==='help'){
    add(content,'h3','3 · Je n’ai pas compris');
    for(const b of bis){
@@ -207,7 +208,7 @@ function render(root,opts={}){
  root.append(docs);
  const progress=E('details',undefined,'panel');progress.append(E('summary','Mes notes, copies et corrections SVT'));
  const slot=E('div');progress.append(slot);progress.addEventListener('toggle',()=>{if(progress.open)window.TIM_SVT_TRAINING?.renderProgress(slot)});
- root.append(progress);
+ if(!window.__TIM_GUEST)root.append(progress);
 }
 window.TIM_SVT_PATH={render};
 })();
