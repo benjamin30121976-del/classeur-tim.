@@ -28,7 +28,7 @@ jobs:
           const hash=x=>createHash('sha256').update(String(x)).digest('hex').slice(0,16);
           const origin='https://classeur-tim-v16.pages.dev';
           const expected={"lessons":["a8befcb2b80a45d1","fd6c3aa09e9485fa","fe6efaf8f6efe0d7","96a98c1819976554","a2c4bfb92c5771cf","32a06ce199accf33","50450d9c7ad46d98","2dde793b5b2f3db3","c8c9fb4b28e40795","2ebe6f36de31840f","0473c6f11a3ecafb","a948deb76cab158d","a3da4b7dbbc86a9a"],"exercises":["a5f9c4a939c79a6d","4e3b73c20616a15e","0691a913b9e9f0d5","973c24fe48cc89ac","5054d2d5240b1b93","3f03abdc00a2130f","fd0dddfc77b4718e","c934845c10f1d07f","96318fc06ec7dff7","fca582e8bc36e2af","b81683ae2846f764"],"homework":["7baea8639bd8dca0","a1e9bbbf7cc63ec9","773d94c61db0de79","403596cafc15bdf1","3c67aeeb67fe5f45"]};
-          const reads=new Set(['guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','getTimCourseContent','getParentCourseContent','getTimReleasedCorrections','getMixedChallengePlan','getSpanishDailyMissions','getParentBonus']);
+          const reads=new Set(['guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','getTimCourseContent','getParentCourseContent','getTimReleasedCorrections','auditPublishedImport','getSvtTrainingTask','getSvtTrainingProgress','getMixedChallengePlan','getSpanishDailyMissions','getParentBonus']);
           const bad=/^(right|also|why|expected|answer|answers|answerkeys?|solution|solutions|correction|corrections|explanation|rubric|correct|iscorrect|correctanswer|correctindex|feedback|accepted|parts|answerparts|email|uid|studentid|token)$/i;
           const safe=x=>!x||typeof x!=='object'||Object.entries(x).every(([k,v])=>!bad.test(k)&&safe(v));
           const roles=[['invite','#guest-enter'],['parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS]];
@@ -118,10 +118,13 @@ jobs:
                     const current=window.__TIM_CHALLENGES||{};
                     const challenges={quotidiens:(current.dailyIds||[]).length,samedi:!!current.weekly,dimanche:!!current.sunday,bonus:exercises.filter(e=>e.kind==='bonus-day').length,bonusDevoir:exercises.filter(e=>e.homeworkBonus===true).length};
                     const publicFingerprint=rows.map(l=>JSON.stringify([l.id,l.title,l.subject||'',l.chapter||'',(l.blocks||[]).length]));
-                    return {subjects:data,quality,groupStats,dict,challenges,publicFingerprint};
+                    const dictionaryFingerprint=[...(c.vocab||[]).map(v=>JSON.stringify([v.es,v.fr,v.cat||''])),...(c.verbs||[]).map(v=>JSON.stringify([v.verb,v.fr,v.forms]))];
+                    const svt={seances:window.TIM_SVT_PACK?.lessons?.length||0,bis:window.TIM_SVT_PACK?.bis?.length||0,catalogue:rows.filter(l=>subj(l)==='SVT').length};
+                    return {subjects:data,quality,groupStats,dict,challenges,publicFingerprint,dictionaryFingerprint,svt};
                   });
                   const fingerprints=inventory.publicFingerprint.map(hash).sort();
-                  delete inventory.publicFingerprint;
+                  const dictionaryFingerprint=inventory.dictionaryFingerprint.map(hash).sort();
+                  delete inventory.publicFingerprint;delete inventory.dictionaryFingerprint;
                   console.log('INVENTAIRE',role,JSON.stringify(inventory));
                   stage='calendrier';
                   const calendar=await page.evaluate(()=>{const b=document.querySelector('[data-nav="prochaines"]');if(!b)throw Error('onglet absent');b.click();const root=document.querySelector('#prochaines');return {cards:root?.querySelectorAll('.future-card').length||0,guestProgress:root?.querySelectorAll('.future-progress').length||0,guestBonusLabels:[...(root?.querySelectorAll('.future-actions button')||[])].filter(x=>/Consulter le bonus/.test(x.textContent)).length,guestWriteLabels:[...(root?.querySelectorAll('.future-actions button')||[])].filter(x=>/Faire le bonus|Voir la correction/.test(x.textContent)).length};});
@@ -156,7 +159,7 @@ jobs:
                     }
                     const original=window.__TIM_BRIDGE?.attachments;
                     if(original)window.__TIM_BRIDGE.attachments={...original,list:async()=>[],read:async()=>{throw Error('lecture locale audit');}};
-                    const count={groupes:selected.size,ouverts:0,quatreOnglets:0,ent:0,bis:0,aide:0,exercices:0,libresDisponibles:0,lexiqueVisible:0,debordements:0,erreurs:0};
+                    const count={groupes:selected.size,ouverts:0,quatreOnglets:0,ent:0,bis:0,aide:0,exercices:0,libresDisponibles:0,lexiqueVisible:0,dictionnairesAvecTermes:0,complementsAvecTermes:0,revisionsAvecQuestions:0,revisionsQuestions:0,correctionsVisiteur:0,saisieVisiteur:0,debordements:0,erreurs:0};
                     const subjects={};
                     const active=()=>document.querySelector('.page.active');
                     const over=()=>document.documentElement.scrollWidth>innerWidth+3;
@@ -176,14 +179,19 @@ jobs:
                           if(p&&p.textContent.length>80&&!/Texte ENT non disponible/.test(p.textContent))count.ent++;
                           tabs[1]?.click();await next();
                           if(content()&&!/Aucune leçon BIS disponible/.test(content().textContent)&&content().textContent.length>100)count.bis++;
-                          if(/dictionnaire|lexique|vocabulaire|mots.cl[eé]s|d[eé]finitions/i.test(content()?.textContent||''))count.lexiqueVisible++;
+                          if(content()?.querySelector('.tim-study-dictionary'))count.lexiqueVisible++;
+                          if(content()?.querySelector('.tim-study-dictionary dt'))count.dictionnairesAvecTermes++;
+                          if(content()?.querySelector('.tim-study-complement li'))count.complementsAvecTermes++;
                           tabs[2]?.click();await next();
                           if(content()&&!/Aucune explication complémentaire/.test(content().textContent)&&content().textContent.length>80)count.aide++;
                           tabs[3]?.click();await next();
                           const exercise=[...(content()?.querySelectorAll('button')||[])].find(b=>/Évaluation de la leçon/.test(b.textContent));exercise?.click();await next();
                           if(content()&&exercise&&!/Aucun entraînement associé/.test(content().textContent))count.exercices++;
                           tabs[3]?.click();const free=[...(content()?.querySelectorAll('button')||[])].find(b=>/Entraînement libre/.test(b.textContent));free?.click();await next();
-                          if(content()?.querySelector('.tim-writing-workshop'))count.libresDisponibles++;
+                          const practice=content()?.querySelector('.tim-study-practice');
+                          if(content()?.querySelector('.tim-writing-workshop')||practice?.querySelector('.tim-study-question'))count.libresDisponibles++;
+                          if(practice?.querySelector('.tim-study-question')){count.revisionsAvecQuestions++;count.revisionsQuestions+=practice.querySelectorAll('.tim-study-question').length;}
+                          if(window.__TIM_GUEST&&practice){count.correctionsVisiteur+=practice.querySelectorAll('.tim-study-question details').length;count.saisieVisiteur+=practice.querySelectorAll('.tim-study-question textarea,.tim-study-question input').length;}
                           if(over())count.debordements++;
                         }catch{count.erreurs++;}
                       }
@@ -199,7 +207,8 @@ jobs:
                       }catch{subjects[name]='erreur';}}
                       document.querySelector('[data-nav="dico"]')?.click();
                       document.querySelector('[data-dico="subjects"]')?.click();
-                      const dict={matieres:[...document.querySelectorAll('#dico-subjects button.tile strong')].length};
+                      const dict={matieres:[...document.querySelectorAll('#dico-subjects button.tile strong')].length+[...document.querySelectorAll('#dico-subjects [data-tim-study-menu] .grid button')].length,dictionnairesOuverts:0};
+                      for(const b of document.querySelectorAll('#dico-subjects [data-tim-study-menu] .grid button')){b.click();if(document.querySelector('#dico-subjects .tim-study-dictionary dt'))dict.dictionnairesOuverts++;}
                       document.querySelector('[data-dico="spanish"]')?.click();
                       document.querySelector('[data-dico="words"]')?.click();
                       dict.motsAffiches=document.querySelectorAll('#dico-words .gloss-row').length;
@@ -209,19 +218,53 @@ jobs:
                     }finally{if(original)window.__TIM_BRIDGE.attachments=original;}
                   });
                   console.log('NAVIGATION',role,JSON.stringify(nav));
-                  results[role]={lessons:data.lessons,exercises:data.exercises,homework:data.homework,calendar:data.calendar,fingerprints};
+                  stage='SVT et audit publication';
+                  const svt=await page.evaluate(async role=>{
+                    const pack=window.TIM_SVT_PACK;
+                    const rows=window.__TIM_DATA.lessons.filter(l=>l.subject==='SVT');
+                    const result={seances:pack?.lessons?.length||0,bis:pack?.bis?.length||0,catalogue:rows.length,questions:0,visible:false,inputs:0,corrections:0};
+                    document.querySelector('[data-nav="matieres"]')?.click();
+                    const b=[...document.querySelectorAll('#matieres-content button')].find(x=>x.querySelector('strong')?.textContent==='SVT');
+                    b?.click();await new Promise(r=>setTimeout(r,150));
+                    const root=document.getElementById('matieres-content');
+                    const session=root?.querySelector('.tim-es-lesson');
+                    result.visible=!!session;
+                    if(session){session.open=true;await new Promise(r=>setTimeout(r,60));
+                      [...session.querySelectorAll('.tim-lesson-tabs button')].find(x=>x.textContent==='Leçon BIS')?.click();
+                      result.lexique=!!session.querySelector('.tim-study-dictionary');
+                    }
+                    if(role==='invite'){
+                      const r=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'guestLessonQuestions',payload:{id:'SVQ_L01_01'}})});
+                      const j=await r.json();result.http=r.status;result.questions=j.data?.task?.questions?.length||0;
+                    }else{
+                      const direct=window.__TIM_BRIDGE?.svtTrainingTask;
+                      if(typeof direct==='function'){const r=await direct('SVQ_L01_01');result.questions=r?.task?.questions?.length||r?.questions?.length||0;}
+                    }
+                    return result;
+                  },role);
+                  console.log('SVT',role,JSON.stringify(svt));
+                  if(role==='parent'){
+                    const projection=await page.evaluate(async expected=>{
+                      const c=window.__TIM_DATA;const roleReport=await window.__TIM_BRIDGE.auditEntImport({lessons:c.lessons.filter(l=>l.timEntBatch===true).map(l=>l.id),exercises:c.exercises.filter(e=>e.timEntBatch===true).map(e=>e.id),homework:(c.metadata?.timEntHomework||[]).map(x=>String(x.entId||x.id))});
+                      return roleReport;
+                    },expected);
+                    console.log('AUDIT_IMPORT',JSON.stringify(projection));
+                    if(projection?.complete!==true)process.exitCode=1;
+                  }
+                  results[role]={lessons:data.lessons,exercises:data.exercises,homework:data.homework,calendar:data.calendar,fingerprints,dictionaryFingerprint};
+                  if(nav.count.erreurs||nav.count.lexiqueVisible!==nav.count.groupes||nav.count.correctionsVisiteur||nav.count.saisieVisiteur||nav.dict.matieres<8||nav.dict.motsAffiches!==inventory.dict.mots||nav.dict.verbesAffiches!==inventory.dict.verbes||!svt.visible||svt.catalogue<20)process.exitCode=1;
                   if(!roleOK||data.fallback||catalog!==200||pdf!=='lecture et empreinte OK'||(role!=='invite'&&auth!==200)||(role==='invite'&&(!guestSafe||!guestQuestionSafe||guestQuestions!==expected.exercises.length)))process.exitCode=1;
                   console.log('AUDIT',role,JSON.stringify({auth,catalog,roleOK,fallback:data.fallback,totalLessons:data.lessons.length,totalExercises:data.exercises.length,found,pdf,guestSafe,guestQuestions,guestQuestionSafe,blocked}));
                 } catch {console.log('AUDIT',role,JSON.stringify({auth,catalog,stage,blocked,error:true}));}
                 finally{await ctx.close();}
               }
               for(const role of ['tim','invite'])if(results.parent&&results[role]){
-                const differences={};for(const k of ['lessons','exercises','homework','calendar','fingerprints']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);differences[k]={missing:[...a].filter(x=>!b.has(x)).length,extra:[...b].filter(x=>!a.has(x)).length};}
+                const differences={};for(const k of ['lessons','exercises','homework','calendar','fingerprints','dictionaryFingerprint']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);differences[k]={missing:[...a].filter(x=>!b.has(x)).length,extra:[...b].filter(x=>!a.has(x)).length};}
                 console.log('PARITE',role,JSON.stringify(differences));
               }
               if(Object.keys(results).length!==3)process.exitCode=1;
               for(const role of Object.keys(results)){for(const k of ['lessons','exercises','homework'])if(expected[k].some(x=>!new Set(results[role][k].map(hash)).has(x)))process.exitCode=1;}
-              for(const role of ['tim','invite'])if(results.parent&&results[role])for(const k of ['lessons','exercises','homework','calendar','fingerprints']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);if(a.size!==b.size||[...a].some(x=>!b.has(x)))process.exitCode=1;}
+              for(const role of ['tim','invite'])if(results.parent&&results[role])for(const k of ['lessons','exercises','homework','calendar','fingerprints','dictionaryFingerprint']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);if(a.size!==b.size||[...a].some(x=>!b.has(x)))process.exitCode=1;}
             }finally{await browser.close();}
           })().catch(()=>{console.error('Audit interrompu');process.exitCode=1;});
           JS
