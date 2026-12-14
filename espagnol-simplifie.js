@@ -234,6 +234,7 @@ function inlineLesson(holder,entId,renderL01,showExercises){
   });
   body.append(vocab);
  }
+ if(window.TIM_STUDY_TOOLS)body.append(window.TIM_STUDY_TOOLS.dictionary('Espagnol',[data]));
  extra.append(body);holder.append(extra);
 
  /* Reprise du menu ENT / BIS / aide / exercices des mathématiques. */
@@ -253,7 +254,7 @@ function inlineLesson(holder,entId,renderL01,showExercises){
    for(const task of freeTasks)free.append(el('p',task[1]));
    free.append(el('p','Consultation sans validation ni corrigé.'));
   }else if(reinforcement?.practice)free.innerHTML=reinforcement.practice(freeRef);
- }else free.append(el('p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche.'));
+ }else if(window.TIM_STUDY_TOOLS)free.append(window.TIM_STUDY_TOOLS.practice('Espagnol',[data]));else free.append(el('p','Module de révision indisponible.'));
  const items=[['Leçon ENT','ent'],['Leçon BIS','bis'],['Je n’ai pas compris','help'],['Entraînement / Exercices','exercises']];
  const subItems=[['Exercices du professeur','school'],['Évaluation de la leçon','evaluation'],['Entraînement libre','free']];
  for(const [label,key] of items)addChoice(label,()=>select(key));
