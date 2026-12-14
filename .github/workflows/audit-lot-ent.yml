@@ -1,0 +1,32 @@
+name: Audit ciblé du lot ENT publié
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [tools/tim-audit-target.json]
+permissions:
+  contents: read
+concurrency:
+  group: tim-audit-production
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      P_EMAIL: ${{ secrets.TIM_PARENT_EMAIL }}
+      P_PASS: ${{ secrets.TIM_PARENT_PASSWORD }}
+      T_EMAIL: ${{ secrets.TIM_STUDENT_EMAIL }}
+      T_PASS: ${{ secrets.TIM_STUDENT_PASSWORD }}
+      NODE_PATH: /tmp/tim-lot-audit/node_modules
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Vérifier le manifeste d'empreintes et ouvrir Chromium
+        run: |
+          test -f tools/tim-audit-target.json
+          npm install --prefix /tmp/tim-lot-audit --no-audit --no-fund playwright
+          /tmp/tim-lot-audit/node_modules/.bin/playwright install --with-deps chromium
+      - name: Contrôler chaque nouveauté sur les trois profils
+        run: node tools/tim-audit-lot.mjs tools/tim-audit-target.json
