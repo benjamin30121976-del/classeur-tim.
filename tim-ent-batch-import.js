@@ -7,6 +7,8 @@ const $=(tag,txt,cls)=>{const el=document.createElement(tag);if(txt!==undefined)
 const ID=/^[A-Za-z][A-Za-z0-9_-]{1,35}$/;
 const SHA=/^[0-9a-f]{64}$/i;
 const DATE=/^20\d\d-\d\d-\d\d$/;
+const validDate=value=>DATE.test(String(value||''))&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+const subjects=new Set(['Espagnol','Mathématiques','Physique-chimie','Anglais','SVT','Histoire-géographie','Français']);
 const TYPES={'pdf':'application/pdf','png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg',
  'webp':'image/webp','gif':'image/gif','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
  'odt':'application/vnd.oasis.opendocument.text','txt':'text/plain'};
@@ -50,16 +52,24 @@ function checkPack(pack,manifest,existing={lessons:[],exercises:[]}){
  const already=[];
  function same(a,b){
   const clean=x=>JSON.stringify(Object.fromEntries(Object.entries(x)
-   .filter(([k])=>!['publishedAt','savedAt','revisionId'].includes(k)).sort(([a],[b])=>a.localeCompare(b))));
+   .filter(([k])=>!['publishedAt','savedAt','revisionId'].includes(k))),(_,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]])):value);
   return clean(a)===clean(b);
  }
  for(const lesson of lessons){
   if(lesson.timEntBatch!==true||!['ent','bis'].includes(lesson.kind)||!str(lesson.entId)||
      !str(lesson.chapter)||!str(lesson.title)||!str(lesson.subject)||!Array.isArray(lesson.blocks)||!lesson.blocks.length||
-     !lesson.help||!str(lesson.help.simple)||!Array.isArray(lesson.help.steps))
+     !lesson.help||!str(lesson.help.simple)||!Array.isArray(lesson.help.steps)||!lesson.help.steps.some(str))
    fail('Leçon ENT/BIS incomplète : '+lesson.id);
-  if(existingLessons.has(lesson.id)){
-   if(!same(existingLessons.get(lesson.id),lesson))fail('Leçon déjà publiée mais différente : '+lesson.id);
+  const current=existingLessons.get(lesson.id);
+  // Les révisions sont affichées sous leur ID canonique. Comparer leur
+  // contenu physique avant d'ignorer un lot déjà publié.
+  const revised=lesson.replacesId&&existingLessons.get(lesson.replacesId);
+  if(current){
+   if(!same(current,lesson))fail('Leçon déjà publiée mais différente : '+lesson.id);
+   already.push(lesson.id);
+  }else if(revised?.revisionId===lesson.id){
+   if(!same({...revised,id:lesson.id,replacesId:lesson.replacesId},lesson))
+    fail('Révision déjà publiée mais différente : '+lesson.id);
    already.push(lesson.id);
   }
  }
@@ -70,14 +80,14 @@ function checkPack(pack,manifest,existing={lessons:[],exercises:[]}){
   if(!['training','homework-bonus','school','daily','weekly','sunday','bonus-day'].includes(ex.kind))fail('Catégorie d’exercice non prise en charge dans ce lot : '+ex.id);
   if(ex.kind==='school'&&
      (ex.category!=='school'||ex.entHomeworkOriginal!==true||ex.homeworkBonus===true||
-      !DATE.test(String(ex.homeworkDue||''))||!Array.isArray(ex.linkedHomework)||!ex.linkedHomework.length||
+      !validDate(ex.homeworkDue)||!Array.isArray(ex.linkedHomework)||!ex.linkedHomework.length||
       !manifest.homework.some(h=>h.due===ex.homeworkDue&&h.subject===ex.subject&&
        ex.linkedHomework.map(String).includes(String(h.entId)))))
    fail('Devoir scolaire : énoncé original et échéance ENT vérifiables obligatoires : '+ex.id);
   if(ex.kind==='training'&&(ex.category!=='training'||ex.homeworkBonus===true))
    fail('Catégorie entraînement invalide : '+ex.id);
   if(['daily','weekly','sunday'].includes(ex.kind)&&
-     (ex.category!=='challenge'||!DATE.test(String(ex.period||''))||
+     (ex.category!=='challenge'||!validDate(ex.period)||
       !Array.isArray(ex.realLessons)||!ex.realLessons.length||
       new Set(ex.questions.map(q=>str(q.subject))).size<2))
    fail('Défi ENT sans date, barème ou leçons sources : '+ex.id);
@@ -89,7 +99,7 @@ function checkPack(pack,manifest,existing={lessons:[],exercises:[]}){
       new Set(ex.questions.map(q=>str(q.subject))).size<2))
    fail('Défi bonus : barème, mélange ou corrigé invalide : '+ex.id);
   if(ex.kind==='homework-bonus'&&
-     (ex.homeworkBonus!==true||ex.category!=='bonus'||!DATE.test(ex.homeworkDue)||!ex.linkedHomework?.length))
+     (ex.homeworkBonus!==true||ex.category!=='bonus'||!validDate(ex.homeworkDue)||!ex.linkedHomework?.length))
    fail('Lien ENT ou échéance du bonus absent : '+ex.id);
   if(!lessons.some(l=>l.id===ex.lesson)&&!existingLessons.has(ex.lesson))
    fail('Leçon de rattachement absente : '+ex.id);
@@ -106,7 +116,9 @@ function checkPack(pack,manifest,existing={lessons:[],exercises:[]}){
  const hIds=homework.map(h=>String(h.entId));
  if(!unique(hIds))fail('Devoir ENT dupliqué.');
  for(const h of homework){
-  if(!str(h.entId)||!DATE.test(String(h.due||''))||!str(h.subject)||!str(h.title))
+  if(!str(h.entId)||!validDate(h.due)||!subjects.has(h.subject)||!str(h.title)||str(h.title).length>200||
+     (h.previousDue!==undefined&&!validDate(h.previousDue))||
+     (h.attachments!==undefined&&!Array.isArray(h.attachments)))
    fail('Devoir ENT sans matière/date/intitulé : '+h.entId);
   if(!exercises.some(e=>e.homeworkBonus===true&&e.homeworkDue===h.due&&
       e.subject===h.subject&&e.linkedHomework.map(String).includes(String(h.entId))) &&
@@ -134,6 +146,8 @@ function checkPack(pack,manifest,existing={lessons:[],exercises:[]}){
   if(!sourceIds.has(String(d.entId))||!ID.test(str(d.targetId))||
      !manifest.sources.some(s=>String(s.entId)===String(d.entId)&&s.targets.includes(d.targetId)))
    fail('Document ENT non relié au cours/devoir d’origine : '+d.entId);
+  if(!all.some(x=>x.id===d.targetId)&&!existingLessons.has(d.targetId))
+   fail('Pièce sans fiche cible : '+d.targetId);
   if(!path.startsWith('pieces_ENT/')||path.includes('..')||path.includes('\\')||
      !TYPES[ext]||d.mime!==TYPES[ext]||!SHA.test(str(d.sha256))||
      !Number.isInteger(d.size)||d.size<1||d.size>limit)
@@ -209,18 +223,21 @@ function render(){
  const submit=$('button','Vérifier puis importer les éléments manquants','plain');
  submit.disabled=true;submit.type='button';
  panel.append(input,submit,status);
- let prepared=null,busy=false;
+ let prepared=null,busy=false,selection=0;
  input.onchange=async()=>{
+  const selected=++selection;
   submit.disabled=true;prepared=null;status.textContent='Contrôle des cours, questions, échéances et fichiers…';
   try{
    const data=window.__TIM_DATA||{lessons:[],exercises:[]};
-   prepared=await prepare(input.files?.[0],data);
+   const next=await prepare(input.files?.[0],data);
+   if(selected!==selection)return;
+   prepared=next;
    const r=prepared.report;
    status.textContent=r.lessons+' leçons · '+r.exercises+' exercices corrigés · '+
      r.homework+' devoirs · '+r.documents+' originaux vérifiés (SHA-256). '+
      r.already.length+' contenu(s) déjà présent(s). Aucun import effectué.'+(r.repetitions?' Attention : '+r.repetitions+' répétition(s) d’énoncés dans ce lot ; à contrôler.':'');
    submit.disabled=false;
-  }catch(e){status.textContent='Lot refusé : '+String(e?.message||e);}
+  }catch(e){if(selected===selection)status.textContent='Lot refusé : '+String(e?.message||e);}
  };
  submit.onclick=async()=>{
   if(busy||!prepared||!window.__TIM_PARENT||window.__TIM_GUEST)return;
