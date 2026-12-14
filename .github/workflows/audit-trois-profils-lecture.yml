@@ -126,6 +126,22 @@ jobs:
                   const dictionaryFingerprint=inventory.dictionaryFingerprint.map(hash).sort();
                   delete inventory.publicFingerprint;delete inventory.dictionaryFingerprint;
                   console.log('INVENTAIRE',role,JSON.stringify(inventory));
+                  if(role==='parent'){
+                    const audit=await page.evaluate(()=>{
+                      const es=window.__TIM_DATA.exercises.filter(e=>e.timEntBatch===true&&!e.questionBank);
+                      const groups=new Map();
+                      const kind=e=>e.kind||e.category||'autre';
+                      const normalize=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
+                      for(const e of es)for(const [i,q] of (e.questions||[]).entries()){
+                        const p=normalize(q.q);if(!groups.has(p))groups.set(p,[]);
+                        groups.get(p).push({id:e.id,index:i,kind:kind(e),subject:q.subject||e.subject,completed:(window.__CLOUD_ATTEMPTS||[]).some(a=>a.id===e.id)});
+                      }
+                      const doubles=[...groups].filter(([,v])=>v.length>1);
+                      return {all:es.reduce((n,e)=>n+(e.questions||[]).length,0),groups:groups.size,doubles,attemptsKnown:Array.isArray(window.__CLOUD_ATTEMPTS)};
+                    });
+                    const details=audit.doubles.map(([p,v])=>({h:hash(p),n:v.length,types:v.map(x=>x.kind),subjects:[...new Set(v.map(x=>x.subject))],exerciseHashes:v.map(x=>hash(x.id)),indexes:v.map(x=>x.index)}));
+                    console.log('DOUBLONS',JSON.stringify({all:audit.all,unique:audit.groups,repetitions:audit.all-audit.groups,groups:details.length,details}));
+                  }
                   stage='calendrier';
                   const calendar=await page.evaluate(()=>{const b=document.querySelector('[data-nav="prochaines"]');if(!b)throw Error('onglet absent');b.click();const root=document.querySelector('#prochaines');return {cards:root?.querySelectorAll('.future-card').length||0,guestProgress:root?.querySelectorAll('.future-progress').length||0,guestBonusLabels:[...(root?.querySelectorAll('.future-actions button')||[])].filter(x=>/Consulter le bonus/.test(x.textContent)).length,guestWriteLabels:[...(root?.querySelectorAll('.future-actions button')||[])].filter(x=>/Faire le bonus|Voir la correction/.test(x.textContent)).length};});
                   console.log('CALENDRIER',role,JSON.stringify({missions:data.calendar.length,...calendar}));
