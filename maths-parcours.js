@@ -214,6 +214,7 @@ function studyNav(id,active){
  const items=[['ent','Leçon ENT'],['bis','Leçon BIS'],['help','Je n’ai pas compris'],['exercises','Entraînement / Exercices']];
  for(const [key,label] of items){const b=document.createElement('button');b.type='button';b.className='spx-button subtle';b.textContent=label;b.setAttribute('aria-pressed',String(active===key));if(active===key){b.style.background='#245ba5';b.style.color='#fff';}b.onclick=()=>openStudy(id,key);nav.append(b);}
  host.after(nav);
+ if(active==='bis'&&window.TIM_STUDY_TOOLS){const target=lesson(id)||{title:studyTitle(id)};nav.after(window.TIM_STUDY_TOOLS.dictionary('Mathématiques',[target]));}
 }
 function openStudy(id,tab='ent',sub='menu',sourceId=null){
  if(!lesson(id)&&!['TIM_FACTORISATION_BIS','TIM_RECIPROQUE_THALES_BIS'].includes(id))return;
