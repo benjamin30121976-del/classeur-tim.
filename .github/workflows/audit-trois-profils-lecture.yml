@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths: [.github/workflows/audit-trois-profils-lecture.yml]
+concurrency:
+  group: tim-audit-production
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -31,7 +34,7 @@ jobs:
           const reads=new Set(['getFirestoreReadDiagnostics','guestCourseCatalog','guestLessonQuestions','guestPdfList','guestPdfRead','getTimCourseContent','getParentCourseContent','getTimReleasedCorrections','auditPublishedImport','getStudyPracticeCorrections','getSvtTrainingTask','getSvtTrainingProgress','getMixedChallengePlan','getSpanishDailyMissions','getParentBonus']);
           const bad=/^(right|also|why|expected|answer|answers|answerkeys?|solution|solutions|correction|corrections|explanation|rubric|correct|iscorrect|correctanswer|correctindex|feedback|accepted|parts|answerparts|email|uid|studentid|token)$/i;
           const safe=x=>!x||typeof x!=='object'||Object.entries(x).every(([k,v])=>!bad.test(k)&&safe(v));
-          const roles=[['invite','#guest-enter'],['parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS]];
+          const roles=[['parent','#parent-enter',process.env.P_EMAIL,process.env.P_PASS],['tim','#tim-enter',process.env.T_EMAIL,process.env.T_PASS],['invite','#guest-enter']];
           (async()=>{
             const browser=await chromium.launch();
             const results={};
@@ -40,7 +43,8 @@ jobs:
                 if(role!=='invite'&&!(email&&pass)){console.log('AUDIT',role,'identifiants de test non configurés');continue;}
                 const ctx=await browser.newContext({viewport:{width:393,height:873},isMobile:true,hasTouch:true,serviceWorkers:'block'});
                 let auth=0,catalog=0,blocked=0,stage='initialisation';
-                let catalogueError=null,diagnostic=null,pdfError=null,probeToken=null;
+                let catalogueError=null,diagnostic=null,pdfError=null,probeToken=null,failCatalogue;
+                const catalogueFailed=new Promise(resolve=>{failCatalogue=resolve;});
                 try {
                   await ctx.route('**/*',async route=>{
                     const req=route.request(),u=new URL(req.url()),m=req.method();
@@ -64,7 +68,7 @@ jobs:
                       if(['getTimCourseContent','getParentCourseContent','guestCourseCatalog'].includes(action)){
                         catalog=r.status();
                         if(role==='parent')probeToken=(await r.request().allHeaders()).authorization||null;
-                        if(!r.ok()){const body=await r.json();catalogueError=/^[a-z0-9-]{1,80}$/.test(body?.error||'')?body.error:'unknown';}
+                        if(!r.ok()){const body=await r.json();catalogueError=/^[a-z0-9-]{1,80}$/.test(body?.error||'')?body.error:'unknown';if(r.status()===503||r.status()===429)failCatalogue(true);}
                       }
                       if(['guestPdfList','guestPdfRead'].includes(action)&&!r.ok()){const body=await r.json().catch(()=>({}));pdfError={http:r.status(),code:/^[a-z0-9-]{1,80}$/.test(body?.error||'')?body.error:'unknown'};}
                     }catch{}
@@ -72,7 +76,8 @@ jobs:
                   stage='ouverture';await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:30000});
                   stage='connexion';await page.locator(button).click({timeout:15000});
                   if(role!=='invite'){await page.locator('#login-email').fill(email);await page.locator('#login-password').fill(pass);await page.locator('#login-button').click();}
-                  stage='catalogue';await page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:65000});
+                  stage='catalogue';
+                  await Promise.race([page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:65000}),catalogueFailed.then(()=>{throw Error('catalogue indisponible');})]);
                   const data=await page.evaluate(()=>{
                     const c=window.__TIM_DATA;
                     return {lessons:c.lessons.map(x=>x.id),exercises:c.exercises.map(x=>x.id),homework:(c.metadata?.timEntHomework||[]).map(x=>x.entId||x.id),calendar:(window.TIM_NEXT_MISSIONS?.collect(c)?.later||[]).map(x=>JSON.stringify([x.id,x.subject,x.due,x.title,x.description,x.bonusCount])),guest:!!window.__TIM_GUEST,parent:!!window.__TIM_PARENT,fallback:!!(window.__TIM_GUEST_CATALOG_INCOMPLETE||window.__TIM_READONLY_FALLBACK),questions:window.__TIM_GUEST?c.exercises.flatMap(e=>e.questions||[]):[]};
@@ -336,6 +341,11 @@ jobs:
                     }catch{}
                   }
                   console.log('AUDIT',role,JSON.stringify({auth,catalog,catalogueError,diagnostic,pdfError,stage,blocked,error:true}));
+                  process.exitCode=1;
+                  if(catalogueError==='firestore-limit-429'||catalogueError==='firestore-quota-exceeded'||diagnostic?.documentHttpStatus===429||diagnostic?.collectionHttpStatus===429){
+                    console.log('AUDIT_ARRET','Quota Firestore indisponible ; profils restants non testés, aucune relance automatique.');
+                    break;
+                  }
                 }
                 finally{await ctx.close();}
               }
