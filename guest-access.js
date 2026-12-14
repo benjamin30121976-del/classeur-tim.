@@ -4,16 +4,18 @@ const go=document.getElementById('guest-enter');
 if(!go)return;
 go.addEventListener('click',async()=>{
  if(window.__TIM_GUEST||document.body.classList.contains('ready'))return;
- let course;
+ let course,stale=false;
  try{
   const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(25000),body:JSON.stringify({action:'guestCourseCatalog'})});
   const {data}=await response.json();
   if(!response.ok||![data?.content?.lessons,data?.content?.exercises,data?.additions?.lessons,data?.additions?.exercises].every(Array.isArray))throw Error('catalogue');
+  stale=data.catalogueStale===true;
   const {assembleCourse,browserCourseOptions}=await import('./course-catalog.mjs?v=catalogue-commun-v3-20261214');
   course=assembleCourse({archive:[],timeline:[],verbs:[],persons:[],vocab:[],skillToRemedy:{},...data.content},data.additions,{...browserCourseOptions(window),mixedPlan:data.mixedChallengePlan});
   if(!course.content.lessons.length)throw Error('catalogue vide');
  }catch(e){document.getElementById('access-status').textContent='Catalogue complet momentanément indisponible. Réessaie dans quelques instants.';return;}
  window.__TIM_GUEST=true;window.__TIM_PARENT=false;
+ window.__TIM_GUEST_CATALOG_INCOMPLETE=stale;
  window.__TIM_CHALLENGES=course.challenges;
  window.__TIM_NEXT_DAILY=course.challenges.dailyIds[0]||null;
  window.__TIM_DATA=course.content;window.__CLOUD_ATTEMPTS=[];
@@ -42,12 +44,23 @@ go.addEventListener('click',async()=>{
  };
  const guestPdf=async(action,payload)=>{
   const response=await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action,payload})});
-  if(!response.ok)throw Error('Document indisponible.');
+  if(!response.ok){
+   const data=await response.json().catch(()=>({}));
+   const code=/^[a-z0-9-]{1,80}$/.test(data?.error||'')?data.error:'document-unavailable';
+   throw Error('Document indisponible ('+response.status+' · '+code+').');
+  }
   return response;
  };
+ // Dédupliquer les requêtes simultanées sans conserver de PDF ni de droits
+ // dans un cache persistant. Une lecture ultérieure revérifie l'autorisation.
+ const pending=new Map();
+ function once(key,loader){
+  if(pending.has(key))return pending.get(key);
+  const p=Promise.resolve().then(loader).finally(()=>pending.delete(key));pending.set(key,p);return p;
+ }
  const attachments={
-  list:async(kind,id)=>(await (await guestPdf('guestPdfList',{kind,id})).json()).data,
-  read:async({id})=>(await guestPdf('guestPdfRead',{id})).blob()
+  list:(kind,id)=>once('list:'+kind+':'+id,async()=>(await (await guestPdf('guestPdfList',{kind,id})).json()).data),
+  read:({id})=>once('read:'+id,async()=>(await guestPdf('guestPdfRead',{id})).blob())
  };
  window.__TIM_BRIDGE={attachments,submit:async()=>{throw Error('Accès invité : aucune validation autorisée.');},refresh:async()=>[],notifyAlert:()=>{}};
  document.getElementById('access').hidden=true;document.body.classList.add('ready','guest-mode');
@@ -55,7 +68,7 @@ go.addEventListener('click',async()=>{
  document.querySelectorAll('[data-nav="parent"]').forEach(b=>b.hidden=true);
  document.getElementById('logout-button').textContent='Quitter la visite';
  document.getElementById('logout-button').onclick=()=>location.reload();
- const script=document.createElement('script');script.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2&es=espagnol-rangement-20261208&pc=physique-rangement-20261208&en=anglais-rangement-20261208&free=anglais-libre-20261208&exmenu=mobile-20261208&study=20261214-v4';script.onerror=()=>{document.body.classList.remove('ready');document.getElementById('access').hidden=false;document.getElementById('access-status').textContent='Impossible de charger la visite.';};
+ const script=document.createElement('script');script.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2&es=espagnol-rangement-20261208&pc=physique-rangement-20261208&en=anglais-rangement-20261208&free=anglais-libre-20261208&exmenu=mobile-20261208&study=20261214-v5';script.onerror=()=>{document.body.classList.remove('ready');document.getElementById('access').hidden=false;document.getElementById('access-status').textContent='Impossible de charger la visite.';};
  script.onload=()=>window.TIM_INTRO_SHOW?.();document.body.append(script);
 });
 })();
