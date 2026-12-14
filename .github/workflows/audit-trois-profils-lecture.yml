@@ -159,7 +159,7 @@ jobs:
                     }
                     const original=window.__TIM_BRIDGE?.attachments;
                     if(original)window.__TIM_BRIDGE.attachments={...original,list:async()=>[],read:async()=>{throw Error('lecture locale audit');}};
-                    const count={groupes:selected.size,ouverts:0,quatreOnglets:0,ent:0,bis:0,aide:0,exercices:0,libresDisponibles:0,lexiqueVisible:0,dictionnairesAvecTermes:0,complementsAvecTermes:0,revisionsAvecQuestions:0,revisionsQuestions:0,correctionsVisiteur:0,saisieVisiteur:0,debordements:0,erreurs:0};
+                    const count={groupes:selected.size,ouverts:0,quatreOnglets:0,ent:0,bis:0,aide:0,exercices:0,libresDisponibles:0,lexiqueVisible:0,dictionnairesAvecTermes:0,complementsAvecTermes:0,revisionsAvecQuestions:0,revisionsQuestions:0,seriesDix:0,seriesRenouvelables:0,methodesAvecExemple:0,revisionGenerale:0,revisionChapitre:0,revisionCiblee:0,correctionsLibres:0,correctionsVisiteur:0,saisieVisiteur:0,debordements:0,erreurs:0};
                     const subjects={};
                     const active=()=>document.querySelector('.page.active');
                     const over=()=>document.documentElement.scrollWidth>innerWidth+3;
@@ -178,19 +178,32 @@ jobs:
                           const p=content();
                           if(p&&p.textContent.length>80&&!/Texte ENT non disponible/.test(p.textContent))count.ent++;
                           tabs[1]?.click();await next();
-                          if(content()&&!/Aucune leçon BIS disponible/.test(content().textContent)&&content().textContent.length>100)count.bis++;
+                          if(content()&&!/Pas de BIS spécifique publiée|Aucune leçon BIS disponible/.test(content().textContent)&&content().textContent.length>100)count.bis++;
                           if(content()?.querySelector('.tim-study-dictionary'))count.lexiqueVisible++;
                           if(content()?.querySelector('.tim-study-dictionary dt'))count.dictionnairesAvecTermes++;
-                          if(content()?.querySelector('.tim-study-complement li'))count.complementsAvecTermes++;
+                          const complement=content()?.querySelector('.tim-study-complement');
+                          if(complement?.querySelector('li'))count.complementsAvecTermes++;
+                          if(complement?.querySelector('ol li')&&complement.textContent.includes('Exemple résolu'))count.methodesAvecExemple++;
                           tabs[2]?.click();await next();
-                          if(content()&&!/Aucune explication complémentaire/.test(content().textContent)&&content().textContent.length>80)count.aide++;
+                          if(content()&&!/Aucune aide propre à cette séance|Aucune explication complémentaire/.test(content().textContent)&&content().textContent.length>80)count.aide++;
                           tabs[3]?.click();await next();
                           const exercise=[...(content()?.querySelectorAll('button')||[])].find(b=>/Évaluation de la leçon/.test(b.textContent));exercise?.click();await next();
                           if(content()&&exercise&&!/Aucun entraînement associé/.test(content().textContent))count.exercices++;
                           tabs[3]?.click();const free=[...(content()?.querySelectorAll('button')||[])].find(b=>/Entraînement libre/.test(b.textContent));free?.click();await next();
                           const practice=content()?.querySelector('.tim-study-practice');
                           if(content()?.querySelector('.tim-writing-workshop')||practice?.querySelector('.tim-study-question'))count.libresDisponibles++;
-                          if(practice?.querySelector('.tim-study-question')){count.revisionsAvecQuestions++;count.revisionsQuestions+=practice.querySelectorAll('.tim-study-question').length;}
+                          if(practice?.querySelector('.tim-study-question')){
+                            count.revisionsAvecQuestions++;
+                            const questions=()=>[...practice.querySelectorAll('.tim-study-question h4')].map(e=>e.textContent.replace(/^\d+\.\s*/,'').trim());
+                            const first=questions();
+                            count.revisionsQuestions+=first.length;
+                            if(first.length===10&&new Set(first).size===10)count.seriesDix++;
+                            if(practice.dataset.scope==='matiere')count.revisionGenerale++;else if(practice.dataset.scope==='chapitre')count.revisionChapitre++;else count.revisionCiblee++;
+                            if(!window.__TIM_GUEST)count.correctionsLibres+=practice.querySelectorAll('.tim-study-question details').length;
+                            practice.querySelector('button')?.click();await next();
+                            const second=questions();
+                            if(second.length===10&&new Set(second).size===10&&second.some(q=>!first.includes(q)))count.seriesRenouvelables++;
+                          }
                           if(window.__TIM_GUEST&&practice){count.correctionsVisiteur+=practice.querySelectorAll('.tim-study-question details').length;count.saisieVisiteur+=practice.querySelectorAll('.tim-study-question textarea,.tim-study-question input').length;}
                           if(over())count.debordements++;
                         }catch{count.erreurs++;}
@@ -214,7 +227,20 @@ jobs:
                       dict.motsAffiches=document.querySelectorAll('#dico-words .gloss-row').length;
                       document.querySelector('[data-dico="verbs"]')?.click();
                       dict.verbesAffiches=document.querySelectorAll('#dico-verbs .tile').length;
-                      return {count,subjects,dict};
+                      const topicBank=window.TIM_STUDY_TOPICS||[];
+                      const allQuestions=topicBank.flatMap(t=>t.questions||[]);
+                      const bank={themes:topicBank.length,questions:allQuestions.length,distinctes:new Set(allQuestions.map(q=>q[0].toLowerCase().trim())).size,avecExplication:allQuestions.filter(q=>q.length===3&&q[1]&&q[2]?.length>=30).length};
+                      const correctionTest={};
+                      if(!window.__TIM_GUEST){
+                        const root=document.createElement('div');
+                        const example={id:'audit-local',subject:'Anglais',kind:'training',questions:[{q:'Correct: Did she wrote the song?',type:'text'}]};
+                        const result={date:new Date().toISOString(),score:1,total:1,correctionStatus:'released',answers:[{question:example.questions[0].q,response:'Did she write the song?',expected:'Did she write the song?',explanation:'After did, use the base form.',correct:true}]};
+                        window.renderFeedback(example,result,root);
+                        correctionTest.reponseJusteVisible=root.textContent.includes('Réponse attendue');
+                        correctionTest.explicationVisible=root.textContent.includes('Explication enregistrée');
+                        correctionTest.methodeFrancaise=root.textContent.includes('Méthode en français');
+                      }
+                      return {count,subjects,dict,bank,correctionTest};
                     }finally{if(original)window.__TIM_BRIDGE.attachments=original;}
                   });
                   console.log('NAVIGATION',role,JSON.stringify(nav));
@@ -252,7 +278,7 @@ jobs:
                     if(projection?.complete!==true)process.exitCode=1;
                   }
                   results[role]={lessons:data.lessons,exercises:data.exercises,homework:data.homework,calendar:data.calendar,fingerprints,dictionaryFingerprint};
-                  if(nav.count.erreurs||nav.count.lexiqueVisible!==nav.count.groupes||nav.count.correctionsVisiteur||nav.count.saisieVisiteur||nav.dict.matieres<8||nav.dict.motsAffiches!==inventory.dict.mots||nav.dict.verbesAffiches!==inventory.dict.verbes||!svt.visible||svt.catalogue<20)process.exitCode=1;
+                  if(nav.count.erreurs||nav.count.lexiqueVisible!==nav.count.groupes||nav.count.dictionnairesAvecTermes!==nav.count.groupes||nav.count.methodesAvecExemple!==nav.count.groupes||nav.count.seriesDix!==nav.count.groupes||nav.count.seriesRenouvelables!==nav.count.groupes||nav.count.correctionsVisiteur||nav.count.saisieVisiteur||nav.bank.questions!==180||nav.bank.distinctes!==180||nav.bank.avecExplication!==180||(role!=='invite'&&(!nav.correctionTest.reponseJusteVisible||!nav.correctionTest.explicationVisible||!nav.correctionTest.methodeFrancaise||nav.count.correctionsLibres!==nav.count.groupes*10))||nav.dict.matieres<8||nav.dict.motsAffiches!==inventory.dict.mots||nav.dict.verbesAffiches!==inventory.dict.verbes||!svt.visible||svt.catalogue<20)process.exitCode=1;
                   if(!roleOK||data.fallback||catalog!==200||pdf!=='lecture et empreinte OK'||(role!=='invite'&&auth!==200)||(role==='invite'&&(!guestSafe||!guestQuestionSafe||guestQuestions!==expected.exercises.length)))process.exitCode=1;
                   console.log('AUDIT',role,JSON.stringify({auth,catalog,roleOK,fallback:data.fallback,totalLessons:data.lessons.length,totalExercises:data.exercises.length,found,pdf,guestSafe,guestQuestions,guestQuestionSafe,blocked}));
                 } catch {console.log('AUDIT',role,JSON.stringify({auth,catalog,stage,blocked,error:true}));}
