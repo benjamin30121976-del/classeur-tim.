@@ -87,7 +87,7 @@ function session(course,bis,pack){
    }
    pane.append(sub);
    if(tab==='exercises')return;
-   if(tab==='free'){add(pane,'p','Aucun module d’entraînement libre distinct n’est actuellement proposé dans cette fiche. Les évaluations conservent leurs règles.');return;}
+   if(tab==='free'){if(window.TIM_STUDY_TOOLS)pane.append(window.TIM_STUDY_TOOLS.practice('Histoire-géographie',[course,...bis]));else add(pane,'p','Module de révision indisponible.');return;}
   }
   if(tab==='ent'){
    add(pane,'h3','1 · Séance ENT du professeur');
@@ -107,6 +107,7 @@ function session(course,bis,pack){
    const area=E('div');pane.append(area);window.TIM_HG_DOCUMENTS?.render(course.id,area);
   }else if(tab==='bis'){
    add(pane,'h3','2 · Leçon BIS — comprendre simplement');bis.forEach(b=>bisContent(pane,b));
+   if(window.TIM_STUDY_TOOLS){if(!bis.length)pane.append(window.TIM_STUDY_TOOLS.complement('Histoire-géographie',[course]));pane.append(window.TIM_STUDY_TOOLS.dictionary('Histoire-géographie',[course,...bis]));}
   }else if(tab==='help'){
    add(pane,'h3','3 · Je n’ai pas compris');
    for(const b of bis){add(pane,'h4',b.title);b.help.forEach((t,i)=>add(pane,'p',(i+1)+'. '+t));}
