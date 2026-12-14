@@ -61,7 +61,7 @@ jobs:
                   stage='catalogue';await page.waitForFunction(()=>document.body.classList.contains('ready')&&typeof window.openLesson==='function'&&window.__TIM_DATA?.lessons?.length,null,{timeout:65000});
                   const data=await page.evaluate(()=>{
                     const c=window.__TIM_DATA;
-                    return {lessons:c.lessons.map(x=>x.id),exercises:c.exercises.map(x=>x.id),homework:(c.metadata?.timEntHomework||[]).map(x=>x.entId||x.id),guest:!!window.__TIM_GUEST,parent:!!window.__TIM_PARENT,fallback:!!(window.__TIM_GUEST_CATALOG_INCOMPLETE||window.__TIM_READONLY_FALLBACK),questions:window.__TIM_GUEST?c.exercises.flatMap(e=>e.questions||[]):[]};
+                    return {lessons:c.lessons.map(x=>x.id),exercises:c.exercises.map(x=>x.id),homework:(c.metadata?.timEntHomework||[]).map(x=>x.entId||x.id),calendar:(window.TIM_NEXT_MISSIONS?.collect(c)?.later||[]).map(x=>JSON.stringify([x.id,x.subject,x.due,x.title,x.description,x.bonusCount])),guest:!!window.__TIM_GUEST,parent:!!window.__TIM_PARENT,fallback:!!(window.__TIM_GUEST_CATALOG_INCOMPLETE||window.__TIM_READONLY_FALLBACK),questions:window.__TIM_GUEST?c.exercises.flatMap(e=>e.questions||[]):[]};
                   });
                   const found={};for(const kind of Object.keys(expected))found[kind]=expected[kind].filter(x=>new Set(data[kind].map(hash)).has(x)).length;
                   const roleOK=data.guest===(role==='invite')&&data.parent===(role==='parent');
@@ -94,6 +94,10 @@ jobs:
                     guestQuestionSafe=checks.every(x=>safe(x.questions));
                     console.log('ECRAN_INVITE',JSON.stringify({series:checks.length,questionsCatalogue:checks.reduce((n,x)=>n+x.count,0),questionsAffichees:checks.reduce((n,x)=>n+x.displayed,0),champsActifs:checks.reduce((n,x)=>n+x.controls,0),boutonsValidation:checks.reduce((n,x)=>n+x.validate,0),seriesConformes:guestQuestions}));
                   }
+                  stage='calendrier';
+                  const calendar=await page.evaluate(()=>{const b=document.querySelector('[data-nav="prochaines"]');if(!b)throw Error('onglet absent');b.click();const root=document.querySelector('#prochaines');return {cards:root?.querySelectorAll('.future-card').length||0,guestProgress:root?.querySelectorAll('.future-progress').length||0,guestBonusLabels:[...(root?.querySelectorAll('.future-actions button')||[])].filter(x=>/Consulter le bonus/.test(x.textContent)).length,guestWriteLabels:[...(root?.querySelectorAll('.future-actions button')||[])].filter(x=>/Faire le bonus|Voir la correction/.test(x.textContent)).length};});
+                  console.log('CALENDRIER',role,JSON.stringify({missions:data.calendar.length,...calendar}));
+                  if(calendar.cards!==data.calendar.length||(role==='invite'&&(calendar.guestProgress||calendar.guestWriteLabels)))process.exitCode=1;
                   stage='PDF';let pdf='non retrouvé';
                   const target=data.lessons.find(x=>hash(x)===expected.lessons[0]);
                   if(target){
@@ -110,18 +114,19 @@ jobs:
                       },target);
                     }catch{pdf='lecture échouée';}
                   }
-                  results[role]={lessons:data.lessons,exercises:data.exercises,homework:data.homework};
+                  results[role]={lessons:data.lessons,exercises:data.exercises,homework:data.homework,calendar:data.calendar};
+                  if(!roleOK||data.fallback||catalog!==200||pdf!=='lecture et empreinte OK'||(role!=='invite'&&auth!==200)||(role==='invite'&&(!guestSafe||!guestQuestionSafe||guestQuestions!==expected.exercises.length)))process.exitCode=1;
                   console.log('AUDIT',role,JSON.stringify({auth,catalog,roleOK,fallback:data.fallback,totalLessons:data.lessons.length,totalExercises:data.exercises.length,found,pdf,guestSafe,guestQuestions,guestQuestionSafe,blocked}));
                 } catch {console.log('AUDIT',role,JSON.stringify({auth,catalog,stage,blocked,error:true}));}
                 finally{await ctx.close();}
               }
               for(const role of ['tim','invite'])if(results.parent&&results[role]){
-                const differences={};for(const k of ['lessons','exercises','homework']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);differences[k]={missing:[...a].filter(x=>!b.has(x)).length,extra:[...b].filter(x=>!a.has(x)).length};}
+                const differences={};for(const k of ['lessons','exercises','homework','calendar']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);differences[k]={missing:[...a].filter(x=>!b.has(x)).length,extra:[...b].filter(x=>!a.has(x)).length};}
                 console.log('PARITE',role,JSON.stringify(differences));
               }
               if(Object.keys(results).length!==3)process.exitCode=1;
-              for(const role of Object.keys(results)){for(const k of ['lessons','exercises'])if(expected[k].some(x=>!new Set(results[role][k].map(hash)).has(x)))process.exitCode=1;}
-              for(const role of ['tim','invite'])if(results.parent&&results[role])for(const k of ['lessons','exercises']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);if(a.size!==b.size||[...a].some(x=>!b.has(x)))process.exitCode=1;}
+              for(const role of Object.keys(results)){for(const k of ['lessons','exercises','homework'])if(expected[k].some(x=>!new Set(results[role][k].map(hash)).has(x)))process.exitCode=1;}
+              for(const role of ['tim','invite'])if(results.parent&&results[role])for(const k of ['lessons','exercises','homework','calendar']){const a=new Set(results.parent[k]),b=new Set(results[role][k]);if(a.size!==b.size||[...a].some(x=>!b.has(x)))process.exitCode=1;}
             }finally{await browser.close();}
           })().catch(()=>{console.error('Audit interrompu');process.exitCode=1;});
           JS
