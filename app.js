@@ -1558,14 +1558,15 @@ function makeAttachmentPanel(targetKind,targetId,options={}){
     }
     row.append(controls,preview);list.append(row);
    }
-  }catch(e){info.textContent='Pièces jointes indisponibles : '+(e.message||e);}
+   return true;
+  }catch(e){info.textContent='Pièces jointes indisponibles : '+(e.message||e);return false;}
  }
  // Ne pas interroger Firestore pour chaque ouverture d'un questionnaire.
  // Les documents des leçons restent intégrés automatiquement ; les documents
  // d'exercice sont chargés à la demande, y compris les documents du professeur.
  if(targetKind==='exercise'&&options.admin!==true){
   panel.hidden=false;info.textContent='Les documents associés sont chargés à la demande.';
-  const load=button('Afficher les documents de cet exercice',async()=>{load.disabled=true;await refresh();load.remove();},'plain');
+  const load=button('Afficher les documents de cet exercice',async()=>{load.disabled=true;if(await refresh())load.remove();else load.disabled=false;},'plain');
   panel.append(load);
  }else refresh();
  return panel;
