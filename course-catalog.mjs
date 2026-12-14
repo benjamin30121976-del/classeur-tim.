@@ -107,8 +107,19 @@ export function assembleCourse(main,additions,options={}){
   if(l?.id&&!lessons.has(l.id))lessons.set(l.id,l);
  return {content:{...content,lessons:[...lessons.values()]},challenges};
 }
+// Le parcours SVT possède son propre format historique : adapter ses fiches
+// au catalogue de recherche, sans recopier les évaluations ni leur notation.
+function svtCatalogue(pack){
+ if(!pack)return {lessons:[]};
+ const lessons=(pack.lessons||[]).map(l=>({...l,subject:'SVT',kind:'ent',summary:l.original||'',
+  blocks:[{kind:'note',h:'Synthèse ENT disponible',body:l.original||'Aucun texte détaillé retrouvé dans cette séance.'}]}));
+ for(const b of pack.bis||[])lessons.push({id:b.id,title:b.title,subject:'SVT',kind:'bis',chapter:b.group,date:b.date,summary:b.rule,
+  blocks:[{kind:'note',h:'À retenir',body:b.rule},{kind:'bullets',h:'Comprendre pas à pas',items:b.steps||[]},{kind:'bullets',h:'Exemples guidés',items:(b.examples||[]).map(x=>Array.isArray(x)?x.join(' — '):String(x))}],
+  help:{simple:b.rule,steps:b.help||[],example:(b.examples||[]).map(x=>Array.isArray(x)?x.join(' — '):String(x)).join(' ; ')}});
+ return {lessons};
+}
 export function browserCourseOptions(target){
  return {bis:target.TIM_MATHS_BIS_PACK?.lessons,applySpanish:target.TIM_APPLY_SPANISH_NOV05,
   spanishExact:target.TIM_SPANISH_ENT_EXACT,spanishEdu:target.TIM_SPANISH_EDU,
-  packs:[target.TIM_PHYSIQUE_PACK,target.TIM_ANGLAIS_PACK]};
+  packs:[target.TIM_PHYSIQUE_PACK,target.TIM_ANGLAIS_PACK,svtCatalogue(target.TIM_SVT_PACK)]};
 }
