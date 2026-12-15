@@ -1,0 +1,89 @@
+{
+  "schema": "tim-lot-audit-v1",
+  "lessons": [
+    {
+      "id": "63282d2bf6411e666e0a26601afa18ed97a69e6de27d3710250a1366472252e9",
+      "revision": null,
+      "content": "89df76504759d80ffde91df247e4db482de579f460405114eb57b68bb82f321d"
+    },
+    {
+      "id": "95fee896d36eda0dbb618c26b69c7a2f4ec850bd13f97d5dc96e6a32318bb2d7",
+      "revision": null,
+      "content": "4d76ffeb2805b5e3656ead6c2164361b0f108176f7bb84b7bde4940afa9a0a9a"
+    },
+    {
+      "id": "1d2f6db14eaab165b60cdd8cf6043a270dc6add34208e190c77a241e58043bfe",
+      "revision": null,
+      "content": "ab55de670b5dd4614c5fe6d9fbe263fc6934e47a57d8268683700c4028e544d2"
+    },
+    {
+      "id": "d3283643f801db020411f77f2c9e80a39255d5aaeb5cc1cff91e3550cdb227d2",
+      "revision": null,
+      "content": "55aa0729a63d7956ec7f7ab43705534831744bdef634dac5adf8a35262a27492"
+    },
+    {
+      "id": "6fef9438a0fc13079cff49e4a0c67cfd04750c2c402aa15aec133f175139337d",
+      "revision": null,
+      "content": "b869eebed487893bdd864f2192fea5783c8dc8ea4dd34f4ca2d0883eca827fb8"
+    },
+    {
+      "id": "e30e3285759d54b24f908f0a0c82e89b66ce440cd39da096a28688be58019247",
+      "revision": null,
+      "content": "6c0bbbe098e0b30a2dc19df010fbe488c1116c1b74a8b949889f776c561c7f35"
+    },
+    {
+      "id": "9220c656a0ae607a117560dd5236f99a75193da163f9cc077a2e87b3f6a306d9",
+      "revision": null,
+      "content": "d4b5e0b3315a4fbdb4173cb81a1d31d5b5c6a25839b5051afe686bbe85df760a"
+    },
+    {
+      "id": "03087b79f38b6f029560202b5fd8078eda841cff772e38649dbafc14cedf5526",
+      "revision": null,
+      "content": "e8b148c363ed0ed8c0c8d84ca37e0c0486206621ba2eb9eb82b89ddb266ef285"
+    },
+    {
+      "id": "5ee66adffc9433aa3399e640cd9bd62eb87ec2731476fb347f51c604c5a97f5b",
+      "revision": null,
+      "content": "08e244441438c9cb107bc8972349092e6de8bd72be30f28084dd7f70268b08fd"
+    }
+  ],
+  "exercises": [
+    {
+      "id": "1aff18b3cf3c15b637f015eab4fcd5427549643345604211f72f732197cd3f95",
+      "content": "0dd84a1c04fe03ce418e650d1a21f29450735e08ea5099ccbcc78e4aebb8974c",
+      "count": 10
+    },
+    {
+      "id": "c49feb1d0cc173ce968d4a8657ea0af0d146a8c00454a637501b32797ed1de4d",
+      "content": "89847fb3a531fbd13a43e6b5c0b62a08d862894af0261ed887933a34cac185e7",
+      "count": 10
+    },
+    {
+      "id": "c9c3d3235e325a7d7e04571b4bf4287569bd04ad84578ead69b8d4744239c4a6",
+      "content": "14c3d1d3eb86704cd7598bdbb2f771379824eb534fc9207bb10343e4bc235108",
+      "count": 10
+    },
+    {
+      "id": "ae63730b978b71feedc80371e0b3a6923116c46c7dc2ab2070c177ad0fc14050",
+      "content": "328e17a9fc6d8fdba5986b8e3ffdf6328e588d72fe736d95bd09b3800375ccf9",
+      "count": 10
+    },
+    {
+      "id": "0ba66739d1bbd151b7b70138b5f2536f7dd1689c9fb9020475741b4f8600d018",
+      "content": "ee92bf26a33c2050d60bd26f05bcbabbb943711f485dab3b1aed8f07bf938d12",
+      "count": 10
+    },
+    {
+      "id": "5207494861804b309165c876ea32b1f9d99af4db7a26148666343819e82bb972",
+      "content": "9ca4e6a90821d4d494c5edda6bda9791d1271176655e9f44f3070ad4663aaf10",
+      "count": 10
+    }
+  ],
+  "homework": [
+    {
+      "id": "31ccc428052e058b421e17ddb52aaf469063115a9191f1657dd24ff6e5f55511",
+      "content": "6065efe6698ab8e8c9d1832112d3bd61618e37ae657368faaf1f74de3da27078"
+    }
+  ],
+  "documents": []
+}
