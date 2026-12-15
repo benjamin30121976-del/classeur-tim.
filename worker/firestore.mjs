@@ -80,7 +80,8 @@ export async function inspectFirestoreRead(accessToken,transport=fetch){
    return result;
   }catch{return {http:0};}
  }
- const document=await status(dbRoot+'/__tim_health__/readonly_probe');
+ // Les noms __.*__ sont réservés par Firestore. Sonder un ID valide, sans créer de document.
+ const document=await status(dbRoot+'/hgTrainingAttempts/tim-health-readonly-probe');
  const collectionStatus=await status(collection);
  return {
   documentHttpStatus:document.http,
