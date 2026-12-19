@@ -1265,22 +1265,21 @@ if(old){
    const report=await window.__TIM_BRIDGE.parentExercisePreview(id,vals);
    // Une navigation avant le retour serveur ne doit pas écraser un autre écran.
    if(!submit.isConnected||window.__TIM_OPEN_EXERCISE_ID!==id)return;
+   // Le résultat reste uniquement en mémoire. Réutiliser le corrigé et
+   // l'animation de Tim, sans appeler les chemins de sauvegarde.
    root.replaceChildren(button('← Retour aux exercices',()=>{root.classList.remove('active');document.getElementById('exercise-index').classList.remove('hide');renderExerciseIndex();scrollTop();},'plain back'),
-    E('h2','',ex.title),E('h3','',report.total>0?'Note de mon essai : '+report.score+'/'+report.total:'Rédaction : à comparer à la réponse modèle'),
-    notice(report.needsReview?'Note des questions corrigibles automatiquement ; la rédaction reste à comparer au modèle. Aucune note de Tim enregistrée.':'Essai Parent terminé · 0 XP · aucune note ni tentative de Tim enregistrée.'));
-   for(const [i,answer] of report.answers.entries()){
-    const q=ex.questions[i],row=E('section','panel feedback');
-    row.append(E('h3','',(i+1)+'. '+(answer.question||q.q)),E('p','','Ma réponse : '+safe(q.type==='mc'?(q.options?.[Number(answer.response)]??answer.response):answer.response)));
-    bonusFigure(row,i);renderImportedQuestionDiagram(row,ex,q);
-    row.append(E('p',answer.correct===true?'correct':answer.correct===false?'wrong':'subtle',answer.correct===true?'Bonne réponse.':answer.correct===false?'Réponse à revoir.':'Rédaction : correction automatique non applicable.'));
-    if(answer.expected!==undefined&&answer.expected!==null)row.append(E('p','correct','Réponse attendue / repères : '+safe(answer.expected)));
-    if(answer.reasoningDetails){row.append(E('p','','Calcul : '+safe(answer.reasoningDetails.calculation)),E('p','','Conclusion : '+safe(answer.reasoningDetails.conclusion)));}
-    else if(answer.reasoning)row.append(E('p','','Démarche : '+safe(answer.reasoning)));
-    if(answer.explanation)row.append(E('p','','Explication : '+answer.explanation));
-    root.append(row);
-   }
+    E('h2','',ex.title));
+   const summary=E('section','panel challenge-result-summary');
+   summary.style.cssText='margin:12px 0;padding:18px;border:2px solid #dfbc61;border-radius:16px;line-height:1.6';
+   summary.append(E('h3','',report.total>0?'Ta note : '+report.score.toLocaleString('fr-FR')+'/'+report.total.toLocaleString('fr-FR'):'Rédaction : à comparer au modèle'),
+    E('p','challenge-result-xp',window.TIM_ANIMATIONS.parentXpLabel(report)),
+    E('p','small','Simulation Parent · 0 XP enregistrés. Aucun résultat de Tim modifié.'));
+   if(report.needsReview)summary.append(E('p','small','Les rédactions ne sont pas notées automatiquement.'));
+   root.append(summary,button('Revoir l’animation de ma note et de mes XP simulés',()=>window.TIM_ANIMATIONS?.playParentResult?.(ex,report),'mission-launch replay-result-animation'));
+   renderFeedback(ex,report,root,{parentPractice:true});
    root.append(button('Recommencer un essai Parent',()=>openExercise(id,{skipOpening:true}),'btn'));
    scrollTop();
+   try{await window.TIM_ANIMATIONS?.playParentResult?.(ex,report);}catch(error){console.warn('Animation Parent indisponible',error);}
   }catch(err){
    if(!submit.isConnected)return;
    submit.disabled=false;submit.textContent='Corriger mon essai Parent (0 XP)';
@@ -1354,7 +1353,7 @@ if(old){
   'Les tentatives de ce devoir sont conservées. La correction demeure cachée jusqu’après la date limite.':
   'Une seule validation pour les entraînements et défis. Les devoirs scolaires sont à 0 XP ; leurs reprises restent possibles avant échéance.'));
  root.append(submit);}
-if(!old && !window.__TIM_PARENT && controls.length>1){
+if(!old && controls.length>1){
   const questionNodes=[...form.querySelectorAll('.q')];
   const submit=root.querySelector('button.btn');
   if(submit){submit.classList.add('quiz-final');}
@@ -1369,7 +1368,7 @@ if(!old && !window.__TIM_PARENT && controls.length>1){
   showStep(0);
  }
 scrollTop();}
-function renderFeedback(ex,t,root){
+function renderFeedback(ex,t,root,{parentPractice=false}={}){
  // La même figure reste consultable après correction et dans l’aperçu Parent.
  const correctedPrompt=(i,text)=>window.TIM_BONUS_FIGURES?.displayPrompt?.(ex,i,text)||text;
  const correctedFigure=(place,i)=>{const fig=ex.timEntBatch===true?timEntQuestionFigure(ex,ex.questions[i]):window.TIM_BONUS_FIGURES?.render?.(ex,i);if(fig)place.append(fig);};
@@ -1393,8 +1392,8 @@ function renderFeedback(ex,t,root){
  if(isChallenge)box.id='challenge-detailed-correction';
  box.append(E('h3','',annulled?'Note rectifiée : '+Number(t.score).toLocaleString('fr-FR')+'/'+Number(t.total).toLocaleString('fr-FR')+' — question 9 annulée':isBonusDay?(perfect?'Aucune erreur à corriger.':'Voir mes erreurs corrigées'):
   perfect?'Toutes les réponses sont correctes — aucune correction nécessaire.':
-  t.needsReview?'Rédaction enregistrée — à revoir':'Correction détaillée : '+Number(t.score).toLocaleString('fr-FR')+'/'+Number(t.total).toLocaleString('fr-FR')));
- box.append(E('p','subtle','Validé le '+new Date(t.date).toLocaleString('fr-FR')+'. Les réponses sont verrouillées sur tous les appareils.'));
+  t.needsReview?(parentPractice?'Rédaction — à comparer au modèle':'Rédaction enregistrée — à revoir'):'Correction détaillée : '+Number(t.score).toLocaleString('fr-FR')+'/'+Number(t.total).toLocaleString('fr-FR')));
+ box.append(E('p','subtle',parentPractice?'Essai Parent — aucune copie enregistrée.':'Validé le '+new Date(t.date).toLocaleString('fr-FR')+'. Les réponses sont verrouillées sur tous les appareils.'));
  // Les corrections autorisées restent consultables, y compris pour les réponses justes.
  const review=E('details','summary-details');
  review.append(E('summary','','Revoir mon exercice — questions et réponses'));
@@ -1483,9 +1482,9 @@ function renderFeedback(ex,t,root){
    review.querySelector('summary').textContent='Relire mon exercice — toutes mes réponses';
    root.append(review);
   }
-  root.append(v7Feedback(ex,t));
- }else root.append(v7Feedback(ex,t),box);
- if(t.answers.some(a=>a.correct===false))root.append(button('Voir mon carnet des difficultés',()=>page('difficultes'),'plain'));
+  root.append(v7Feedback(ex,t,parentPractice));
+ }else root.append(v7Feedback(ex,t,parentPractice),box);
+ if(!parentPractice&&t.answers.some(a=>a.correct===false))root.append(button('Voir mon carnet des difficultés',()=>page('difficultes'),'plain'));
 }
 document.getElementById('exercise-search').addEventListener('input',renderExerciseIndex);
 function renderDifficulties(){const root=clear(document.getElementById('difficulties-content'));if(window.__TIM_GUEST){root.append(notice('Les erreurs et les résultats personnels sont réservés au compte Tim et au Parent.'));return;}const done=attempts().filter(t=>(t.correctionStatus==='released'&&Array.isArray(t.answers)&&t.answers.length>0));const errs=[];for(const t of done){for(const [i,x] of t.answers.entries())if(x.correct===false)errs.push({t,x,i});}let stats=E('div','mini-grid');stats.append(E('div','info-stat',done.length+' exercices'),E('div','info-stat',errs.length+' erreurs'),E('div','info-stat',getRelevantRemedials().length+' aides'));root.append(stats);
@@ -2597,10 +2596,10 @@ function v7Reaction(t){if(t.needsReview)return {key:'review',heading:'Texte enre
  if(t.score===0)return {key:'error',heading:'On reprend autrement',phrase:'Pas de panique. El Lobo a repéré ce qui bloque : regarde les explications et le carnet des difficultés.',sound:'try',voice:'Aïe, ce n’est pas encore ça. On regarde ensemble. Tu vas y arriver.'};
  return {key:'progress',heading:'Bien joué, on progresse !',phrase:'Il reste quelques erreurs. El Lobo t’aide à comprendre, sans recommencer cet exercice.',sound:'try',voice:'Bien joué pour les réponses correctes ! On va comprendre les autres. Vamos !'};}
 function v7NewAttempt(t){v7LastReaction=t.id;window.TIM_SOUND?.play('tap');}
-function v7Feedback(ex,t){
+function v7Feedback(ex,t,parentPractice=false){
  const r=v7Reaction(t),card=E('div','result-reaction');
  card.append(E('span','avatar','🐺'));
- const words=E('div');words.append(E('strong','',r.heading),E('p','',t.needsReview?'Ton texte est enregistré pour une relecture.':(t.score===t.total?'Tout est juste, bien joué !':'Regarde les explications pour comprendre les réponses.')));
+ const words=E('div');words.append(E('strong','',parentPractice&&t.needsReview?'Rédaction à revoir':r.heading),E('p','',t.needsReview?(parentPractice?'Compare ton texte au modèle. Aucune copie enregistrée.':'Ton texte est enregistré pour une relecture.'):(t.score===t.total?'Tout est juste, bien joué !':'Regarde les explications pour comprendre les réponses.')));
  card.append(words);return card;
 }
 function v7RainToggle(){const b=document.getElementById('rain-toggle');if(v7Rain){try{v7Rain.source.stop();}catch(e){}v7Rain=null;b.classList.remove('on');b.textContent='☔';b.title='Activer la pluie douce';v7Toast('Ambiance pluie coupée.');return;}const c=v7Audio();if(!c){v7Toast('Ce navigateur ne permet pas les sons.');return;}const length=Math.floor(c.sampleRate*2);const buff=c.createBuffer(1,length,c.sampleRate);let arr=buff.getChannelData(0);let x=0;for(let i=0;i<length;i++){x=(x*.98)+(Math.random()*2-1)*.02;arr[i]=x*.6;}let source=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain();source.buffer=buff;source.loop=true;filter.type='lowpass';filter.frequency.value=1350;gain.gain.value=.045;source.connect(filter).connect(gain).connect(c.destination);source.start();v7Rain={source,filter,gain};b.classList.add('on');b.textContent='🌧️';b.title='Arrêter la pluie douce';v7Toast('Ambiance pluie activée.');}
