@@ -12,11 +12,11 @@ function render(slot,id,back){
   if(!slot.isConnected)return;
   const questions=Array.isArray(report.items)?report.items:[];
   slot.innerHTML='<h3>Note : '+esc(report.score)+' / 10 · '+esc(Number(report.xp??0).toLocaleString('fr-FR'))+' XP</h3>'+
-   '<p>Exercice terminé. Une seule validation. Les réponses restent consultables.</p>'+ 
+   '<p>'+(window.__TIM_PARENT?'Essai Parent · aucune note ni tentative de Tim enregistrée.':'Exercice terminé. Une seule validation. Les réponses restent consultables.')+'</p>'+ 
    (report.xpPolicyPending?'<p class="spx-training-warning">Le serveur a conservé l’ancien barème pour cette copie. Le nombre de XP affiché est celui réellement enregistré.</p>':'')+
    '<p>'+questions.filter(x=>x.correct).length+' bonnes réponses sur '+questions.length+'.</p>'+
    questions.map((q,i)=>'<section class="spx-training-question math12-correction"><h4>Question '+(i+1)+' — '+(q.correct?'Réussie':'À revoir')+'</h4>'+
-    '<p>'+esc(q.prompt)+'</p><p><strong>Réponse de Tim :</strong> '+esc(q.response)+'</p>'+
+    '<p>'+esc(q.prompt)+'</p><p><strong>'+(window.__TIM_PARENT?'Ma réponse :':'Réponse de Tim :')+'</strong> '+esc(q.response)+'</p>'+
     '<p><strong>Réponse attendue :</strong> '+esc(q.expected)+'</p>'+
     '<p>'+esc(q.explanation||'Revois les rapports de Thalès dans la leçon BIS.')+'</p></section>').join('')+
    '<button class="spx-button" type="button" id="math12-return">Revoir la leçon BIS et le dessin</button>';
@@ -26,11 +26,12 @@ function render(slot,id,back){
    if(fig)(panel.querySelector('p')||panel.querySelector('h4'))?.after(fig);
   });
   slot.querySelector('#math12-return').onclick=back;
+  if(window.__TIM_PARENT){const retry=document.createElement('button');retry.type='button';retry.className='spx-button';retry.textContent='Recommencer un essai Parent';retry.onclick=load;slot.append(retry);}
  };
  const load=async()=>{
   try{
-   const saved=await bridge.mathNov12Progress(id);
-   if(saved?.attempt){result(saved.attempt);return;}
+   const saved=window.__TIM_PARENT?null:await bridge.mathNov12Progress(id);
+   if(saved?.attempt&&!window.__TIM_PARENT){result(saved.attempt);return;}
    if(saved?.completed&&!window.__TIM_PARENT){
     slot.textContent='Exercice déjà validé. La correction n’est pas disponible sur cet appareil ; consulte le compte Parent. Cette tentative ne peut pas être refaite.';
     return;
