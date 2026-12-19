@@ -493,22 +493,29 @@ async function refreshProgress(){
 function mark20(record){const n=Number(record?.total),score=Number(record?.score);return Number.isInteger(score)&&n>0?String(Math.round(20*score/n))+' / 20 ('+score+' / '+n+' bonnes réponses'+(n===2?' · ancien format':'')+')':'Note indisponible';}
 function resultPage(record){
  if(!record)return;
+ const practice=record.practice===true;
  const id=record.lessonId, x=lesson(id);selected=id;group=groupOfId(id);
  const hasCorrection=Array.isArray(record.items)&&record.items.length===record.total&&record.items.every(a=>a&&typeof a.explanation==='string'&&a.explanation.trim());
  const failures=hasCorrection?record.items.filter(a=>!a.correct):[];
  const perfect=hasCorrection&&Number(record.score)===Number(record.total)&&Number(record.total)>0&&failures.length===0;
- draw(header('Résultat : '+cleanTitle(x?.title||id),'Exercice terminé définitivement. La note reste consultable dans le compte Parent.')+
+ draw(header('Résultat : '+cleanTitle(x?.title||id),practice?'Simulation Parent — aucun résultat de Tim modifié.':'Exercice terminé définitivement. La note reste consultable dans le compte Parent.')+
  back('Retour à la leçon')+
- '<section class="spx-panel"><h3>Ma note : '+esc(mark20(record))+'</h3><p>'+esc((record.submittedAt?'Résultat enregistré':'Résultat validé')+' · '+Number(record.xp||0)+' XP · une seule tentative')+'</p>'+ 
+ '<section class="spx-panel"><h3>Ma note : '+esc(mark20(record))+'</h3><p>'+esc(practice?window.TIM_ANIMATIONS.parentXpLabel(record)+' · 0 XP enregistrés':(record.submittedAt?'Résultat enregistré':'Résultat validé')+' · '+Number(record.xp||0)+' XP · une seule tentative')+'</p>'+ 
  (!hasCorrection?'<p>Les explications détaillées sont momentanément indisponibles. Reviens consulter cette note ; tu ne dois pas refaire l’exercice.</p>':'')+
  (hasCorrection?(failures.length?'<p><strong>À revoir :</strong> '+failures.length+' question(s). Retourne à la leçon BIS de cette sous-leçon.</p>':'<p>Toutes les réponses sont correctes. Aucune correction nécessaire.</p>'):'')+'</section>'+ 
  (hasCorrection?'<details class="spx-panel math-exercise-review"><summary>Revoir mon exercice — questions et réponses</summary>'+
   record.items.map((a,i)=>'<p><strong>Question '+(i+1)+' : '+esc(a.prompt)+'</strong></p><p>Ma réponse : '+esc(a.response)+'</p>').join('')+'</details>':'')+
- (hasCorrection&&!perfect?record.items.map((a,i)=>({a,i})).filter(x=>!x.a.correct):[]).map(({a,i})=>'<section class="spx-panel math-correction incorrect"><h3>Question '+(i+1)+' : À revoir</h3><p><strong>'+esc(a.prompt)+'</strong></p><p>Réponse de Tim : '+esc(a.response)+'</p>'+ 
+ (hasCorrection&&!perfect?record.items.map((a,i)=>({a,i})).filter(x=>!x.a.correct):[]).map(({a,i})=>'<section class="spx-panel math-correction incorrect"><h3>Question '+(i+1)+' : À revoir</h3><p><strong>'+esc(a.prompt)+'</strong></p><p>'+(practice?'Ma réponse : ':'Réponse de Tim : ')+esc(a.response)+'</p>'+ 
  (!a.correct?'<p>Réponse attendue : <strong>'+esc(a.expected)+'</strong></p>':'')+
  '<p>'+esc(a.explanation)+'</p>'+(a.entReference?.title?'<p>Document ENT à revoir : '+esc(a.entReference.title)+' · page(s) '+esc((a.entReference.pages||[]).join(', '))+'</p>':'')+'</section>').join('')+
  '<section class="spx-panel"><h3>Revoir la sous-leçon</h3>'+btn('data-math-method',id,'Revoir la méthode étape par étape')+btn('data-math-bis',id,'Lire la leçon BIS complète')+btn('data-math-help',id,'Je n’ai pas compris')+'</section>',()=>openStudy(id,'exercises'));
  wire();
+ if(practice){
+  const panel=root.querySelector('.spx-panel');
+  const replay=document.createElement('button');replay.className='spx-button';replay.textContent='Revoir l’animation de ma note';replay.onclick=()=>window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},record);
+  const retry=document.createElement('button');retry.className='spx-button';retry.textContent='Recommencer un essai Parent';retry.onclick=()=>viewTraining(id);
+  panel?.append(replay,retry);
+ }
 }
 /* Pour les programmes de calcul, présenter l'énoncé en étapes plutôt qu'en une phrase de 160 caractères. */
 function readableMathPrompt(value){
@@ -601,10 +608,8 @@ function insertTrainingFigures(panels,questions,context){
     if(window.__TIM_PARENT){
      const report=await options.preview(testId,answers,task.bankVersion);
      if(!holder.isConnected)return;
-     holder.innerHTML='<h3>Note de mon essai Parent : '+esc(mark20(report))+'</h3><p>0 XP · aucune note ni tentative de Tim enregistrée.</p>'+
-      report.items.map((a,i)=>'<section class="spx-panel"><h4>Question '+(i+1)+' · '+(a.correct?'Réussie':'À revoir')+'</h4><p>'+esc(a.prompt)+'</p><p>Ma réponse : '+esc(a.response)+'</p><p>Réponse attendue : '+esc(a.expected)+'</p><p>'+esc(a.explanation)+'</p></section>').join('')+
-      '<button type="button" class="spx-button" id="math-parent-retry">Recommencer un essai Parent</button>';
-     holder.querySelector('#math-parent-retry').onclick=()=>viewTraining(id);
+     resultPage(report);
+     try{await window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},report);}catch(error){console.warn('Animation Parent indisponible',error);}
      return;
     }
     const record=await options.submit(testId,answers,task.bankVersion);
