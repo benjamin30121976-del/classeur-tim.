@@ -73,23 +73,23 @@ function checkOrigin(req){
  const fetchSite=req.headers.get('Sec-Fetch-Site');
  if(fetchSite==='cross-site')throw new ApiFault(403,'origin-denied');
 }
-async function resolveExercise(db,id){
+async function resolveExercise(db,id,{parentPractice=false}={}){
  if(isMixedMissionId(id)){
   const mission=mixedMission(id);
   if(!mission)throw new ApiFault(404,'mission-not-found');
-  if(!isMissionOpen(mission)&&!(id==='SUNDAY_BILAN_20261115'&&parisDate(new Date())==='2026-11-15'))throw new ApiFault(409,'mission-not-open');
+  if(!parentPractice&&!isMissionOpen(mission)&&!(id==='SUNDAY_BILAN_20261115'&&parisDate(new Date())==='2026-11-15'))throw new ApiFault(409,'mission-not-open');
   return {exercise:{...publicMixedMission(mission),enabled:true},key:null,mixedSource:mission};
  }
  if(isSpanishDailyMissionId(id)){
   const mission=buildSpanishDailyMission(id);
   if(!mission)throw new ApiFault(404,'mission-not-found');
-  if(!isMissionOpen(mission))throw new ApiFault(409,'mission-not-open');
+  if(!parentPractice&&!isMissionOpen(mission))throw new ApiFault(409,'mission-not-open');
   return {exercise:{...sanitize(mission),enabled:true},key:null,spanishSource:mission};
  }
  if(isMissionId(id)){
   const source=await db.get('content/main'),mission=buildMission(id,source,SPANISH_COURSE);
   if(!mission)throw new ApiFault(404,'mission-not-found');
-  if(!isMissionOpen(mission))throw new ApiFault(409,'mission-not-open');
+  if(!parentPractice&&!isMissionOpen(mission))throw new ApiFault(409,'mission-not-open');
   return {exercise:{...sanitize(mission),enabled:true},key:{questions:mission.questions.map(q=>({right:q.right,also:q.also,why:q.why}))}};
  }
  const extra=await db.get('exercises/'+id);
@@ -109,6 +109,29 @@ async function resolveExercise(db,id){
  if(!raw||!Array.isArray(raw.questions))throw new ApiFault(404,'exercise-not-found');
  const key={questions:raw.questions.map(q=>({right:q.right,also:q.also,why:q.why}))};
  return {exercise:{...sanitize(raw),enabled:raw.enabled!==false},key};
+}
+// Essai Parent : mêmes banques et même notation que Tim, sans transaction,
+ // sans copie, sans XP et sans accès à ses tentatives. Les jours de défi ne
+ // limitent que la validation officielle de Tim.
+async function previewParentExercise(db,uid,payload){
+ permitted(uid,'parent');
+ const {id,answers,translationsUsed=[]}=payload||{};
+ if(!validId(id)||!Array.isArray(answers)||!answers.length||answers.length>30||
+    answers.some(x=>!['string','number','boolean'].includes(typeof x)||String(x).length>2000))
+  throw new ApiFault(400,'invalid-exercise');
+ const {exercise,key,spanishSource,mixedSource}=await resolveExercise(db,id,{parentPractice:true});
+ if(exercise.enabled!==true||exercise.kind==='translation-help-log')throw new ApiFault(409,'exercise-closed');
+ if(answers.length!==exercise.questions?.length)throw new ApiFault(400,'invalid-answers');
+ let evaluated;
+ try{
+  if(mixedSource){
+   if(!Array.isArray(translationsUsed)||translationsUsed.length>answers.length||
+      translationsUsed.some((v,i)=>typeof v!=='boolean'||(v&&mixedSource.questions[i]?.subject!=='Espagnol')))
+    throw Error('invalid-translations');
+   evaluated=gradeMixedMission(mixedSource,answers,translationsUsed,{allowIncomplete:true});
+  }else evaluated=spanishSource?gradeSpanishDailyMission(spanishSource,answers):grade(exercise,key,answers);
+ }catch{throw new ApiFault(400,'invalid-answers');}
+ return {...evaluated,id,practice:true,saved:false,submitted:false,xp:0};
 }
 async function submitExercise(db,uid,payload){
  permitted(uid,'tim');
@@ -420,6 +443,17 @@ export async function getMathTrainingTask(db,uid,payload,env){
  try{task=await mathPublicTaskPrivate(env,id,db);}
  catch{throw new ApiFault(503,'math-bank-unavailable');}
  return {task,...state};
+}
+async function previewMathTraining(db,uid,payload,env){
+ permitted(uid,'parent');
+ const id=payload?.id,answers=payload?.answers;
+ if(!mathId(id)||!Array.isArray(answers)||answers.length!==10||
+    answers.some(x=>!Number.isInteger(x)||x<0||x>3))throw new ApiFault(400,'invalid-answers');
+ if(payload?.bankVersion!==MATH_BANK_VERSION)throw new ApiFault(409,'stale-bank');
+ let result;
+ try{result=await gradeMathTaskPrivate(env,id,answers,payload.bankVersion,db);}
+ catch{throw new ApiFault(503,'math-bank-unavailable');}
+ return {...result,id,practice:true,saved:false,submitted:false,xp:0};
 }
 export async function submitMathTraining(db,uid,payload,env){
  permitted(uid,'tim');
@@ -1500,6 +1534,8 @@ async function getStudyPracticeCorrections(_db,uid,payload){
  return {corrections:refs.map(r=>({...r,...STUDY_CORRECTIONS[r.topic][r.index]}))};
 }
 const ACTIONS={
+ previewParentExercise,
+ previewMathTraining,
  getStudyPracticeCorrections,
  gradeEnglishFreePractice,
  familySpanishLegacyTask,
@@ -1649,7 +1685,7 @@ async function auditPublishedImport(db,uid,payload){
 export async function handleRequest(request,env){
  const url=new URL(request.url);
  if(url.pathname==='/api/status'&&request.method==='GET')
-  return respond({available:Boolean(env.FIREBASE_SERVICE_ACCOUNT),platform:'cloudflare-pages',lessonTrainingXpPolicy:'7-5-0-v1',mixedChallengesVersion:'mixed-202611-v1',mixedDailyRollout:'2026-11-13-separate-ids',features:{frTraining:true,frParentPreview:true,frLessons:11,frExercises:22,hgTraining:true,hgParentPreview:true,hgLessons:9,hgExercises:18,svtTraining:true,svtParentPreview:true,svtLessons:7,svtExercises:14,physicsParentPreview:true,physicsEntInteractive:true,physicsEntOriginalTasks:2,mathEntInteractive:true,mathEntOriginalTasks:2,spanishParentPreview:true,mixedParentPreview:true}});
+  return respond({available:Boolean(env.FIREBASE_SERVICE_ACCOUNT),platform:'cloudflare-pages',lessonTrainingXpPolicy:'7-5-0-v1',mixedChallengesVersion:'mixed-202611-v1',mixedDailyRollout:'2026-11-13-separate-ids',features:{parentExercisePreview:true,mathParentPreview:true,frTraining:true,frParentPreview:true,frLessons:11,frExercises:22,hgTraining:true,hgParentPreview:true,hgLessons:9,hgExercises:18,svtTraining:true,svtParentPreview:true,svtLessons:7,svtExercises:14,physicsParentPreview:true,physicsEntInteractive:true,physicsEntOriginalTasks:2,mathEntInteractive:true,mathEntOriginalTasks:2,spanishParentPreview:true,mixedParentPreview:true}});
  if(url.pathname!=='/api/tim')return respond({error:'not-found'},404);
  try{
   if(request.method!=='POST')throw new ApiFault(405,'method-not-allowed');
@@ -1718,4 +1754,4 @@ export async function handleRequest(request,env){
   return respond({error:code},status);
  }
 }
-export const TESTABLE={retrySchoolHomework,schoolHomeworkRetakeStatus,correctThalesNov16Question9,correctSaturdayFullCredit,reviseSaturday20261114,correctMathNov12Question10,getFirestoreReadDiagnostics,getEnglishTrainingTask,submitEnglishTraining,getEnglishTrainingProgress,previewEnglishTraining,getSvtTrainingTask,submitSvtTraining,getSvtTrainingProgress,previewSvtTraining,getHgTrainingTask,submitHgTraining,getHgTrainingProgress,previewHgTraining,getFrTrainingTask,submitFrTraining,getFrTrainingProgress,previewFrTraining,previewSpanishEntTraining,getMathEntTask,submitMathEntTask,previewMathEntTask,getMathEntProgress,getPhysicsEntTask,submitPhysicsEntTask,previewPhysicsEntTask,getPhysicsEntProgress,previewPhysicsTraining,getPhysicsTrainingTask,submitPhysicsTraining,getPhysicsTrainingProgress,sanitize,resolveExercise,submitExercise,getSpanishDailyMissions,getMixedChallengePlan,previewMixedChallenge,courseContent,parentCourseContent,spanishPublicSessions,guestSpanishLessonPdfs,parentReport,releaseCorrection,releasedCorrections,oldTrainingProgress,getMathTrainingTask,submitMathTraining,getMathTrainingProgress,importMathPrivateQuiz,getSpanishEntTrainingTask,submitSpanishEntTraining,getSpanishEntTrainingProgress};
+export const TESTABLE={previewParentExercise,previewMathTraining,retrySchoolHomework,schoolHomeworkRetakeStatus,correctThalesNov16Question9,correctSaturdayFullCredit,reviseSaturday20261114,correctMathNov12Question10,getFirestoreReadDiagnostics,getEnglishTrainingTask,submitEnglishTraining,getEnglishTrainingProgress,previewEnglishTraining,getSvtTrainingTask,submitSvtTraining,getSvtTrainingProgress,previewSvtTraining,getHgTrainingTask,submitHgTraining,getHgTrainingProgress,previewHgTraining,getFrTrainingTask,submitFrTraining,getFrTrainingProgress,previewFrTraining,previewSpanishEntTraining,getMathEntTask,submitMathEntTask,previewMathEntTask,getMathEntProgress,getPhysicsEntTask,submitPhysicsEntTask,previewPhysicsEntTask,getPhysicsEntProgress,previewPhysicsTraining,getPhysicsTrainingTask,submitPhysicsTraining,getPhysicsTrainingProgress,sanitize,resolveExercise,submitExercise,getSpanishDailyMissions,getMixedChallengePlan,previewMixedChallenge,courseContent,parentCourseContent,spanishPublicSessions,guestSpanishLessonPdfs,parentReport,releaseCorrection,releasedCorrections,oldTrainingProgress,getMathTrainingTask,submitMathTraining,getMathTrainingProgress,importMathPrivateQuiz,getSpanishEntTrainingTask,submitSpanishEntTraining,getSpanishEntTrainingProgress};
