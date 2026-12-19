@@ -57,7 +57,7 @@ function correction(slot,report){
  const practice=report.practice===true;
  const box=E('section','pc-ent-grade');box.style.cssText=paper+';border-left:5px solid #577fa4;background:#f5f9ff';
  box.append(E('h3','',practice?'Correction de votre essai Parent':'Correction du travail de Tim'));
- const score=E('p','',report.score+' / 10 · '+(practice?'0 XP (essai non enregistré)':report.xp+' XP acquis'));
+ const score=E('p','',report.score+' / 10 · '+(practice?window.TIM_ANIMATIONS.parentXpLabel(report)+' · 0 XP enregistrés':report.xp+' XP acquis'));
  score.style.cssText='font-size:21px;font-weight:850;color:#23477d;margin:8px 0';
  box.append(score);
  box.append(E('p','',report.correctFields+' / '+report.fieldCount+' réponses exactes. '+(report.scale||'')));
@@ -217,7 +217,12 @@ async function mount(id,host){
     ?await api().physicsEntPreviewSubmit(id,answers,task.bankVersion)
     :await api().physicsEntSubmit(id,answers,task.bankVersion);
    form.hidden=true;confirmation.hidden=true;submit.hidden=true;
+   if(!resultSlot.isConnected)return;
    correction(resultSlot,graded);
+   if(isParent){
+    resultSlot.append(B('Revoir l’animation de ma note',()=>window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},graded)),B('Recommencer un essai Parent',()=>mount(id,host)));
+    try{await window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},graded);}catch(error){console.warn('Animation Parent indisponible',error);}
+   }
   }catch(e){
    if(isParent)setStatus(resultSlot,'Essai non enregistré : '+String(e?.message||e));
    else{
