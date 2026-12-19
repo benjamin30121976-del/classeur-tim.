@@ -296,7 +296,7 @@ function openStudy(id,tab='ent',sub='menu',sourceId=null){
   if(lesson(id)){
    const done=!window.__TIM_GUEST&&grades.attempts.some(a=>a.id==='MT'+suffix(id));
    add('p',window.__TIM_GUEST?'Consultation des questions, sans correction ni validation.':window.__TIM_PARENT?'Aperçu des dix questions ou résultat de Tim si déjà réalisé.':'10 questions · une seule validation · note et correction enregistrées.');
-   action(done?'Voir le résultat de Tim':window.__TIM_PARENT||window.__TIM_GUEST?'Ouvrir les 10 questions':'Commencer les 10 questions',()=>viewTraining(id));
+   action(window.__TIM_PARENT?'Faire un essai Parent':done?'Voir le résultat de Tim':window.__TIM_GUEST?'Ouvrir les 10 questions':'Commencer les 10 questions',()=>viewTraining(id));
   }
   else if(id==='TIM_RECIPROQUE_THALES_BIS')for(const [i,t] of ['Comprendre la méthode','Calculer les rapports','Rédiger et conclure'].entries())action('Exercice '+(i+1)+' — '+t,()=>viewTimMathNov12Exercise('MTH12_0'+(i+1)));
   else add('p','Aucune évaluation distincte associée à cette fiche.');
@@ -539,8 +539,8 @@ function insertTrainingFigures(panels,questions,context){
  const x=lesson(id);if(!x)return;selected=id;group=groupOfId(id);
  const testId='MT'+suffix(id);
  const completed=grades.attempts.find(a=>a.id===testId);
- if(completed){resultPage(completed);return;}
- draw(header('Évaluation : '+cleanTitle(x.title),window.__TIM_GUEST?'10 questions · consultation seule':window.__TIM_PARENT?'10 questions · aperçu Parent, sans validation':'10 questions · une seule validation définitive')+
+ if(completed&&!window.__TIM_PARENT){resultPage(completed);return;}
+ draw(header('Évaluation : '+cleanTitle(x.title),window.__TIM_GUEST?'10 questions · consultation seule':window.__TIM_PARENT?'10 questions · essai Parent, correction sans enregistrement':'10 questions · une seule validation définitive')+
  back('Retour à la leçon')+
  '<p class="math-quiz-brief">Lis la question, choisis ta réponse et avance. La note et les explications arrivent à la fin.</p>'+
  '<section class="spx-panel" id="math-quiz"><p>Chargement de l’exercice…</p></section>',()=>openStudy(id,'exercises'));
@@ -562,17 +562,16 @@ function insertTrainingFigures(panels,questions,context){
   const embeddedData=/(choisir|choisis|soustraire|soustrais|multiplier|multiplie|ajouter|ajoute|on considère|mesure|longueur|coordonnées|données)/i;
   if(!context&&task.questions.some(q=>dependsOnMissingData.test(q.prompt)&&!embeddedData.test(q.prompt)))
    throw Error('Une question renvoie à un programme ou à une figure dont l’énoncé manque. Exercice suspendu, aucune tentative utilisée.');
-  if(window.__TIM_PARENT){holder.innerHTML='<h3>Aperçu Parent · 10 questions (lecture seule)</h3><p>Ces questions ne sont pas les réponses correctes. Aucune tentative n’est créée lors de cet aperçu.</p>'+task.questions.map((q,i)=>'<section class="spx-training-question"><h4>Question '+(i+1)+' / 10</h4>'+readableMathPrompt(q.prompt)+'<ul>'+q.choices.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></section>').join('');insertTrainingFigures([...holder.querySelectorAll('section.spx-training-question')],task.questions,x?.title);return;}
   // Nouvelle tentative seulement, après vérification du serveur et hors aperçu Parent.
-  try{await window.TIM_ANIMATIONS?.playOpening?.();}
+  try{if(!window.__TIM_PARENT)await window.TIM_ANIMATIONS?.playOpening?.();}
   catch(error){console.warn('Animation maths ignorée',error);}
   if(!holder?.isConnected)return;
-  holder.innerHTML='<h3>À toi de jouer</h3>'+
+  holder.innerHTML=(window.__TIM_PARENT?'<h3>Essai Parent</h3>':'<h3>À toi de jouer</h3>')+
    (context?'<section class="spx-panel"><h3>Énoncé à consulter pour les dix questions</h3><p style="white-space:pre-wrap">'+esc(context)+'</p></section>':'')+
-   '<p class="math-one-try">Une seule validation. Tu peux changer tes réponses jusqu’à l’envoi.</p>'+
+   '<p class="math-one-try">'+(window.__TIM_PARENT?'Essai rejouable, sans note ni XP de Tim.':'Une seule validation. Tu peux changer tes réponses jusqu’à l’envoi.')+'</p>'+
    '<form id="math-quiz-form">'+task.questions.map((q,i)=>'<fieldset class="spx-training-question"><legend>Question '+(i+1)+' / '+task.questions.length+'</legend>'+readableMathPrompt(q.prompt)+
     q.choices.map((v,j)=>'<label class="math-choice"><input type="radio" name="mq'+i+'" value="'+j+'"> '+esc(v)+'</label>').join('')+'</fieldset>').join('')+
-   '<div class="spx-quiz-navigation"><p id="math-quiz-progress" role="status" aria-live="polite"></p><button type="button" id="math-quiz-prev" class="spx-back">← Question précédente</button> <button type="button" id="math-quiz-next" class="spx-button">Question suivante →</button></div><button type="submit" id="math-quiz-submit" class="spx-button">Valider définitivement les 10 réponses</button><p id="math-quiz-status" role="status" aria-live="polite"></p></form>';
+   '<div class="spx-quiz-navigation"><p id="math-quiz-progress" role="status" aria-live="polite"></p><button type="button" id="math-quiz-prev" class="spx-back">← Question précédente</button> <button type="button" id="math-quiz-next" class="spx-button">Question suivante →</button></div><button type="submit" id="math-quiz-submit" class="spx-button">'+(window.__TIM_PARENT?'Corriger mon essai Parent (0 XP)':'Valider définitivement les 10 réponses')+'</button><p id="math-quiz-status" role="status" aria-live="polite"></p></form>';
   const form=holder.querySelector('#math-quiz-form');
    insertTrainingFigures([...form.querySelectorAll('fieldset.spx-training-question')],task.questions,x?.title);
   const questions=[...form.querySelectorAll('fieldset.spx-training-question')];
@@ -594,11 +593,20 @@ function insertTrainingFigures(panels,questions,context){
    const answers=task.questions.map((q,i)=>{const checked=form.querySelector('input[name="mq'+i+'"]:checked');return checked?Number(checked.value):null;});
    const status=holder.querySelector('#math-quiz-status');
    if(answers.some(a=>a===null)){step=answers.indexOf(null);showStep();status.textContent='Il reste des questions sans réponse. Complète la question '+(step+1)+' avant de valider.';return;}
-   if(!window.confirm('Valider cet exercice une seule fois ? La note et la correction seront définitives.'))return;
+   if(!window.__TIM_PARENT&&!window.confirm('Valider cet exercice une seule fois ? La note et la correction seront définitives.'))return;
    const buttons=holder.querySelectorAll('button,input');buttons.forEach(b=>b.disabled=true);
-   status.textContent='Enregistrement de la note…';
+   status.textContent=window.__TIM_PARENT?'Calcul de la correction…':'Enregistrement de la note…';
    try{
     if(!task.bankVersion)throw Error('Version du questionnaire manquante : recharge la page avant de valider.');
+    if(window.__TIM_PARENT){
+     const report=await options.preview(testId,answers,task.bankVersion);
+     if(!holder.isConnected)return;
+     holder.innerHTML='<h3>Note de mon essai Parent : '+esc(mark20(report))+'</h3><p>0 XP · aucune note ni tentative de Tim enregistrée.</p>'+
+      report.items.map((a,i)=>'<section class="spx-panel"><h4>Question '+(i+1)+' · '+(a.correct?'Réussie':'À revoir')+'</h4><p>'+esc(a.prompt)+'</p><p>Ma réponse : '+esc(a.response)+'</p><p>Réponse attendue : '+esc(a.expected)+'</p><p>'+esc(a.explanation)+'</p></section>').join('')+
+      '<button type="button" class="spx-button" id="math-parent-retry">Recommencer un essai Parent</button>';
+     holder.querySelector('#math-parent-retry').onclick=()=>viewTraining(id);
+     return;
+    }
     const record=await options.submit(testId,answers,task.bankVersion);
     if(!record?.submitted||record.id!==testId||record.bankVersion!==task.bankVersion||!Number.isFinite(record.xp))throw Error('Confirmation serveur incomplète.');
     grades.attempts=[record,...grades.attempts.filter(a=>a.id!==testId)];
@@ -607,6 +615,7 @@ function insertTrainingFigures(panels,questions,context){
     try{await window.TIM_ANIMATIONS?.playResult?.({kind:'training'},record);}
     catch(error){console.warn('Animation XP maths ignorée',error);}
    }catch(e){
+    if(window.__TIM_PARENT){status.textContent='Essai non enregistré : '+(e.message||'connexion indisponible');buttons.forEach(b=>b.disabled=false);return;}
     await refreshProgress();
     const done=grades.attempts.find(a=>a.id===testId);
     if(done){resultPage(done);return;}
