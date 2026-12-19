@@ -70,7 +70,7 @@ function resultSheet(slot,r){
  const header=E('section','', 'math-ent-results-header');header.style.cssText=style.panel+';background:#f0f7ff';
  const heading=E('h3',practice?'Essai du Parent — correction':'Résultat de Tim — correction');
  header.append(heading);
- const grade=E('p',r.score+'/10 · '+(practice?'0 XP (essai sans enregistrement)':'+'+r.xp+' XP'));
+ const grade=E('p',r.score+'/10 · '+(practice?window.TIM_ANIMATIONS.parentXpLabel(r)+' · 0 XP enregistrés':'+'+r.xp+' XP'));
  grade.style.cssText='font-size:21px;font-weight:900;margin:8px 0;color:#20517b';header.append(grade);
  header.append(E('p',r.correctFields+' réponse(s) correcte(s) sur '+r.fieldCount+'. '+r.scale));
  if(!practice)header.append(E('p','Copie conservée, tentative unique.'));
@@ -185,7 +185,12 @@ async function mount(id,host){
    const graded=p?await api().mathEntPreviewSubmit(id,answers,task.bankVersion)
     :await api().mathEntSubmit(id,answers,task.bankVersion);
    form.hidden=true;confirm.hidden=true;submit.hidden=true;
+   if(!report.isConnected)return;
    resultSheet(report,graded);
+   if(p){
+    report.append(B('Revoir l’animation de ma note',()=>window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},graded)),B('Recommencer un essai Parent',()=>mount(id,host)));
+    try{await window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},graded);}catch(error){console.warn('Animation Parent indisponible',error);}
+   }
   }catch(e){
    if(p)setStatus(report,'Essai non enregistré : '+String(e?.message||e));
    else{
