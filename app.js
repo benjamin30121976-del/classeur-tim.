@@ -2164,13 +2164,25 @@ function timEntDocumentLinks(group,all,legacy=[]){
  const result=new Map();
  const own=group.rows;
  const needed=new Set(own.flatMap(l=>l.relatedSourceAttachmentEntIds||[]).map(String));
+ // Une révision conserve l'identifiant canonique dans le catalogue, mais
+ // l'import stocke ses originaux sous l'identifiant physique de la révision.
+ // Lire les deux références dans les seuls espaces privés, sans déplacer
+ // ni réécrire les documents ou les résultats. Les SHA éliminent les doublons.
+ const targetsFor=l=>{
+  const revision=String(l.revisionId||'');
+  return !window.__TIM_GUEST&&revision!==l.id&&/^[A-Za-z][A-Za-z0-9_-]{1,35}$/.test(revision)
+   ?[revision,l.id]:[l.id];
+ };
  for(const l of own){
-  if(l.kind==='ent'||(l.attachmentsEntIds||[]).length)result.set(l.id,{target:l.id,all:true,ids:new Set(),legacy:[]});
+  if(l.kind==='ent'||(l.attachmentsEntIds||[]).length)
+   for(const target of targetsFor(l))result.set(target,{target,all:true,ids:new Set(),legacy:[]});
  }
  for(const l of all){
   if(subjectOf(l)!==group.subject||own.some(x=>x.id===l.id)||l.kind!=='ent')continue;
   const ids=(l.attachmentsEntIds||[]).map(String).filter(id=>needed.has(id));
-  if(ids.length)result.set(l.id,{target:l.id,all:false,ids:new Set(ids),legacy:[]});
+  if(ids.length)for(const target of targetsFor(l)){
+   if(!result.has(target))result.set(target,{target,all:false,ids:new Set(ids),legacy:[]});
+  }
  }
  for(const spec of legacy){
   if(!needed.has(String(spec.id)))continue;
