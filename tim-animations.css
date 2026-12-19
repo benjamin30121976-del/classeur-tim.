@@ -20,3 +20,8 @@
 .tim-anim-award-grade{font:700 18px system-ui,sans-serif;color:#e3f6ff}
 @keyframes tim-award-pop{from{opacity:.25;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.tim-anim-award{animation:none}}
+
+
+/* Indication visible pendant la vidéo et la révélation : aucun XP réel. */
+.tim-anim-simulation{font:800 13px system-ui,sans-serif;color:#fff;background:#29445f;border:1px solid #a6d9e8;border-radius:12px;padding:8px 12px;text-align:center}
+.tim-anim-card:has(.tim-anim-simulation) .tim-anim-media{max-height:65dvh}
