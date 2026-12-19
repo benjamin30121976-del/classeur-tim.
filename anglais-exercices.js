@@ -34,10 +34,11 @@ function showCorrection(slot,report){
  const heading=E('section','tim-es-training-result');
  heading.style.cssText='padding:15px;border-radius:12px;border:1px solid #b8cbe0;background:#f6f9fe;margin:12px 0';
  heading.append(E('h3','', (parentPractice?'Simulation Parent — ':'Résultat de Tim — ')+report.score+' / 10'));
- heading.append(E('p','',parentPractice?'Mode essai Parent : 0 XP, aucune tentative ni note enregistrée.':Number(report.xp||0)+' XP · Validation unique · Correction conservée'));
+ heading.append(E('p','',parentPractice?'Simulation Parent · '+window.TIM_ANIMATIONS.parentXpLabel(report)+' · 0 XP enregistrés pour Tim.':Number(report.xp||0)+' XP · Validation unique · Correction conservée'));
  const count=report.items.filter(i=>!i.correct).length;
  heading.append(E('p','',count?count+' erreur(s) : pour chacune, compare ta réponse, la réponse attendue et le raisonnement expliqué ci-dessous.':'Toutes les réponses sont correctes.'));
  slot.append(heading);
+ if(parentPractice)slot.append(button('Revoir l’animation de ma note',()=>window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},report),'spx-quick-link'));
  report.items.forEach((item,i)=>{
   if(!window.__TIM_PARENT&&item.correct)return; // Tim ne voit que ses erreurs ; Parent voit la copie complète.
   const box=E('section','tim-es-training-result-item');
@@ -158,7 +159,12 @@ async function mount(id,where){
      const graded=isParentPractice
       ?await bridge().englishTrainingPreviewSubmit(id,answers,task.bankVersion)
       :await bridge().englishTrainingSubmit(id,answers,task.bankVersion);
+     if(!details.isConnected)return;
      showCorrection(details,graded);
+     if(isParentPractice){
+      details.append(button('Recommencer un essai Parent',()=>mount(id,where),'spx-quick-link'));
+      try{await window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},graded);}catch(error){console.warn('Animation Parent indisponible',error);}
+     }
      if(!isParentPractice){
       document.dispatchEvent(new Event('tim-physics-training-saved'));
       try{await window.TIM_ANIMATIONS?.playResult?.({kind:'training'},graded);}
@@ -262,3 +268,4 @@ async function mountFree(id,where){
 }
 window.TIM_ENGLISH_TRAINING={mount,mountFree,renderProgress};
 })();
+
