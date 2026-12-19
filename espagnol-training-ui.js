@@ -75,15 +75,15 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
  let currentId=null;
  function drawList(){
   currentId=null;
-  const p=progress(),ready=window.__TIM_GUEST||p.status==='ok'||(['unavailable','local'].includes(p.status)&&isTim());
+  const p=progress(),ready=window.__TIM_PARENT||window.__TIM_GUEST||p.status==='ok'||(['unavailable','local'].includes(p.status)&&isTim());
   const header=(ready?'<p class="spx-training-status">'+progressLabel(lesson)+'</p>'+
    '<div class="spx-training-track" role="progressbar" aria-label="Exercices terminés" aria-valuenow="'+count(lesson)+'" aria-valuemin="0" aria-valuemax="10"><span style="width:'+(count(lesson)*10)+'%"></span></div>':'')+
    (['unavailable','local'].includes(p.status)&&isTim()?'<p class="spx-training-warning"><strong>Mode provisoire :</strong> les réponses, les notes et les corrections sont enregistrées uniquement sur cet appareil. Ton parent ne les voit pas encore sur son compte. Ne supprime pas les données du navigateur. Le transfert vers Firebase sera tenté quand il sera disponible.</p>':
     p.status!=='ok'?'<p class="spx-training-warning">'+esc(p.message||'Chargement du suivi des exercices…')+'</p>':'');
   const section=mode=>'<h4 class="spx-training-group-title">'+(mode==='Q'?'5 exercices QCM':'5 exercices à écrire')+'</h4>'+
    Array.from({length:5},(_,j)=>{
-    const id='SP'+mode+'_'+lesson+'_0'+(j+1),done=found(id),saved=window.__TIM_GUEST?null:draft(id),name=mode==='Q'?'QCM '+(j+1):'Écriture '+(j+1);
-    const detail=done?'Terminé · '+(done.score===null?'Note à consulter depuis le compte Parent':done.score+'/10')+' · '+(done.localOnly?'Sur cet appareil · ':'')+'Voir le bilan':
+    const id='SP'+mode+'_'+lesson+'_0'+(j+1),done=found(id),saved=window.__TIM_GUEST||window.__TIM_PARENT?null:draft(id),name=mode==='Q'?'QCM '+(j+1):'Écriture '+(j+1);
+    const detail=window.__TIM_PARENT?'Essai Parent · 10 questions':done?'Terminé · '+(done.score===null?'Note à consulter depuis le compte Parent':done.score+'/10')+' · '+(done.localOnly?'Sur cet appareil · ':'')+'Voir le bilan':
      saved&&saved.some(v=>v.trim())?'En cours sur cet appareil · Reprendre':
      'À faire · 10 questions';
     return '<button type="button" class="spx-training-item'+(done?' is-done':'')+'" data-training-id="'+id+'"'+
@@ -93,7 +93,7 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
      '<span aria-hidden="true">›</span></button>';
    }).join('');
   slot.innerHTML=header+section('Q')+section('W')+
-   '<p class="spx-note">Une seule tentative par exercice. Après validation, tu peux relire les réponses et les corrections, mais pas recommencer. Chaque exercice peut rapporter +1, +0,5 ou 0 XP selon la note ; les défis ont un barème distinct.</p>';
+   '<p class="spx-note">'+(window.__TIM_PARENT?'Essais Parent rejouables, sans note, copie ni XP de Tim.':'Une seule tentative par exercice. Après validation, tu peux relire les réponses et les corrections, mais pas recommencer. Chaque exercice peut rapporter +1, +0,5 ou 0 XP selon la note ; les défis ont un barème distinct.')+'</p>';
   slot.querySelectorAll('[data-training-id]').forEach(b=>b.onclick=()=>openExercise(b.dataset.trainingId));
  }
  async function openExercise(id){
@@ -101,12 +101,13 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
   const task=await loadTask(id);if(!task)return;
   currentId=id;
   const done=found(id);
-  if(done){drawReview(done);return;}
+  if(done&&!window.__TIM_PARENT){drawReview(done);return;}
   // L'exercice déjà terminé s'ouvre directement, sans animation.
   try{if(isTim())await window.TIM_ANIMATIONS?.playOpening?.();}
   catch(error){console.warn('Animation espagnol ignorée',error);}
-  const canAnswer=isTim()&&['ok','local','unavailable'].includes(progress().status);
-  const prev=draft(id)||Array(10).fill('');
+  const parent=!!window.__TIM_PARENT&&!window.__TIM_GUEST;
+  const canAnswer=parent||isTim()&&['ok','local','unavailable'].includes(progress().status);
+  const prev=parent?Array(10).fill(''):(draft(id)||Array(10).fill(''));
   const title=task.mode==='Q'?'QCM '+task.series:'Écriture '+task.series;
   const blocks=task.questions.map((q,i)=>{
    const canListen=/^(Que signifie en français|Écris en français)/.test(q.prompt);
@@ -117,7 +118,7 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
   }).join('');
   slot.innerHTML='<button class="spx-training-back" type="button" id="spx-training-return">← Liste des exercices</button>'+
    '<h3>'+title+' — '+esc(COURSE()[lesson].name)+'</h3>'+
-   '<p class="spx-training-reminder">Une seule validation définitive. Tu pourras ensuite consulter la correction et la note, sans rejouer. +1 XP dès 7/10, +0,5 dès 5/10, sinon 0 XP.</p>'+
+   '<p class="spx-training-reminder">'+(parent?'Essai Parent : rejouable, sans enregistrement, note ni XP de Tim.':'Une seule validation définitive. Tu pourras ensuite consulter la correction et la note, sans rejouer. +1 XP dès 7/10, +0,5 dès 5/10, sinon 0 XP.')+'</p>'+
    '<p class="spx-training-method"><strong>Méthode :</strong> '+esc(GUIDE()?.DATA?.[lesson]?.steps?.[0]||'Lis bien la consigne avant de répondre.')+' Les mises en situation libres restent accessibles depuis la page précédente.</p>'+
    (['unavailable','local'].includes(progress().status)&&isTim()?'<p class="spx-training-warning">Sauvegarde provisoire sur ce téléphone seulement : synchronisation avec le compte Tim en attente.</p>':'')+
    (!canAnswer?'<p class="spx-training-warning">Seul le compte Tim peut répondre et enregistrer une note.</p>':'')+
@@ -130,12 +131,26 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
   const read=()=>task.questions.map((q,i)=>q.type==='mc'?
    (form.querySelector('input[name="q'+i+'"]:checked')?.value||'') :
    (form.querySelector('[data-response="'+i+'"]')?.value||'').trim());
-  form.addEventListener('input',()=>{saveDraft(id,read());check.replaceChildren();});
-  form.addEventListener('change',()=>{saveDraft(id,read());check.replaceChildren();});
+  form.addEventListener('input',()=>{if(!parent)saveDraft(id,read());check.replaceChildren();});
+  form.addEventListener('change',()=>{if(!parent)saveDraft(id,read());check.replaceChildren();});
   form.onsubmit=e=>{
    e.preventDefault();
    const values=read(),missing=task.questions.findIndex((q,i)=>!String(values[i]).trim());
    if(missing>=0){check.innerHTML='<p class="spx-training-warning">Réponds d’abord à la question '+(missing+1)+'.</p>';return;}
+   if(parent){
+    const submit=slot.querySelector('#spx-training-submit');submit.disabled=true;
+    check.textContent='Calcul de la correction…';
+    window.__TIM_BRIDGE.familySpanishLegacyReview(id,values).then(report=>{
+     if(currentId!==id||!submit.isConnected)return;
+     if(!Number.isFinite(report?.score)||report.items?.length!==10)throw Error('Correction incomplète.');
+     slot.innerHTML='<h3>Note de mon essai Parent : '+esc(report.score)+'/10</h3><p>0 XP · aucune note ni tentative de Tim enregistrée.</p>'+
+      report.items.map((a,i)=>'<section class="spx-training-correction"><h4>Question '+(i+1)+' · '+(a.correct?'Réussie':'À revoir')+'</h4><p>'+esc(a.prompt)+'</p><p>Ma réponse : '+esc(a.response)+'</p><p>Réponse attendue : '+esc(a.expected)+'</p><p>'+esc(a.explanation)+'</p></section>').join('')+
+      '<button type="button" class="spx-button" id="spx-parent-retry">Recommencer un essai Parent</button><button type="button" class="spx-training-back" id="spx-parent-return">← Liste des exercices</button>';
+     slot.querySelector('#spx-parent-retry').onclick=()=>openExercise(id);
+     slot.querySelector('#spx-parent-return').onclick=drawList;
+    }).catch(error=>{if(submit.isConnected){submit.disabled=false;check.textContent='Essai non enregistré : '+String(error.message||error);}});
+    return;
+   }
    check.innerHTML='<p class="spx-training-warning">Attention : après validation, cet exercice sera terminé définitivement. Tu pourras consulter la correction, mais pas le refaire.</p><button type="button" class="spx-button" id="spx-training-confirm">Confirmer la validation définitive</button>';
    const button=check.querySelector('#spx-training-confirm');
    button.onclick=async()=>{
