@@ -51,8 +51,13 @@
   return new Promise(resolve=>{
    const layer=document.createElement('div');layer.className='tim-anim-overlay';
    layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');
-   layer.setAttribute('aria-label',xp!==null?'Révélation des XP':key==='opening'?'Ouverture de l’exercice':'Animation du loup');
+   layer.setAttribute('aria-label',options.parentPractice?'Simulation Parent — animation de la note':xp!==null?'Révélation des XP':key==='opening'?'Ouverture de l’exercice':'Animation du loup');
    const card=document.createElement('div');card.className='tim-anim-card';
+   if(options.parentPractice){
+    const simulation=document.createElement('div');simulation.className='tim-anim-simulation';
+    simulation.textContent='SIMULATION PARENT · 0 XP enregistrés';
+    card.append(simulation);
+   }
    const media=hasMedia?(files[key].endsWith('.mp4')?document.createElement('video'):document.createElement('img')):null;
    const award=xp===null?null:document.createElement('div');
    if(award){
@@ -64,9 +69,13 @@
     award.append(caption);
     const value=document.createElement('strong');value.className='tim-anim-award-value';
     value.textContent=xpLabel(xp);award.append(value);
+    if(options.parentPractice){
+     const label=document.createElement('span');label.className='tim-anim-award-grade';
+     label.textContent='XP simulés — aucun résultat de Tim modifié';award.append(label);
+    }
     if(Number.isFinite(options.score)&&Number.isFinite(options.total)){
      const grade=document.createElement('span');grade.className='tim-anim-award-grade';
-     grade.textContent='Note : '+options.score.toLocaleString('fr-FR')+' / '+options.total.toLocaleString('fr-FR');
+     grade.textContent=options.total>0?'Note : '+options.score.toLocaleString('fr-FR')+' / '+options.total.toLocaleString('fr-FR'):'Rédaction à comparer au corrigé (non notée automatiquement)';
      award.append(grade);
     }
    }
@@ -115,13 +124,17 @@
   });
  }
  function playOpening(){return play('opening');}
- function playResult(ex,saved){
-  const xp=Number(saved?.xp);
+ function playResult(ex,saved,options={}){
+  const parentPractice=options.parentPractice===true;
+  // La simulation est une route purement visuelle ; impossible de confondre
+  // un résultat Parent avec une copie officielle ou de modifier le compteur.
+  if(parentPractice&&(!window.__TIM_PARENT||window.__TIM_GUEST||saved?.practice!==true||saved?.saved!==false||saved?.submitted!==false||saved?.xp!==0||!Number.isFinite(saved?.simulatedXp)))return Promise.resolve();
+  const xp=parentPractice?saved.simulatedXp:Number(saved?.xp);
   if(!Number.isFinite(xp))return Promise.resolve();
   // Ne pas annoncer de récompense avant l'autorisation de correction,
   // ni pour un devoir scolaire à 0 XP.
   if(saved?.correctionStatus==='pending-parent'||saved?.correctionLocked===true)return Promise.resolve();
-  if(window.TIM_EXERCISE?.school?.(ex))return Promise.resolve();
+  if(!parentPractice&&window.TIM_EXERCISE?.school?.(ex))return Promise.resolve();
   const kind=ex?.kind;
   // Une animation pour chaque résultat possible, sans annoncer un gain fictif :
   // les vidéos/GIF avec un nombre fixe ne servent que pour ce nombre exact ;
@@ -134,7 +147,7 @@
    kind==='sunday'?(xp===20?'sunday':(xp===14||xp===8)?'sundayPartial':shared):
    (kind==='bonus-parent'||kind==='bonus-day')&&xp===5?'bonus':shared;
   return play(media,{xp,score:Number(saved.score),total:Number(saved.total),
-   kind:kind==='training'?'training':kind?'challenge':'bonus'});
+   kind:kind==='training'||kind==='school'?'training':kind?'challenge':'bonus',parentPractice});
  }
  // Garde les visuels d'accueil originaux en cas de média absent.
  function setCardImage(img,key,fallback){
@@ -142,5 +155,8 @@
   img.onerror=()=>{img.onerror=null;img.src=fallback;};
   img.src=url(key);
  }
- window.TIM_ANIMATIONS={play,playOpening,playResult,setCardImage,url,xpLabel};
+ const playParentResult=(ex,report)=>playResult(ex,report,{parentPractice:true});
+ const parentXpLabel=report=>Number.isFinite(report?.simulatedXp)?xpLabel(report.simulatedXp)+' simulés':'XP simulés indisponibles';
+ window.TIM_ANIMATIONS={play,playOpening,playResult,playParentResult,parentXpLabel,setCardImage,url,xpLabel};
 })();
+
