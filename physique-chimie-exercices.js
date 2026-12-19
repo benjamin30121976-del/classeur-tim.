@@ -104,10 +104,11 @@ function showCorrection(slot,report){
  const heading=E('section','tim-es-training-result');
  heading.style.cssText='padding:15px;border-radius:12px;border:1px solid #b8cbe0;background:#f6f9fe;margin:12px 0';
  heading.append(E('h3','', (parentPractice?'Simulation Parent — ':'Résultat de Tim — ')+report.score+' / 10'));
- heading.append(E('p','',parentPractice?'Mode essai Parent : 0 XP, aucune tentative ni note enregistrée.':Number(report.xp||0)+' XP · Validation unique · Correction conservée'));
+ heading.append(E('p','',parentPractice?'Simulation Parent · '+window.TIM_ANIMATIONS.parentXpLabel(report)+' · 0 XP enregistrés pour Tim.':Number(report.xp||0)+' XP · Validation unique · Correction conservée'));
  const count=report.items.filter(i=>!i.correct).length;
  heading.append(E('p','',count?count+' erreur(s) : pour chacune, compare ta réponse, la réponse attendue et le raisonnement expliqué ci-dessous.':'Toutes les réponses sont correctes.'));
  slot.append(heading);
+ if(parentPractice)slot.append(button('Revoir l’animation de ma note',()=>window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},report),'spx-quick-link'));
  report.items.forEach((item,i)=>{
   const box=E('section','tim-es-training-result-item');
   box.style.cssText=st.group+';border-left:4px solid '+(item.correct?'#397b56':'#bb664e');
@@ -231,7 +232,12 @@ async function mount(id,where){
      const graded=isParentPractice
       ?await bridge().physicsTrainingPreviewSubmit(id,answers,task.bankVersion)
       :await bridge().physicsTrainingSubmit(id,answers,task.bankVersion);
+     if(!details.isConnected)return;
      showCorrection(details,graded);
+     if(isParentPractice){
+      details.append(button('Recommencer un essai Parent',()=>mount(id,where),'spx-quick-link'));
+      try{await window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},graded);}catch(error){console.warn('Animation Parent indisponible',error);}
+     }
      if(!isParentPractice)document.dispatchEvent(new Event('tim-physics-training-saved'));
     }catch(error){
      if(isParentPractice){
@@ -283,3 +289,4 @@ async function renderProgress(where){
 }
 window.TIM_PHYSICS_TRAINING={mount,renderProgress,coordinateGraph,moleculeFigure};
 })();
+
