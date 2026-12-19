@@ -110,6 +110,11 @@ async function resolveExercise(db,id,{parentPractice=false}={}){
  const key={questions:raw.questions.map(q=>({right:q.right,also:q.also,why:q.why}))};
  return {exercise:{...sanitize(raw),enabled:raw.enabled!==false},key};
 }
+// Barème identique à la validation officielle. Calcul pur, sans lire xpState.
+function simulatedExerciseXp(exercise,evaluated){
+ const category=exercise.kind==='bonus-day'?'challenge':exercise.category||'school';
+ return rawPoints({kind:exercise.kind,category,homeworkBonus:exercise.homeworkBonus===true,score:evaluated.score,total:evaluated.total,needsReview:evaluated.needsReview});
+}
 // Essai Parent : mêmes banques et même notation que Tim, sans transaction,
  // sans copie, sans XP et sans accès à ses tentatives. Les jours de défi ne
  // limitent que la validation officielle de Tim.
@@ -131,7 +136,7 @@ async function previewParentExercise(db,uid,payload){
    evaluated=gradeMixedMission(mixedSource,answers,translationsUsed,{allowIncomplete:true});
   }else evaluated=spanishSource?gradeSpanishDailyMission(spanishSource,answers):grade(exercise,key,answers);
  }catch{throw new ApiFault(400,'invalid-answers');}
- return {...evaluated,id,practice:true,saved:false,submitted:false,xp:0};
+ return {...evaluated,id,practice:true,saved:false,submitted:false,xp:0,simulatedXp:simulatedExerciseXp(exercise,evaluated)};
 }
 async function submitExercise(db,uid,payload){
  permitted(uid,'tim');
@@ -453,7 +458,7 @@ async function previewMathTraining(db,uid,payload,env){
  let result;
  try{result=await gradeMathTaskPrivate(env,id,answers,payload.bankVersion,db);}
  catch{throw new ApiFault(503,'math-bank-unavailable');}
- return {...result,id,practice:true,saved:false,submitted:false,xp:0};
+ return {...result,id,practice:true,saved:false,submitted:false,xp:0,simulatedXp:spanishLessonXp(result.score,result.total)};
 }
 export async function submitMathTraining(db,uid,payload,env){
  permitted(uid,'tim');
@@ -572,7 +577,7 @@ async function previewPhysicsTraining(db,uid,payload){
  let graded;
  try{graded=gradePhysicsTask(id,answers,payload.bankVersion);}
  catch{throw new ApiFault(400,'invalid-physics-preview');}
- return {...graded,xp:0,practice:true,submitted:false,saved:false,
+ return {...graded,xp:0,practice:true,submitted:false,saved:false,simulatedXp:spanishLessonXp(graded.score,graded.total),
   message:'Simulation Parent : aucune note, tentative ou XP enregistrés.'};
 }
 async function getPhysicsTrainingProgress(db,uid,payload){
@@ -651,7 +656,7 @@ async function previewEnglishTraining(db,uid,payload){
  let graded;
  try{graded=gradeEnglishTask(id,answers,payload.bankVersion);}
  catch{throw new ApiFault(400,'invalid-physics-preview');}
- return {...graded,xp:0,practice:true,submitted:false,saved:false,
+ return {...graded,xp:0,practice:true,submitted:false,saved:false,simulatedXp:spanishLessonXp(graded.score,graded.total),
   message:'Simulation Parent : aucune note, tentative ou XP enregistrés.'};
 }
 async function getEnglishTrainingProgress(db,uid,payload){
@@ -731,7 +736,7 @@ async function previewSvtTraining(db,uid,payload){
  let graded;
  try{graded=gradeSvtTask(id,answers,payload.bankVersion);}
  catch{throw new ApiFault(400,'invalid-svt-preview');}
- return {...graded,xp:0,practice:true,submitted:false,saved:false,
+ return {...graded,xp:0,practice:true,submitted:false,saved:false,simulatedXp:spanishLessonXp(graded.score,graded.total),
   message:'Simulation Parent : aucune note, tentative ou XP enregistrés.'};
 }
 async function getSvtTrainingProgress(db,uid,payload){
@@ -811,7 +816,7 @@ async function previewHgTraining(db,uid,payload){
  let graded;
  try{graded=gradeHgTask(id,answers,payload.bankVersion);}
  catch{throw new ApiFault(400,'invalid-hg-preview');}
- return {...graded,xp:0,practice:true,submitted:false,saved:false,
+ return {...graded,xp:0,practice:true,submitted:false,saved:false,simulatedXp:spanishLessonXp(graded.score,graded.total),
   message:'Simulation Parent : aucune note, tentative ou XP enregistrés.'};
 }
 async function getHgTrainingProgress(db,uid,payload){
@@ -891,7 +896,7 @@ async function previewFrTraining(db,uid,payload){
  let graded;
  try{graded=gradeFrTask(id,answers,payload.bankVersion);}
  catch{throw new ApiFault(400,'invalid-fr-preview');}
- return {...graded,xp:0,practice:true,submitted:false,saved:false,
+ return {...graded,xp:0,practice:true,submitted:false,saved:false,simulatedXp:spanishLessonXp(graded.score,graded.total),
   message:'Simulation Parent : aucune note, tentative ou XP enregistrés.'};
 }
 async function getFrTrainingProgress(db,uid,payload){
@@ -954,7 +959,7 @@ async function previewMathEntTask(db,uid,payload){
  let result;
  try{result=gradeMathEnt(id,answers,payload.bankVersion);}
  catch{throw new ApiFault(400,'invalid-math-ent-answers');}
- return {...result,xp:0,practice:true,submitted:false,saved:false,
+ return {...result,xp:0,practice:true,submitted:false,saved:false,simulatedXp:spanishLessonXp(result.score,result.total),
   message:'Essai Parent non enregistré, aucun résultat de Tim modifié.'};
 }
 async function getMathEntProgress(db,uid,payload){
@@ -1032,7 +1037,7 @@ async function previewPhysicsEntTask(db,uid,payload){
  let graded;
  try{graded=physicsEntGrade(id,answers,payload.bankVersion);}
  catch{throw new ApiFault(400,'invalid-physics-ent-answers');}
- return {...graded,practice:true,saved:false,submitted:false,xp:0,
+ return {...graded,practice:true,saved:false,submitted:false,xp:0,simulatedXp:spanishLessonXp(graded.score,graded.total),
   message:'Essai Parent, sans note ni XP et sans écriture en base de données.'};
 }
 async function getPhysicsEntProgress(db,uid,payload){
@@ -1078,7 +1083,7 @@ async function previewSpanishEntTraining(db,uid,payload){
  let report;
  try{report=gradeSpanishEntTask(id,answers,translationsUsed);}
  catch{throw new ApiFault(400,'invalid-spanish-preview');}
- return {...report,practice:true,submitted:false,saved:false,xp:0,
+ return {...report,practice:true,submitted:false,saved:false,xp:0,simulatedXp:spanishLessonXp(report.score,report.total),
   message:'Essai Parent : aucun résultat ou XP enregistré pour Tim.'};
 }
 async function submitSpanishEntTraining(db,uid,payload){
@@ -1154,7 +1159,7 @@ async function previewMixedChallenge(db,uid,payload){
  let graded;
  try{graded=gradeMixedMission(mission,answers,translationsUsed,{allowIncomplete:true});}
  catch{throw new ApiFault(400,'invalid-mixed-preview');}
- return {...graded,id,practice:true,saved:false,submitted:false,xp:0,
+ return {...graded,id,practice:true,saved:false,submitted:false,xp:0,simulatedXp:simulatedExerciseXp(mission,graded),
   message:'Simulation Parent non enregistrée : aucun résultat, aucune tentative, aucun XP de Tim modifié.'};
 }
 async function getMixedChallengePlan(db,uid){
@@ -1519,7 +1524,8 @@ async function familySpanishLegacyReview(db,uid,payload){
  if(uid!==TIM_UID&&uid!==PARENT_UID)throw new ApiFault(403,'forbidden');
  const task=buildSpanishTasks(payload.id,SPANISH_COURSE);if(!task)throw new ApiFault(404,'exercise-not-found');
  if(uid===TIM_UID){const a=await db.get('attempts/'+payload.id);if(!a||a.authorUid!==uid||!schoolCorrectionIsOpen(a,parisDate(new Date())))throw new ApiFault(403,'correction-locked');}
- return evaluateSpanishTask(task,payload.answers);
+ const report=evaluateSpanishTask(task,payload.answers);
+ return uid===PARENT_UID?{...report,practice:true,saved:false,submitted:false,xp:0,simulatedXp:spanishLessonXp(report.score,report.total)}:report;
 }
 async function gradeEnglishFreePractice(_db,uid,payload){
  allowedFamily(uid);
@@ -1685,7 +1691,7 @@ async function auditPublishedImport(db,uid,payload){
 export async function handleRequest(request,env){
  const url=new URL(request.url);
  if(url.pathname==='/api/status'&&request.method==='GET')
-  return respond({available:Boolean(env.FIREBASE_SERVICE_ACCOUNT),platform:'cloudflare-pages',lessonTrainingXpPolicy:'7-5-0-v1',mixedChallengesVersion:'mixed-202611-v1',mixedDailyRollout:'2026-11-13-separate-ids',features:{parentExercisePreview:true,mathParentPreview:true,frTraining:true,frParentPreview:true,frLessons:11,frExercises:22,hgTraining:true,hgParentPreview:true,hgLessons:9,hgExercises:18,svtTraining:true,svtParentPreview:true,svtLessons:7,svtExercises:14,physicsParentPreview:true,physicsEntInteractive:true,physicsEntOriginalTasks:2,mathEntInteractive:true,mathEntOriginalTasks:2,spanishParentPreview:true,mixedParentPreview:true}});
+  return respond({available:Boolean(env.FIREBASE_SERVICE_ACCOUNT),platform:'cloudflare-pages',lessonTrainingXpPolicy:'7-5-0-v1',mixedChallengesVersion:'mixed-202611-v1',mixedDailyRollout:'2026-11-13-separate-ids',features:{parentResultAnimation:true,parentExercisePreview:true,mathParentPreview:true,frTraining:true,frParentPreview:true,frLessons:11,frExercises:22,hgTraining:true,hgParentPreview:true,hgLessons:9,hgExercises:18,svtTraining:true,svtParentPreview:true,svtLessons:7,svtExercises:14,physicsParentPreview:true,physicsEntInteractive:true,physicsEntOriginalTasks:2,mathEntInteractive:true,mathEntOriginalTasks:2,spanishParentPreview:true,mixedParentPreview:true}});
  if(url.pathname!=='/api/tim')return respond({error:'not-found'},404);
  try{
   if(request.method!=='POST')throw new ApiFault(405,'method-not-allowed');
