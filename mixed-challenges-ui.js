@@ -202,7 +202,9 @@ function open(ex,ctx={}){
      const graded=await window.__TIM_BRIDGE.mixedMissionPreview(ex.id,state.answers,state.translated);
      if(!graded||graded.practice!==true||graded.saved!==false||graded.xp!==0)
       throw Error('Essai non confirmé comme non enregistré.');
-     preview=graded;state.stage='result';showResult();return;
+     preview=graded;state.stage='result';showResult();
+     try{await window.TIM_ANIMATIONS?.playParentResult?.(ex,graded);}catch(error){console.warn('Animation Parent indisponible',error);}
+     return;
     }
     const reviewChanges=Array.isArray(state.baseline)?
      state.answers.flatMap((after,i)=>state.baseline[i]!==after?
@@ -235,8 +237,9 @@ function open(ex,ctx={}){
   if(!report){copy.append(E('p','Copie en cours de récupération.'));host.append(copy);return;}
   copy.append(E('h3',(parent?'Note de mon essai Parent : ':'Ma note : ')+
     (finite(report.score)?Number(report.score).toLocaleString('fr-FR')+'/'+report.total:'à actualiser')));
-  copy.append(E('p',parent?'ESSAI PARENT · 0 XP · aucune note de Tim enregistrée.':
+  copy.append(E('p',parent?'ESSAI PARENT · '+window.TIM_ANIMATIONS.parentXpLabel(report)+' · 0 XP enregistrés. Aucun résultat de Tim modifié.':
    'XP obtenus : '+(finite(report.xp)?(report.xp>=0?'+':'')+report.xp:'à confirmer')+' XP','mix-advice'));
+  if(parent)copy.append(btn('Revoir l’animation de ma note et de mes XP simulés',()=>window.TIM_ANIMATIONS?.playParentResult?.(ex,report),'mix-btn replay-result-animation'));
   // Replay visuel seulement, depuis la copie déjà confirmée par le serveur.
   if(!parent&&!guest&&old&&report.correctionStatus==='released'&&!report.correctionLocked&&
      typeof report.xp==='number'&&Number.isFinite(report.xp)&&
