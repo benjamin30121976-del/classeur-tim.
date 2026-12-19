@@ -160,7 +160,7 @@ function bonusMissionPanel(onHome=false,subject=''){
    b.append(E('span','bonus-mission-number',done?'✓':String(i+1)));
    const copy=E('span','bonus-mission-copy');
    copy.append(E('strong','',ex.title),E('small','',done?'Terminé · '+(Number.isFinite(done.score)?done.score+'/10 · ':'')+(Number.isFinite(done.xp)?done.xp+' XP':'Résultat consultable'):'À faire · 10 questions · jusqu’à 5 XP'));
-   b.append(copy,E('span','bonus-mission-status',window.__TIM_GUEST?'Consulter':done?'Voir le résultat':'Faire le défi'));
+   b.append(copy,E('span','bonus-mission-status',window.__TIM_GUEST?'Consulter':window.__TIM_PARENT?'Essai Parent':done?'Voir le résultat':'Faire le défi'));
    b.addEventListener('click',()=>openExercise(ex.id));box.append(b);
   }
   if(!available.length)box.append(E('p','bonus-empty','Aucun exercice bonus publié dans cette matière.'));
@@ -805,6 +805,17 @@ function renderExerciseIndex(){
  if(exerciseSubject==='Mathématiques'){renderMathOfficialExercises(root,toolbar);renderEntBatchExerciseIndex(root);return;}
  if(!exerciseSubject){
   finder.classList.add('hide');root.className='matter-grid';
+  if(exerciseMode==='parent-all'&&window.__TIM_PARENT&&!window.__TIM_GUEST){
+   root.className='clicklist';
+   if(pageTitle)pageTitle.textContent='Essais Parent — questionnaires';
+   if(pageIntro)pageIntro.textContent='Choisissez un questionnaire : correction sans enregistrement, même si Tim l’a déjà terminé.';
+   toolbar.append(button('← Tous les exercices',()=>{exerciseMode='';renderExerciseIndex();scrollTop();},'group-back'));
+   const all=DATA.exercises.filter(ex=>ex.enabled!==false&&ex.kind!=='translation-help-log'&&ex.questions?.length&&!entReplacementFor(ex));
+   const filter=E('input','answer');filter.type='search';filter.placeholder='Rechercher par matière ou titre';filter.setAttribute('aria-label','Rechercher un questionnaire Parent');
+   const list=E('div','clicklist');root.append(filter,list);
+   const draw=()=>{clear(list);const term=norm(filter.value);const rows=all.filter(ex=>!term||norm((ex.subject||'')+' '+ex.title+' '+ex.kind).includes(term));list.append(E('p','small',rows.length+' questionnaires'));for(const ex of rows)list.append(cardAction(ex.title,[ex.subject||'Matières mélangées',ex.questions.length+' questions'].join(' · '),'Essai sans enregistrement',()=>openExercise(ex.id,{skipOpening:true}),'Essai Parent'));};
+   filter.addEventListener('input',draw);draw();return;
+  }
   if(exerciseMode==='daily-free'){
    root.className='clicklist tim-daily-directory';
    if(pageTitle)pageTitle.textContent='Mes défis quotidiens';
@@ -851,6 +862,7 @@ function renderExerciseIndex(){
    ['daily-free','⚡','Défis quotidiens',dailyCount+' séries · 10 questions · jusqu’à +3 XP'],
    ['bonus-mission','⭐','Défis bonus','Choisir une matière puis un défi']
   ];
+  if(window.__TIM_PARENT&&!window.__TIM_GUEST)entries.unshift(['parent-all','✓','Essais Parent — questionnaires','Tous les questionnaires généraux et défis, sans note ni XP de Tim']);
   for(const [mode,icon,title,desc] of entries){
    const b=E('button','exercise-menu-action');b.type='button';
    b.append(E('span','exercise-menu-icon',icon));
@@ -1005,7 +1017,9 @@ function renderImportedQuestionDiagram(row,ex,q){
  row.append(img);
 }
 function openExercise(id,options={}){const ex=exerciseBy(id);if(!ex)return;
- if(ex.timEntBatch===true&&!attemptFor(id)){
+ const parentPractice=!!window.__TIM_PARENT&&!window.__TIM_GUEST;
+ if(parentPractice&&ex.timEntBatch===true){const rev=entReplacementFor(ex);if(rev)return openExercise(rev.id,options);}
+ if(!parentPractice&&ex.timEntBatch===true&&!attemptFor(id)){
   const prior=ex.replacesId&&exerciseBy(ex.replacesId);
   if(prior&&attemptFor(prior.id))return openExercise(prior.id,options);
   const revision=entReplacementFor(ex);if(revision)return openExercise(revision.id,options);
@@ -1049,7 +1063,7 @@ function openExercise(id,options={}){const ex=exerciseBy(id);if(!ex)return;
  // devoir scolaire déjà rendu. Le serveur revérifie la date à la validation.
  const retryMode=options.retrySchool===true&&schoolTask&&
   !window.__TIM_PARENT&&!window.__TIM_GUEST&&Boolean(attemptFor(id));
- const existing=retryMode?null:attemptFor(id);
+ const existing=retryMode||parentPractice?null:attemptFor(id);
  const completedChallenge=Boolean(existing&&['daily','weekly','sunday','bonus-parent','bonus-day'].includes(ex.kind));
  const isHomeworkDetail=ex.homeworkBonus===true;
  window.__TIM_OPEN_EXERCISE_ID=id;page('exercices');
@@ -1082,14 +1096,14 @@ function openExercise(id,options={}){const ex=exerciseBy(id);if(!ex)return;
   const body=E('div','homework-detail-body');
   body.append(E('div','homework-detail-kicker','RÉVISION DU DEVOIR'),
    E('h2','',cleanTitle),
-   E('p','homework-detail-facts',ex.questions.length+' questions · Une seule tentative · Correction expliquée après validation'),
+   E('p','homework-detail-facts',ex.questions.length+(parentPractice?' questions · Essai Parent · Correction sans enregistrement':' questions · Une seule tentative · Correction expliquée après validation')),
    E('p','homework-detail-disclaimer','Exercice créé dans le classeur pour réviser. Ce n’est pas la fiche originale du professeur.'));
   topic.append(band,body);
   root.append(topic);
   // Conseils de méthode affichés après le titre, sans cours ni réponse suggérée.
  }else{
   root.append(badge(ex.level),E('h2','',ex.title));
-  root.append(E('p','intro',exerciseDescription(ex)));
+  root.append(E('p','intro',parentPractice?'Essai Parent · correction expliquée, sans note, tentative ni XP de Tim.':exerciseDescription(ex)));
   if(retryMode)root.append(notice(
    'Nouvelle tentative du devoir scolaire · 0 XP. Ta copie précédente est conservée. '+
    'Tu recevras ta nouvelle note, sans voir les corrections avant l’échéance.',
@@ -1122,14 +1136,14 @@ function openExercise(id,options={}){const ex=exerciseBy(id);if(!ex)return;
   advice.append(content);root.append(advice);
  }
  if(!completedChallenge)root.append(makeAttachmentPanel('exercise',ex.id,{hideIfEmpty:isHomeworkDetail}));
-if(!window.__TIM_GUEST&&!ex.kind&&!attemptFor(ex.id)){
+if(!window.__TIM_GUEST&&!parentPractice&&!ex.kind&&!attemptFor(ex.id)){
  const mode=window.TIM_EXERCISE.mode(ex);
  const modeInfo=notice(mode==='school'?'Devoir scolaire · 0 XP · Note après validation · Corrigé à partir du lendemain de l’échéance (si correction automatique).':mode==='bonus'?(isHomeworkDetail?'Bonus devoirs · 7–10/10 : +1 XP · 5–6/10 : +0,5 XP · 0–4/10 : 0 XP · Aucun plafond quotidien.':'Bonus · 10/10 : +2 XP · Dès 6/10 : +1 XP · Aucun plafond quotidien.'):'Cet exercice n’est pas encore disponible.');modeInfo.id='tim-exercise-mode-info';if(isHomeworkDetail)modeInfo.classList.add('homework-detail-mode-info');root.append(modeInfo);
 }
 showTaskGuide(root); // Un seul rappel court au début du bonus, pas dix répétitions.
 if(window.__TIM_GUEST){root.append(notice('Visite en lecture seule : tu peux voir les questions, mais tu ne peux ni répondre ni valider.','guest-preview'));
  for(const [i,q] of ex.questions.entries()){const row=E('div','q');row.append(E('strong','',(i+1)+'. '+bonusPrompt(q,i)));if(typeof renderEntSpanishQuestionAids==='function')renderEntSpanishQuestionAids(row,ex,q,bonusPrompt(q,i));bonusFigure(row,i);if(typeof renderImportedQuestionDiagram==='function')renderImportedQuestionDiagram(row,ex,q);const choices=q.options||q.choices;if(Array.isArray(choices)){const ul=E('ul');for(const option of choices)ul.append(E('li','',typeof option==='object'?(option?.label??option?.text??option?.value??''):option));row.append(ul);}root.append(row);}return;}
-const old=existing,draft=drafts()[ex.id]||[];let form=E('div','panel');let controls=[];
+const old=existing,draft=parentPractice?[]:(drafts()[ex.id]||[]);let form=E('div','panel');let controls=[];
 ex.questions.forEach((question,i)=>{const row=E('div','q');row.append(E('div','qtitle',(i+1)+'. '+bonusPrompt(question,i)));if(typeof renderEntSpanishQuestionAids==='function')renderEntSpanishQuestionAids(row,ex,question,bonusPrompt(question,i));bonusFigure(row,i);if(typeof renderImportedQuestionDiagram==='function')renderImportedQuestionDiagram(row,ex,question);const rawPrevious=old?old.answers[i]?.response:draft[i];const previous=typeof rawPrevious==='string'?rawPrevious.split(' ||| ')[0]:rawPrevious;if(question.type==='mc'){let options=E('div','check-answers');question.options.forEach((option,j)=>{const label=E('label','choose');const input=E('input');input.type='radio';input.name='question-'+ex.id+'-'+i;input.value=String(j);input.checked=previous!==undefined&&String(previous)===String(j);input.disabled=!!old;input.addEventListener('change',saveDraft);label.append(input,E('span','',option));options.append(label);});row.append(options);controls.push({kind:'mc',name:'question-'+ex.id+'-'+i});}else{const input=question.type==='free'?E('textarea','answer wide'):E('input','answer');if(question.type==='text'){input.type='text';input.autocomplete='off';input.spellcheck=false;input.placeholder=ex.subject==='Mathématiques'?'Écris le résultat, par exemple 5/8 ou 12 cm':ex.subject==='Espagnol'?'Écris la réponse en espagnol':ex.subject==='Anglais'?'Écris la réponse en anglais':'Écris ta réponse';}else{input.rows=6;input.placeholder='Écris ta lettre ici…';}input.value=previous===undefined?'':safe(previous);input.disabled=!!old;input.addEventListener('input',saveDraft);row.append(input);if(ex.kind==='bonus-day'&&ex.subject==='Mathématiques'&&question.reasoningRequired){
  const detailed=question.reasoningCheck?.kind==='rectangle-perimeter-v1';
  const initial=old?String(old.answers?.[i]?.reasoning||''):String(draft[i]||'').split(' ||| ')[1]||'';
@@ -1152,7 +1166,7 @@ function values(){return controls.map(c=>c.kind==='mc'?(document.querySelector('
  c.kind==='reasoning-v2'?c.node.value.trim()+' ||| '+JSON.stringify({calculation:c.work.value.trim(),conclusion:c.conclusion.value.trim()}):c.node.value.trim());}
 function reasoningReady(c){return c.kind==='reasoning'?(!!c.node.value.trim()&&!!c.work.value.trim()):
  c.kind==='reasoning-v2'?(!!c.node.value.trim()&&!!c.work.value.trim()&&!!c.conclusion.value.trim()):true;}
-function saveDraft(){if(old)return;const d=drafts();d[id]=values();save(DRAFT_KEY,d);}
+function saveDraft(){if(old||parentPractice)return;const d=drafts();d[id]=values();save(DRAFT_KEY,d);}
 if(old){
  const schoolHomework=ex.kind==='school'||(ex.category==='school'&&ex.kind!=='training'&&
   Boolean(ex.homeworkDue||ex.due||ex.entHomeworkOriginal));
@@ -1239,7 +1253,42 @@ if(old){
   renderFeedback(ex,old,root);
  }else root.append(notice('Correction en attente du parent ou en cours de chargement.'));
  if(!challenge&&typeof old.xp==='number')root.append(E('div','xp-award',(old.xp>=0?'+':'')+old.xp+' XP'));
-} else if(window.__TIM_PARENT){controls.forEach(c=>{if(c.node)c.node.disabled=true;else for(const el of form.querySelectorAll('input'))el.disabled=true;});root.append(notice('Aperçu parent : seul Tim peut répondre et valider cet exercice.'));}else{
+} else if(parentPractice){
+ root.append(notice('ESSAI PARENT — vous pouvez recommencer autant de fois que vous le souhaitez. Rien ne sera enregistré dans le compte Tim.'));
+ const submit=button('Corriger mon essai Parent (0 XP)',async()=>{
+  const vals=values();
+  if(vals.some(v=>!safe(v).trim())||controls.some(c=>!reasoningReady(c))){
+   alert('Complétez toutes les réponses et les démarches demandées.');return;
+  }
+  submit.disabled=true;submit.textContent='Calcul de la correction…';
+  try{
+   const report=await window.__TIM_BRIDGE.parentExercisePreview(id,vals);
+   // Une navigation avant le retour serveur ne doit pas écraser un autre écran.
+   if(!submit.isConnected||window.__TIM_OPEN_EXERCISE_ID!==id)return;
+   root.replaceChildren(button('← Retour aux exercices',()=>{root.classList.remove('active');document.getElementById('exercise-index').classList.remove('hide');renderExerciseIndex();scrollTop();},'plain back'),
+    E('h2','',ex.title),E('h3','',report.total>0?'Note de mon essai : '+report.score+'/'+report.total:'Rédaction : à comparer à la réponse modèle'),
+    notice(report.needsReview?'Note des questions corrigibles automatiquement ; la rédaction reste à comparer au modèle. Aucune note de Tim enregistrée.':'Essai Parent terminé · 0 XP · aucune note ni tentative de Tim enregistrée.'));
+   for(const [i,answer] of report.answers.entries()){
+    const q=ex.questions[i],row=E('section','panel feedback');
+    row.append(E('h3','',(i+1)+'. '+(answer.question||q.q)),E('p','','Ma réponse : '+safe(q.type==='mc'?(q.options?.[Number(answer.response)]??answer.response):answer.response)));
+    bonusFigure(row,i);renderImportedQuestionDiagram(row,ex,q);
+    row.append(E('p',answer.correct===true?'correct':answer.correct===false?'wrong':'subtle',answer.correct===true?'Bonne réponse.':answer.correct===false?'Réponse à revoir.':'Rédaction : correction automatique non applicable.'));
+    if(answer.expected!==undefined&&answer.expected!==null)row.append(E('p','correct','Réponse attendue / repères : '+safe(answer.expected)));
+    if(answer.reasoningDetails){row.append(E('p','','Calcul : '+safe(answer.reasoningDetails.calculation)),E('p','','Conclusion : '+safe(answer.reasoningDetails.conclusion)));}
+    else if(answer.reasoning)row.append(E('p','','Démarche : '+safe(answer.reasoning)));
+    if(answer.explanation)row.append(E('p','','Explication : '+answer.explanation));
+    root.append(row);
+   }
+   root.append(button('Recommencer un essai Parent',()=>openExercise(id,{skipOpening:true}),'btn'));
+   scrollTop();
+  }catch(err){
+   if(!submit.isConnected)return;
+   submit.disabled=false;submit.textContent='Corriger mon essai Parent (0 XP)';
+   alert('Essai non enregistré : '+String(err?.message||err));
+  }
+ },'btn parent-practice-submit');
+ root.append(submit);
+}else{
  const submit=button('Valider définitivement cet exercice',async()=>{
   const vals=values();
   if(vals.some(v=>!safe(v).trim())||controls.some(c=>!reasoningReady(c))){alert('Réponds à toutes les questions et écris ta démarche lorsque cela est demandé.');return;}
@@ -1909,7 +1958,7 @@ function freeEntDailyPanel(compact=false){
   const subjects=[...new Set(ex.questions.map(q=>String(q.subject||'').trim()).filter(Boolean))];
   list.append(cardAction('Défi quotidien libre — Série '+index,
    '10 questions · jusqu’à +3 XP · '+(subjects.join(' / ')||'Matières mélangées'),
-   'Révision libre · aucune date à attendre',()=>openExercise(ex.id),window.__TIM_GUEST?'Consulter':attemptFor(ex.id)?'Voir la copie':'Faire le défi'));
+   'Révision libre · aucune date à attendre',()=>openExercise(ex.id),window.__TIM_GUEST?'Consulter':window.__TIM_PARENT?'Essai Parent':attemptFor(ex.id)?'Voir la copie':'Faire le défi'));
  }
  section.append(list);
  if(compact)section.append(button('Voir les '+all.length+' défis quotidiens disponibles',()=>{
@@ -2005,6 +2054,7 @@ function missionCard(kind){
  const dow=new Date((meta.today||'2026-11-08')+'T12:00:00Z').getUTCDay(),open=sunday?dow===0:dow===6;
  const actions=E('div','challenge-card-actions');
  if(!ex)actions.append(badge('À venir'));
+ else if(window.__TIM_PARENT&&!window.__TIM_GUEST)actions.append(button('Essai Parent (sans XP)',()=>openExercise(ex.id,{skipOpening:true}),'mission-launch'));
  else if(done&&legacySundayDone)actions.append(badge('✓ Défi du dimanche déjà validé · copie conservée','green'));
  else if(done)actions.append(badge('✓ Déjà validé · '+(done.score===null?'correction en attente':done.score+'/'+done.total),'green'),button('Voir ma validation',()=>openExercise(ex.id),'small-cta'));
  else if(window.__TIM_GUEST){if(!open)actions.append(badge(sunday?'Validation le dimanche':'Validation le samedi'));actions.append(button('Consulter les questions',()=>openExercise(ex.id),'mission-launch'));}
@@ -2505,6 +2555,7 @@ function renderMatiere(name,openLessonId=null,openEntId=null){
    back:renderMatieres,original:openLesson,exercise:openExercise,
    renderBlock:buildBlock,mountAttachments:id=>makeAttachmentPanel('lesson',id,{inlineRequired:true,readOnly:true}),renderFigures:loadInlineLessonFigures,
    task:id=>window.__TIM_BRIDGE.mathTrainingTask(id),
+   preview:(id,answers,bankVersion)=>window.__TIM_BRIDGE.mathTrainingPreview(id,answers,bankVersion),
    submit:(id,answers,bankVersion)=>window.__TIM_BRIDGE.mathTrainingSubmit(id,answers,bankVersion),
    progress:()=>window.__TIM_BRIDGE.mathTrainingProgress()
   });
