@@ -1215,7 +1215,7 @@ async function openSession(user){
    const ex=window.__TIM_DATA?.exercises?.find(x=>x.id===id);
    const r=(await cloudCallable('familyLegacyGrade')({id,answers})).data;
    if(!r)throw Error('Dix réponses sont nécessaires.');
-   return {...r,practice:true,saved:false,xp:0};
+   return {...r,practice:true,saved:false,submitted:false,simulatedXp:r.xp,xp:0};
   },
   mathNov12Submit:async(id,answers)=>{
    if(activeUser?.uid!==TIM_UID)throw Error('Seul Tim peut valider cet exercice.');
@@ -1293,7 +1293,7 @@ async function openSession(user){
    if(window.TIM_ES12_STUDY?.isId(id)){
     const report=(await cloudCallable('familyLegacyGrade')({id,answers,translationsUsed})).data;
     if(!report)throw Error('Les dix réponses sont nécessaires pour vérifier l’essai Parent.');
-    return {...report,practice:true,saved:false,xp:0};
+    return {...report,practice:true,saved:false,submitted:false,simulatedXp:report.xp,xp:0};
    }
    const r=await cloudCallable('previewSpanishEntTraining')({id,answers,translationsUsed});
    if(r.data?.practice!==true||r.data?.saved!==false||r.data?.xp!==0||
@@ -1515,7 +1515,7 @@ async function openSession(user){
     throw Error('Questionnaire invalide.');
    const report=(await cloudCallable('previewParentExercise')({id,answers})).data;
    if(report?.id!==id||report.practice!==true||report.saved!==false||report.submitted!==false||
-      report.xp!==0||!Number.isFinite(report.score)||!Number.isFinite(report.total)||
+      report.xp!==0||!Number.isFinite(report.simulatedXp)||!Number.isFinite(report.score)||!Number.isFinite(report.total)||
       report.answers?.length!==answers.length)
     throw Error('Correction de l’essai non confirmée. Aucune copie de Tim n’a été modifiée.');
    return report;
@@ -1524,7 +1524,7 @@ async function openSession(user){
    if(activeUser?.uid!==PARENT_UID||window.__TIM_GUEST)throw Error('Essai réservé au Parent.');
    const report=(await cloudCallable('previewMathTraining')({id,answers,bankVersion})).data;
    if(report?.id!==id||report.practice!==true||report.saved!==false||report.submitted!==false||
-      report.xp!==0||report.bankVersion!==bankVersion||!Number.isFinite(report.score)||report.items?.length!==10)
+      report.xp!==0||!Number.isFinite(report.simulatedXp)||report.bankVersion!==bankVersion||!Number.isFinite(report.score)||report.items?.length!==10)
     throw Error('Correction de l’essai mathématique non confirmée.');
    return report;
   },
@@ -1539,7 +1539,7 @@ async function openSession(user){
    const response=await cloudCallable('previewMixedChallenge')({id,answers,translationsUsed});
    const graded=response?.data;
    if(graded?.practice!==true||graded?.saved!==false||graded?.submitted!==false||
-      graded?.xp!==0||!Number.isFinite(graded?.score)||
+      graded?.xp!==0||!Number.isFinite(graded?.simulatedXp)||!Number.isFinite(graded?.score)||
       graded?.total!==answers.length||graded?.answers?.length!==answers.length)
     throw Error('Correction non confirmée : aucune note de Tim n’a été modifiée.');
    return graded;
@@ -2003,7 +2003,7 @@ async function openSession(user){
  }
  document.querySelectorAll('[data-nav="parent"]').forEach(el=>el.hidden=!isParent);
  document.getElementById('logout-button').onclick=()=>{try{sessionStorage.removeItem(TIM_CATALOGUE_KEY);}catch{}return signOut(auth);};
- const sc=document.createElement('script');sc.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2&es=espagnol-rangement-20261208&access=stable-20261208&pc=physique-rangement-20261208&en=anglais-rangement-20261208&free=anglais-libre-20261208&exmenu=mobile-20261208&study=20261214-v6&parentPractice=20261219-v1';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
+ const sc=document.createElement('script');sc.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2&es=espagnol-rangement-20261208&access=stable-20261208&pc=physique-rangement-20261208&en=anglais-rangement-20261208&free=anglais-libre-20261208&exmenu=mobile-20261208&study=20261214-v6&parentPractice=20261219-v2';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
  sc.addEventListener('load',()=>{try{if(document.querySelector('.mission-hero'))window.TIM_INTRO_SHOW?.();}catch(e){console.warn('Animation d’ouverture indisponible :',e);}});
  document.body.append(sc);appLoaded=true;
 }
