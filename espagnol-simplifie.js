@@ -291,7 +291,7 @@ function drawCorrection(slot,report,lessonNumber,ensureLesson){
  const wrapper=css(el('section',undefined,'tim-es-training-result'),ST.panel);
  const title=css(el('h4',(parentPractice?'Simulation Parent — ':'Résultat de l’exercice — ')+String(score).replace('.',',')+' / 10 points'),ST.title);
  wrapper.append(title);
- p(wrapper,parentPractice?'Simulation du Parent : 0 XP, aucune tentative ni note enregistrée pour Tim.':'Ce résultat mesure la compréhension de la leçon. Ce n’est pas une note scolaire. XP gagnés : '+Number(report.xp||0).toLocaleString('fr-FR')+' XP.','font-size:15px;font-weight:750;color:#263d89;line-height:1.6');
+ p(wrapper,parentPractice?'Simulation Parent · '+window.TIM_ANIMATIONS.parentXpLabel(report)+' · 0 XP enregistrés. Aucun résultat de Tim modifié.':'Ce résultat mesure la compréhension de la leçon. Ce n’est pas une note scolaire. XP gagnés : '+Number(report.xp||0).toLocaleString('fr-FR')+' XP.','font-size:15px;font-weight:750;color:#263d89;line-height:1.6');
  if(Number.isInteger(report.translationHelpCount))p(wrapper,'Traduction française consultée pour '+report.translationHelpCount+' question(s) sur 10. Aucune pénalité.','font-weight:850;color:#263d89;font-size:15px');
  if(report.xpPolicyPending===true)p(wrapper,'Le serveur a attribué les XP de l’ancien barème à cette copie ; le total affiché correspond aux XP réellement enregistrés.','font-weight:750;color:#87501b;font-size:14px');
  if(report.translationHelpSyncPending===true)p(wrapper,'Le compteur est conservé sur cet appareil, mais sa synchronisation avec le compte Parent n’a pas été confirmée par Firebase.','font-weight:750;color:#87501b;font-size:14px');
@@ -480,8 +480,14 @@ function renderQuestions(slot,task,lessonNumber,after,ensureLesson){
     const report=parentPractice
      ?await window.__TIM_BRIDGE.spanishEntTrainingPreview(task.id,answers,translationsUsed)
      :await window.__TIM_BRIDGE.spanishEntTrainingSubmit(task.id,answers,translationsUsed);
+    if(!slot.isConnected)return;
     drawCorrection(slot,report,lessonNumber,ensureLesson);
-    if(!parentPractice)await after();
+    if(parentPractice){
+     const replay=button('Revoir l’animation de ma note');replay.onclick=()=>window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},report);
+     const retry=button('Recommencer un essai Parent');retry.onclick=()=>renderQuestions(slot,task,lessonNumber,after,ensureLesson);
+     slot.append(replay,retry);
+     try{await window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},report);}catch(error){console.warn('Animation Parent indisponible',error);}
+    }else await after();
    }catch(e){
     if(parentPractice){
      feedback.textContent='Essai non enregistré : '+(e?.message||'correction momentanément indisponible');
@@ -729,3 +735,4 @@ async function render(root,opts={},helpers={}){
 }
 window.TIM_SPANISH_SIMPLIFIED={render,renderQuestions,drawCorrection,sourceSummary:id=>ENT_WHAT_WAS_DONE[id]||'',lessons:LESSONS.map((x,i)=>({id:x[0],num:i+1,name:x[2]}))};
 })();
+
