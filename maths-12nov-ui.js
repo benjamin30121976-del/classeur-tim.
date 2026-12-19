@@ -11,8 +11,8 @@ function render(slot,id,back){
  const result=report=>{
   if(!slot.isConnected)return;
   const questions=Array.isArray(report.items)?report.items:[];
-  slot.innerHTML='<h3>Note : '+esc(report.score)+' / 10 · '+esc(Number(report.xp??0).toLocaleString('fr-FR'))+' XP</h3>'+
-   '<p>'+(window.__TIM_PARENT?'Essai Parent · aucune note ni tentative de Tim enregistrée.':'Exercice terminé. Une seule validation. Les réponses restent consultables.')+'</p>'+ 
+  slot.innerHTML='<h3>Note : '+esc(report.score)+' / 10 · '+esc(window.__TIM_PARENT?window.TIM_ANIMATIONS.parentXpLabel(report):Number(report.xp??0).toLocaleString('fr-FR')+' XP')+'</h3>'+
+   '<p>'+(window.__TIM_PARENT?'Essai Parent · 0 XP enregistrés · aucune note ni tentative de Tim enregistrée.':'Exercice terminé. Une seule validation. Les réponses restent consultables.')+'</p>'+ 
    (report.xpPolicyPending?'<p class="spx-training-warning">Le serveur a conservé l’ancien barème pour cette copie. Le nombre de XP affiché est celui réellement enregistré.</p>':'')+
    '<p>'+questions.filter(x=>x.correct).length+' bonnes réponses sur '+questions.length+'.</p>'+
    questions.map((q,i)=>'<section class="spx-training-question math12-correction"><h4>Question '+(i+1)+' — '+(q.correct?'Réussie':'À revoir')+'</h4>'+
@@ -74,7 +74,9 @@ function render(slot,id,back){
     try{
      const report=window.__TIM_PARENT?await bridge.mathNov12Preview(id,values):await bridge.mathNov12Submit(id,values);
      if(!report||!Number.isInteger(report.score)||report.items?.length!==10)throw Error('La correction n’est pas confirmée.');
+     if(!slot.isConnected)return;
      result(report);
+     if(window.__TIM_PARENT)try{await window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},report);}catch(error){console.warn('Animation Parent indisponible',error);}
     }catch(error){
      if(!window.__TIM_PARENT){
       try{
