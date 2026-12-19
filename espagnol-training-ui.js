@@ -140,14 +140,11 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
    if(parent){
     const submit=slot.querySelector('#spx-training-submit');submit.disabled=true;
     check.textContent='Calcul de la correction…';
-    window.__TIM_BRIDGE.familySpanishLegacyReview(id,values).then(report=>{
+    window.__TIM_BRIDGE.familySpanishLegacyReview(id,values).then(async report=>{
      if(currentId!==id||!submit.isConnected)return;
      if(!Number.isFinite(report?.score)||report.items?.length!==10)throw Error('Correction incomplète.');
-     slot.innerHTML='<h3>Note de mon essai Parent : '+esc(report.score)+'/10</h3><p>0 XP · aucune note ni tentative de Tim enregistrée.</p>'+
-      report.items.map((a,i)=>'<section class="spx-training-correction"><h4>Question '+(i+1)+' · '+(a.correct?'Réussie':'À revoir')+'</h4><p>'+esc(a.prompt)+'</p><p>Ma réponse : '+esc(a.response)+'</p><p>Réponse attendue : '+esc(a.expected)+'</p><p>'+esc(a.explanation)+'</p></section>').join('')+
-      '<button type="button" class="spx-button" id="spx-parent-retry">Recommencer un essai Parent</button><button type="button" class="spx-training-back" id="spx-parent-return">← Liste des exercices</button>';
-     slot.querySelector('#spx-parent-retry').onclick=()=>openExercise(id);
-     slot.querySelector('#spx-parent-return').onclick=drawList;
+     await drawReview(report);
+     try{await window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},report);}catch(error){console.warn('Animation Parent indisponible',error);}
     }).catch(error=>{if(submit.isConnected){submit.disabled=false;check.textContent='Essai non enregistré : '+String(error.message||error);}});
     return;
    }
@@ -198,6 +195,7 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
    slot.querySelector('#spx-training-return').onclick=drawList;
    return;
   }
+  const practice=record.practice===true;
   const perfect=Number(record.score)===10&&record.items.length===10&&record.items.every(item=>item.correct===true);
   const answerText=(item,i)=>task.questions[i].type==='mc'?(task.questions[i].choices[Number(item.response)]||item.response):item.response;
   const review='<details class="spx-panel spx-exercise-review"><summary>Revoir mon exercice — questions et réponses</summary>'+
@@ -205,9 +203,9 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
     '<p>Ma réponse : '+esc(answerText(item,i))+'</p>').join('')+'</details>';
   slot.innerHTML='<button class="spx-training-back" type="button" id="spx-training-return">← Liste des exercices</button>'+
    '<h3>Exercice terminé · '+(task.mode==='Q'?'QCM ':'Écriture ')+task.series+'</h3>'+
-   '<p class="spx-training-score">'+(record.localOnly?'Résultat conservé sur cet appareil : ':'Résultat enregistré dans le compte : ')+record.score+' / 10 · '+(record.localOnly?'XP à confirmer':esc(Number(record.xp||0).toLocaleString('fr-FR'))+' XP')+'</p>'+
+   '<p class="spx-training-score">'+(practice?'Simulation Parent : ':record.localOnly?'Résultat conservé sur cet appareil : ':'Résultat enregistré dans le compte : ')+record.score+' / 10 · '+(practice?esc(window.TIM_ANIMATIONS.parentXpLabel(record))+' · 0 XP enregistrés':record.localOnly?'XP à confirmer':esc(Number(record.xp||0).toLocaleString('fr-FR'))+' XP')+'</p>'+
    (record.localOnly?'<p class="spx-training-warning">Résultat conservé localement. Il sera synchronisé avec le compte Tim dès que Firebase sera disponible.</p>':'')+
-   '<p class="spx-note">'+(perfect?'10/10 : toutes les réponses sont correctes. Aucune correction nécessaire.':'Une seule tentative. Les erreurs sont expliquées ci-dessous.')+'</p>'+
+   '<p class="spx-note">'+(perfect?'10/10 : toutes les réponses sont correctes. Aucune correction nécessaire.':practice?'Les erreurs sont expliquées ci-dessous. Tu peux refaire cet essai.':'Une seule tentative. Les erreurs sont expliquées ci-dessous.')+'</p>'+
    review+
    (perfect?'':record.items.map((item,i)=>({item,i})).filter(x=>!x.item.correct).map(({item,i})=>'<section class="spx-training-correction bad">'+
     '<h4>Question '+(i+1)+' · À revoir</h4>'+
@@ -221,6 +219,11 @@ function mount(root,{lesson,onBack,onHelp,onLesson}){
    '<button type="button" class="spx-button subtle" id="spx-review-help">Je n’ai pas compris</button></div>')+
    '<p class="spx-note">Pour continuer sans changer ta note, utilise les mises en situation libres ou les bonus XP de l’accueil.</p>';
   slot.querySelector('#spx-training-return').onclick=drawList;
+  if(practice){
+   const replay=document.createElement('button');replay.type='button';replay.className='spx-button';replay.textContent='Revoir l’animation de ma note';replay.onclick=()=>window.TIM_ANIMATIONS?.playParentResult?.({kind:'training'},record);
+   const retry=document.createElement('button');retry.type='button';retry.className='spx-button';retry.textContent='Recommencer un essai Parent';retry.onclick=()=>openExercise(record.id);
+   slot.append(replay,retry);
+  }
   if(!perfect){
    slot.querySelector('#spx-review-lesson').onclick=()=>onLesson?.();
    slot.querySelector('#spx-review-help').onclick=()=>onHelp?.();
