@@ -147,3 +147,17 @@
 .tim-result-card[data-gag] .tim-gag-scene{flex-shrink:0}
 .gag-name{font-weight:800!important;font-size:14px!important;line-height:1.2}
 @media(max-height:650px){.tim-gag-scene{width:min(100%,min(32dvh,260px))}.tim-gag-media{max-height:32dvh}.tim-result-card[data-gag]{gap:7px}.tim-result-card[data-gag] .tim-result-xp{font-size:34px}}
+
+/* Uniquement -2 XP : le verre virtuel occupe l'écran entier. */
+.tim-result-overlay[data-minus2]{padding:0;background:#020710;overflow:hidden}
+.tim-minus2-glass{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
+.tim-result-overlay[data-minus2] .tim-result-card[data-stage="note"]{width:min(100%,720px);height:100dvh;max-height:100dvh;overflow:hidden;justify-content:center;gap:8px;padding:12px 0;border:0;border-radius:0;background:#020710;box-shadow:none}
+.tim-result-overlay[data-minus2] .tim-result-card[data-stage="note"] .tim-gag-scene{width:min(100vw,calc(100dvh - 160px),680px);height:auto;max-height:none;aspect-ratio:1;border:0;border-radius:0;background:#020710;box-shadow:none}
+.tim-result-overlay[data-minus2] .tim-result-card[data-stage="note"] .tim-gag-media{max-height:none;object-fit:contain}
+.tim-result-overlay[data-minus2] .tim-result-card[data-stage="note"] .tim-gag-title{color:#d7e4f0;font-weight:650;font-size:12px;letter-spacing:.045em}
+.tim-result-overlay[data-minus2] .tim-result-card[data-stage="note"] .tim-result-values{min-height:0;gap:2px}
+.tim-result-overlay[data-minus2] .tim-result-card[data-stage="note"] .tim-result-note{font-size:clamp(23px,6.8vw,33px)}
+.tim-result-overlay[data-minus2] .tim-result-card[data-stage="note"] .tim-result-track{display:none}
+.tim-result-overlay[data-minus2] .tim-anim-skip{position:relative;z-index:6}
+.tim-result-overlay[data-minus2] .tim-result-card[data-stage="xp"]{width:min(calc(100% - 24px),480px)}
+@media(max-height:500px){.tim-result-overlay[data-minus2] .tim-result-card[data-stage="note"] .tim-gag-scene{width:min(100vw,calc(100dvh - 105px))}.tim-result-overlay[data-minus2] .tim-result-card[data-stage="note"] .tim-result-values,.tim-result-overlay[data-minus2] .tim-result-card[data-stage="note"] .tim-gag-title{display:none}}
