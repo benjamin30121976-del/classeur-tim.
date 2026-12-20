@@ -11,6 +11,8 @@ import {FR_QCM,FR_WRITTEN} from './fr-questions.mjs';
 import {sameShortAnswer,numericEquivalent} from './short-answer-equivalence.mjs';
 import {numericMathAnswerMatches} from './math-answer-equivalence.mjs';
 import {SUNDAY_BILAN_20261115} from './sunday-bilan-20261115.mjs';
+import {sunday40Id,buildSunday40,sundayDatesThrough,SUNDAY40_ROLLOUT} from './sunday-40.mjs';
+import {frozenSunday40} from './sunday40-frozen-20261220.mjs';
 
 const n=(s)=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
  .replace(/[¿?¡!.,;:]/g,'').replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
@@ -356,7 +358,26 @@ function selectQuestions(id,kind){
   return {...q,difficulty};
  });
 }
+// Banque de base du dimanche : les questions existantes associées à des leçons BIS datées.
+function sundayBaseQuestions(id){
+ const questions=[];
+ for(const [subject,formats] of Object.entries(B)){
+  if(subject==='es'||subject==='ma')continue; // banques plus complètes et datées dans sunday-curriculum.
+  for(const [format,list] of Object.entries(formats))for(const [i,make] of list.entries()){
+   const q=make(hash(id+'|base|'+subject+'|'+format+'|'+i)>>>1);
+   const lessonId=lessonFor(q,subject);
+   if(lessonId)questions.push({...q,subject:TITLES[subject],lessonId});
+  }
+ }
+ // Raisonnements géométriques explicitement ancrés dans les leçons (pas de rectangles sans cours identifié).
+ for(const [i,make] of B.ma.reason.entries()){
+  const q=make(hash(id+'|math-reason|'+i)>>>1);
+  if(q.lesson)questions.push({...q,subject:'Mathématiques',lessonId:q.lesson});
+ }
+ return questions;
+}
 export function isMixedMissionId(id){
+ if(sunday40Id(id))return true;
  if(id==='SUNDAY_BILAN_20261115')return true;
  const daily=/^DAY_(20\d{6})_(0[1-6])$/.exec(String(id||''));
  if(daily){
@@ -371,6 +392,7 @@ export function isMixedMissionId(id){
   new Date(dayString(sunday[1])+'T12:00:00Z').getUTCDay()===0);
 }
 export function mixedMission(id){
+ if(sunday40Id(id))return frozenSunday40(id)||buildSunday40(id,sundayBaseQuestions(id));
  if(id==='SUNDAY_BILAN_20261115')return SUNDAY_BILAN_20261115;
  if(!isMixedMissionId(id))return null;
  const daily=/^DAY_(20\d{6})_(0[1-6])$/.exec(id),sunday=/^SUNDAY_(20\d{6})$/.exec(id);
@@ -399,9 +421,13 @@ export function mixedPlan(now=new Date()){
  // Les nouvelles missions du vendredi utilisent donc _04, _05 et _06.
  const dailyNumbers=compact==='20261113'?[4,5,6]:compact>='20261116'?[1,2,3]:[];
  const dailyIds=dow>=1&&dow<=5?dailyNumbers.map(i=>'DAY_'+compact+'_0'+i):[];
- const weekly=weekId(today),sunday=today==='2026-11-15'?'SUNDAY_BILAN_20261115':'SUNDAY_'+addDays(monday(today),6).replace(/-/g,'');
- const ids=[...dailyIds,weekly,sunday];
- return {day:today,dailyIds,weekly,sunday,exercises:ids.map(mixedMission).filter(Boolean)};
+ const weekly=weekId(today),sundayDate=addDays(monday(today),6),legacy=today==='2026-11-15'?'SUNDAY_BILAN_20261115':'SUNDAY_'+sundayDate.replace(/-/g,'');
+ const proposed='SUNDAY40_'+sundayDate.replace(/-/g,'');
+ const sunday=today>=SUNDAY40_ROLLOUT&&mixedMission(proposed)?proposed:legacy;
+ const archive=today>=SUNDAY40_ROLLOUT?sundayDatesThrough(sundayDate).filter(id=>id!==sunday):[];
+ const oldCurrent=sunday===proposed?legacy:null;
+ const ids=[...dailyIds,weekly,sunday,...(oldCurrent?[oldCurrent]:[])];
+ return {day:today,dailyIds,weekly,sunday,sundayArchive:[sunday,...archive].filter(sunday40Id),exercises:ids.map(mixedMission).filter(Boolean)};
 }
 export function publicMixedMission(mission){
  if(!mission)return null;
@@ -577,7 +603,7 @@ export function gradeMixedMission(mission,responses,translationsUsed=[],{allowIn
    expected:q.type==='mc'?q.options[q.right]:q.right,subject:q.subject,
    skill:q.skill,lessonId:q.lessonId,
    explanation:points===0.5?'Réponse proche : vérifie les accents et la lettre ñ. '+q.why:correct?q.why:
-     'La réponse « '+(q.type==='mc'?q.options[Number(raw)]??raw:raw)+' » ne correspond pas aux formes reconnues pour cette consigne. Réponse modèle : « '+(q.type==='mc'?q.options[q.right]:q.right)+' ». '+q.why};
+     'La réponse « '+(!raw.trim()?'Sans réponse':q.type==='mc'?q.options[Number(raw)]??raw:raw)+' » ne correspond pas aux formes reconnues pour cette consigne. Réponse modèle : « '+(q.type==='mc'?q.options[q.right]:q.right)+' ». '+q.why};
  });
  const count=translationsUsed.filter((v,i)=>v===true&&mission.questions[i]?.subject==='Espagnol').length;
  return {score,total:mission.questions.length,needsReview:false,answers,
