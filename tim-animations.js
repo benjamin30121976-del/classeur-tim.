@@ -14,6 +14,7 @@
   plus2:'Tim_Animation_2XP_Grattage.mp4',
   plus2half:'Tim_Animation_2_5XP_Loup.gif',
   plus1:'Tim_Animation_1XP_Vitre_Embuee.mp4',
+  plusHalf:'../loup-daily-anime.webp',
   zero:'Tim_Animation_0XP_Toc_Toc_Paume.mp4',
   minus1:'Tim_Animation_Minus1XP_Tete_Penaude.gif',
   saturday:'Tim_Defi_Du_Samedi_10XP.gif',
@@ -22,7 +23,7 @@
   bonus:'Tim_Defi_Bonus_5XP.gif'
  };
  const dur={minus1:5000,saturday:6500,sunday:6500,bonus:6500,
-  weeklyPartial:3500,sundayPartial:3500,reward:3200};
+  weeklyPartial:3500,sundayPartial:3500,reward:3200,plusHalf:4600};
  const url=key=>files[key]?root+files[key]:'';
  const motionOK=()=>!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  let active=null;
@@ -59,6 +60,14 @@
     card.append(simulation);
    }
    const media=hasMedia?(files[key].endsWith('.mp4')?document.createElement('video'):document.createElement('img')):null;
+   // Récompense de 0,5 XP : le loup neutre ne contient aucun montant imprimé.
+   // Le montant exact est animé séparément, sans masquer le personnage.
+   const halfBadge=media&&key==='plusHalf'&&xp===0.5?document.createElement('div'):null;
+   if(halfBadge){
+    halfBadge.className='tim-anim-half-xp';
+    halfBadge.textContent=xpLabel(xp);
+    halfBadge.hidden=true;
+   }
    const award=xp===null?null:document.createElement('div');
    if(award){
     award.className='tim-anim-award';award.hidden=!!media;
@@ -84,7 +93,7 @@
    skip.onclick=close;
    const sound=document.createElement('button');sound.type='button';sound.className='tim-anim-skip';
    sound.textContent='Activer le son';sound.hidden=true;
-   card.append(...[media,award,sound,skip].filter(Boolean));layer.append(card);document.body.append(layer);
+   card.append(...[media,halfBadge,award,sound,skip].filter(Boolean));layer.append(card);document.body.append(layer);
    active={layer,media,resolve,timer:null,stage:'media'};
    const next=()=>{
     if(active?.layer!==layer||active.stage!=='media')return;
@@ -92,6 +101,7 @@
     active.stage='award';
     if(active.timer!==null)clearTimeout(active.timer);
     if(media)media.hidden=true;
+    if(halfBadge)halfBadge.hidden=true;
     award.hidden=false;sound.hidden=true;
     active.timer=setTimeout(close,1750);
    };
@@ -99,7 +109,7 @@
     active.stage='award';active.timer=setTimeout(close,2200);
     return;
    }
-   media.className='tim-anim-media';media.setAttribute('aria-label','Animation '+key);
+   media.className='tim-anim-media';media.setAttribute('aria-label',key==='plusHalf'?'Animation +0,5 XP':'Animation '+key);
    media.onerror=next;
    if(media.tagName==='VIDEO'){
     media.playsInline=true;media.preload='auto';media.autoplay=true;
@@ -108,9 +118,13 @@
     sound.onclick=()=>{media.muted=false;media.play()?.then(()=>sound.hidden=true).catch(()=>{});};
    }else{
     media.alt='Animation du loup';media.onload=()=>{
-     if(active?.media===media)active.timer=setTimeout(next,dur[key]||6000);
+     if(active?.media!==media||active.stage!=='media')return;
+     if(active.timer!==null)clearTimeout(active.timer);
+     if(halfBadge)halfBadge.hidden=false;
+     active.timer=setTimeout(next,dur[key]||6000);
     };
    }
+   if(halfBadge)active.timer=setTimeout(next,9000); // Ne jamais bloquer la correction si le média tarde.
    media.src=url(key);
    if(media.tagName==='VIDEO'){
     const attempt=media.play();
@@ -139,7 +153,7 @@
   // Une animation pour chaque résultat possible, sans annoncer un gain fictif :
   // les vidéos/GIF avec un nombre fixe ne servent que pour ce nombre exact ;
   // les gains intermédiaires utilisent les WebP animés déjà présents.
-  const shared=xp===2.5?'plus2half':xp===2?'plus2':xp===1?'plus1':
+  const shared=xp===0.5?'plusHalf':xp===2.5?'plus2half':xp===2?'plus2':xp===1?'plus1':
    xp===0?'zero':xp===-1?'minus1':'reward';
   const daily=xp===3?'plus3':shared;
   const media=kind==='daily'?daily:
