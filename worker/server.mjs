@@ -17,6 +17,7 @@ import {xpPeriodStart} from '../functions/xp-week-exception.mjs';
 import {buildMission,isMissionId,isMissionOpen} from '../functions/missions-v18.mjs';
 import {SPANISH_COURSE} from '../functions/spanish-training-curriculum.mjs';
 import {isMixedMissionId,mixedMission,mixedPlan,publicMixedMission,gradeMixedMission} from './mixed-challenges.mjs';
+import {sunday40Id,legacySundayIds,isSupersededSunday,SUNDAY40_ROLLOUT} from './sunday-40.mjs';
 import {examineSaturdayCopy,SATURDAY_COPY_ID,SATURDAY_REVISION} from './saturday-20261114-review.mjs';
 import {prepareSaturdayFullCredit,SATURDAY_FULL_CREDIT_VERSION,SATURDAY_FULL_CREDIT_ARCHIVE,SATURDAY_PREVIOUS_ARCHIVE} from './saturday-20261114-full-credit.mjs';
 import {mathId,mathPublicTaskPrivate,gradeMathTaskPrivate,MATH_BANK_VERSION,validateMathFragment} from './math-private-kv.mjs';
@@ -121,7 +122,7 @@ function simulatedExerciseXp(exercise,evaluated){
 async function previewParentExercise(db,uid,payload){
  permitted(uid,'parent');
  const {id,answers,translationsUsed=[]}=payload||{};
- if(!validId(id)||!Array.isArray(answers)||!answers.length||answers.length>30||
+ if(!validId(id)||!Array.isArray(answers)||!answers.length||answers.length>(sunday40Id(id)?40:30)||
     answers.some(x=>!['string','number','boolean'].includes(typeof x)||String(x).length>2000))
   throw new ApiFault(400,'invalid-exercise');
  const {exercise,key,spanishSource,mixedSource}=await resolveExercise(db,id,{parentPractice:true});
@@ -141,7 +142,7 @@ async function previewParentExercise(db,uid,payload){
 async function submitExercise(db,uid,payload){
  permitted(uid,'tim');
  const {id,answers,translationsUsed=[],reviewChanges=[]}=payload;
- if(!validId(id)||!Array.isArray(answers)||answers.length>30||
+ if(!validId(id)||!Array.isArray(answers)||answers.length>(sunday40Id(id)?40:30)||
   answers.some(x=>!['string','number','boolean'].includes(typeof x)||String(x).length>2000))
   throw new ApiFault(400,'invalid-exercise');
  const {exercise,key,spanishSource,mixedSource}=await resolveExercise(db,id);
@@ -161,6 +162,8 @@ async function submitExercise(db,uid,payload){
    throw new ApiFault(409,'mission-not-open');
  }
 
+ // Les anciennes versions restent consultables, mais aucune double récompense officielle.
+ if(isSupersededSunday(exercise,parisDate(new Date())))throw new ApiFault(409,'exercise-replaced');
   // Défi bonus : pas de texte libre ni de question sans correction expliquée.
   if(exercise.kind==='bonus-day'){
    if(!Array.isArray(exercise.questions)||exercise.questions.length<10||exercise.questions.length>20||
@@ -170,7 +173,7 @@ async function submitExercise(db,uid,payload){
  let evaluated;
  try{
   if(mixedSource){
-   if(!Array.isArray(translationsUsed)||translationsUsed.length>20||
+   if(!Array.isArray(translationsUsed)||translationsUsed.length>mixedSource.questions.length||
        translationsUsed.some((v,i)=>typeof v!=='boolean'||(v===true&&mixedSource.questions[i]?.subject!=='Espagnol')))
     throw Error('invalid-translations');
    if(!Array.isArray(reviewChanges)||reviewChanges.length>mixedSource.questions.length||
@@ -222,13 +225,14 @@ async function submitExercise(db,uid,payload){
   if(attempt||copy)throw new ApiFault(409,'already-exists');
  }
  const alternateSundayId=id==='SUNDAY_BILAN_20261115'?'SUNDAY_20261115':id==='SUNDAY_20261115'?'SUNDAY_BILAN_20261115':null;
- const [publicRecord,privateRecord,xpRecord,alternateSundayRecord,priorEntRecord,priorEntPrivate]=await Promise.all([
+ const [publicRecord,privateRecord,xpRecord,alternateSundayRecord,priorEntRecord,priorEntPrivate,legacySundayRecords]=await Promise.all([
   db.get('attempts/'+id,transaction),db.get('privateAttempts/'+id,transaction),db.get('xpState/tim',transaction),
   alternateSundayId?db.get('attempts/'+alternateSundayId,transaction):Promise.resolve(null),
   priorEntId?db.get('attempts/'+priorEntId,transaction):Promise.resolve(null),
-  priorEntId?db.get('privateAttempts/'+priorEntId,transaction):Promise.resolve(null)
+  priorEntId?db.get('privateAttempts/'+priorEntId,transaction):Promise.resolve(null),
+  Promise.all(legacySundayIds(id).flatMap(old=>[db.get('attempts/'+old,transaction),db.get('privateAttempts/'+old,transaction)]))
  ]);
- if(publicRecord||privateRecord||alternateSundayRecord||priorEntRecord||priorEntPrivate)throw new ApiFault(409,'already-exists');
+ if(publicRecord||privateRecord||alternateSundayRecord||priorEntRecord||priorEntPrivate||legacySundayRecords.some(Boolean))throw new ApiFault(409,'already-exists');
  const today=parisDate(new Date()),week=xpPeriodStart(today),state=xpRecord||{};
  const current=state.date===today?state:{earned:0,lost:0,bonus:0};
  const weekEarned=state.week===week?Number(state.weekEarned||0):0;
@@ -1162,6 +1166,16 @@ async function previewMixedChallenge(db,uid,payload){
  return {...graded,id,practice:true,saved:false,submitted:false,xp:0,simulatedXp:simulatedExerciseXp(mission,graded),
   message:'Simulation Parent non enregistrée : aucun résultat, aucune tentative, aucun XP de Tim modifié.'};
 }
+function getPublicSunday40(id){
+ if(!sunday40Id(id))throw new ApiFault(400,'invalid-sunday');
+ const m=mixedMission(id);
+ if(!m)throw new ApiFault(404,'mission-not-found');
+ return {exercise:publicMixedMission(m)};
+}
+async function getSunday40Mission(db,uid,payload){
+ allowedFamily(uid);
+ return getPublicSunday40(payload?.id);
+}
 async function getMixedChallengePlan(db,uid){
  allowedFamily(uid);
  const plan=mixedPlan(new Date());
@@ -1584,6 +1598,7 @@ const ACTIONS={
  previewPhysicsTraining:previewPhysicsTraining,
  getSpanishDailyMissions:getSpanishDailyMissions,
  getMixedChallengePlan:getMixedChallengePlan,
+ getSunday40Mission:getSunday40Mission,
  previewMixedChallenge:previewMixedChallenge,
  getSpanishEntTrainingTask:getSpanishEntTrainingTask,
  submitSpanishEntTraining:submitSpanishEntTraining,
@@ -1650,7 +1665,7 @@ function guestCatalogueProjection(catalog){
   const verbs=(Array.isArray(catalog.content.verbs)?catalog.content.verbs:[]).filter(v=>typeof v?.verb==='string'&&typeof v?.fr==='string'&&Array.isArray(v.forms)&&v.forms.every(f=>typeof f==='string')).map(v=>({...stringFields(v,['verb','fr']),forms:v.forms.slice(),source:'Cours espagnol'}));
   const persons=(Array.isArray(catalog.content.persons)?catalog.content.persons:[]).filter(x=>typeof x==='string');
   const plan=mixedPlan(new Date());
-  return {catalogueStale:catalog.catalogueStale===true,content:{...project(catalog.content),metadata:calendar,vocab,verbs,persons,spanishSessions:spanishPublicSessions(catalog.content)},additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission).map(cleanExercise)})};
+  return {catalogueStale:catalog.catalogueStale===true,content:{...project(catalog.content),metadata:calendar,vocab,verbs,persons,spanishSessions:spanishPublicSessions(catalog.content)},additions:project(catalog.additions),mixedChallengePlan:scrub({...plan,exercises:plan.exercises.map(publicMixedMission)})};
 }
 async function auditPublishedImport(db,uid,payload){
  permitted(uid,'parent');
@@ -1691,15 +1706,16 @@ async function auditPublishedImport(db,uid,payload){
 export async function handleRequest(request,env){
  const url=new URL(request.url);
  if(url.pathname==='/api/status'&&request.method==='GET')
-  return respond({available:Boolean(env.FIREBASE_SERVICE_ACCOUNT),platform:'cloudflare-pages',lessonTrainingXpPolicy:'7-5-0-v1',mixedChallengesVersion:'mixed-202611-v1',mixedDailyRollout:'2026-11-13-separate-ids',features:{parentResultAnimation:true,parentExercisePreview:true,mathParentPreview:true,frTraining:true,frParentPreview:true,frLessons:11,frExercises:22,hgTraining:true,hgParentPreview:true,hgLessons:9,hgExercises:18,svtTraining:true,svtParentPreview:true,svtLessons:7,svtExercises:14,physicsParentPreview:true,physicsEntInteractive:true,physicsEntOriginalTasks:2,mathEntInteractive:true,mathEntOriginalTasks:2,spanishParentPreview:true,mixedParentPreview:true}});
+  return respond({available:Boolean(env.FIREBASE_SERVICE_ACCOUNT),platform:'cloudflare-pages',lessonTrainingXpPolicy:'7-5-0-v1',mixedChallengesVersion:'mixed-202611-v1',sunday40Version:'40-20261220-v1',sunday40Rollout:SUNDAY40_ROLLOUT,mixedDailyRollout:'2026-11-13-separate-ids',features:{parentResultAnimation:true,parentExercisePreview:true,mathParentPreview:true,frTraining:true,frParentPreview:true,frLessons:11,frExercises:22,hgTraining:true,hgParentPreview:true,hgLessons:9,hgExercises:18,svtTraining:true,svtParentPreview:true,svtLessons:7,svtExercises:14,physicsParentPreview:true,physicsEntInteractive:true,physicsEntOriginalTasks:2,mathEntInteractive:true,mathEntOriginalTasks:2,spanishParentPreview:true,mixedParentPreview:true}});
  if(url.pathname!=='/api/tim')return respond({error:'not-found'},404);
  try{
   if(request.method!=='POST')throw new ApiFault(405,'method-not-allowed');
   checkOrigin(request);
-  if(Number(request.headers.get('Content-Length')||0)>70000)throw new ApiFault(413,'too-large');
+  if(Number(request.headers.get('Content-Length')||0)>105000)throw new ApiFault(413,'too-large');
   // Lecture publique strictement limitée aux énoncés des banques pédagogiques.
   if(!request.headers.get('Authorization')){
    const input=await request.json().catch(()=>null);
+   if(input?.action==='guestSunday40Mission')return respond({data:getPublicSunday40(input.payload?.id)});
    if(input?.action==='guestEnglishFreePractice'){
     const task=englishFreePublicTask(input.payload?.id);
     if(!task)throw new ApiFault(404,'exercise-not-found');
@@ -1760,4 +1776,4 @@ export async function handleRequest(request,env){
   return respond({error:code},status);
  }
 }
-export const TESTABLE={previewParentExercise,previewMathTraining,retrySchoolHomework,schoolHomeworkRetakeStatus,correctThalesNov16Question9,correctSaturdayFullCredit,reviseSaturday20261114,correctMathNov12Question10,getFirestoreReadDiagnostics,getEnglishTrainingTask,submitEnglishTraining,getEnglishTrainingProgress,previewEnglishTraining,getSvtTrainingTask,submitSvtTraining,getSvtTrainingProgress,previewSvtTraining,getHgTrainingTask,submitHgTraining,getHgTrainingProgress,previewHgTraining,getFrTrainingTask,submitFrTraining,getFrTrainingProgress,previewFrTraining,previewSpanishEntTraining,getMathEntTask,submitMathEntTask,previewMathEntTask,getMathEntProgress,getPhysicsEntTask,submitPhysicsEntTask,previewPhysicsEntTask,getPhysicsEntProgress,previewPhysicsTraining,getPhysicsTrainingTask,submitPhysicsTraining,getPhysicsTrainingProgress,sanitize,resolveExercise,submitExercise,getSpanishDailyMissions,getMixedChallengePlan,previewMixedChallenge,courseContent,parentCourseContent,spanishPublicSessions,guestSpanishLessonPdfs,parentReport,releaseCorrection,releasedCorrections,oldTrainingProgress,getMathTrainingTask,submitMathTraining,getMathTrainingProgress,importMathPrivateQuiz,getSpanishEntTrainingTask,submitSpanishEntTraining,getSpanishEntTrainingProgress};
+export const TESTABLE={previewParentExercise,previewMathTraining,retrySchoolHomework,schoolHomeworkRetakeStatus,correctThalesNov16Question9,correctSaturdayFullCredit,reviseSaturday20261114,correctMathNov12Question10,getFirestoreReadDiagnostics,getEnglishTrainingTask,submitEnglishTraining,getEnglishTrainingProgress,previewEnglishTraining,getSvtTrainingTask,submitSvtTraining,getSvtTrainingProgress,previewSvtTraining,getHgTrainingTask,submitHgTraining,getHgTrainingProgress,previewHgTraining,getFrTrainingTask,submitFrTraining,getFrTrainingProgress,previewFrTraining,previewSpanishEntTraining,getMathEntTask,submitMathEntTask,previewMathEntTask,getMathEntProgress,getPhysicsEntTask,submitPhysicsEntTask,previewPhysicsEntTask,getPhysicsEntProgress,previewPhysicsTraining,getPhysicsTrainingTask,submitPhysicsTraining,getPhysicsTrainingProgress,sanitize,resolveExercise,submitExercise,getSpanishDailyMissions,getMixedChallengePlan,getSunday40Mission,previewMixedChallenge,courseContent,parentCourseContent,spanishPublicSessions,guestSpanishLessonPdfs,parentReport,releaseCorrection,releasedCorrections,oldTrainingProgress,getMathTrainingTask,submitMathTraining,getMathTrainingProgress,importMathPrivateQuiz,getSpanishEntTrainingTask,submitSpanishEntTraining,getSpanishEntTrainingProgress};
