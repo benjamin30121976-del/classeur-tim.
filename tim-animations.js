@@ -30,7 +30,8 @@
  let active=null;
  function close(){
   if(!active)return;
-  const {layer,media,resolve,timer}=active;active=null;
+  const {layer,media,resolve,timer,cleanup}=active;active=null;
+  try{cleanup?.();}catch{}
   if(timer!==null)clearTimeout(timer);
   if(media?.tagName==='VIDEO'){
    media.pause();media.removeAttribute('src');media.load();
@@ -185,6 +186,7 @@
   if(!document.body||!Number.isFinite(xp))return Promise.resolve();
   close();
   const note=resultNote(score,total),look=resultStyle(xp),reduced=!motionOK();
+  const gag=!reduced?window.TIM_GAGS?.descriptor?.(xp):null;
   return new Promise(resolve=>{
    const layer=create('div','tim-anim-overlay tim-result-overlay');
    layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');
@@ -195,7 +197,7 @@
    style(card,'--result-accent',look.accent);style(card,'--result-shade',look.shade);
    style(card,'--result-progress',(note?note.ratio*100:0)+'%');
    const label=create('div','tim-result-mode',demo?'DÉMONSTRATION · 0 XP enregistrés':parentPractice?'SIMULATION PARENT · 0 XP enregistrés':kind==='sunday'?'GRAND DÉFI DU DIMANCHE':kind==='weekly'?'DÉFI DU SAMEDI':kind==='daily'?'DÉFI QUOTIDIEN':'RÉSULTAT DE L’EXERCICE');
-   const scene=create('div','tim-result-scene');
+   const scene=create('div','tim-result-scene'+(gag?' tim-gag-scene':''));
    const field=create('div','tim-result-particles');field.setAttribute('aria-hidden','true');
    // Un motif réellement différent à chaque palier, déterministe et sans faux montant.
    for(let i=0;i<look.count;i++){
@@ -210,7 +212,19 @@
    const wolf=create('img','tim-result-wolf');wolf.alt='Le loup du classeur';
    wolf.src=reduced?'./assets/loup-daily-statique.webp':url('rewardExact');
    wolf.onerror=()=>{wolf.hidden=true;};
-   scene.append(halo,wolf,field);
+   let gagMedia=null;
+   if(gag){
+    if(gag.type==='original'&&files[gag.key]){
+     gagMedia=create(files[gag.key].endsWith('.mp4')?'video':'img','tim-gag-media');
+     gagMedia.setAttribute('aria-label',gag.title);
+     if(gagMedia.tagName==='IMG')gagMedia.alt=gag.title;
+    }else if(gag.type==='scene'){
+     gagMedia=create('canvas','tim-gag-media');
+     gagMedia.setAttribute('role','img');gagMedia.setAttribute('aria-label',gag.title);
+    }
+   }
+   if(gagMedia){scene.append(gagMedia);card.setAttribute('data-gag',gag.type);}
+   else scene.append(halo,wolf,field);
    const result=create('div','tim-result-values');
    result.setAttribute('aria-live','polite');result.setAttribute('aria-atomic','true');
    const caption=create('div','tim-result-caption',note?'TA NOTE':'RÉSULTAT');
@@ -223,18 +237,36 @@
    reward.hidden=!reduced;
    result.append(caption,grade,raw,track,reward);
    const skip=create('button','tim-anim-skip',demo?'Fermer la démonstration':'Voir ma correction');skip.type='button';skip.onclick=close;
-   card.append(label,scene,result,skip);layer.append(card);document.body.append(layer);
+   const gagTitle=gagMedia?create('div','tim-gag-title',gag.title):null;
+   card.append(...[label,scene,gagTitle,result,skip].filter(Boolean));layer.append(card);document.body.append(layer);
    const escape=e=>{if(e.key==='Escape'){e.preventDefault();close();}else if(e.key==='Tab'){e.preventDefault();skip.focus?.();}};
    layer.addEventListener?.('keydown',escape);skip.focus?.();
-   active={layer,media:null,resolve:()=>{previousFocus?.focus?.();resolve();},timer:null,stage:'note'};
+   active={layer,media:gagMedia,resolve:()=>{previousFocus?.focus?.();resolve();},timer:null,stage:'note',cleanup:null};
    const reveal=()=>{
-    if(active?.layer!==layer)return;
+    if(active?.layer!==layer||active.stage==='award')return;
+    if(active.timer!==null)clearTimeout(active.timer);
     card.setAttribute('data-stage','xp');
     reward.hidden=false;active.stage='award';
-    // Le résultat reste assez longtemps à l’écran, ou l’utilisateur peut passer.
-    active.timer=setTimeout(close,4200);
+    if(gagMedia?.tagName==='VIDEO')gagMedia.pause?.();
+    // L'écran de résultat reste lisible après la chute.
+    active.timer=setTimeout(close,gagMedia?3600:4200);
    };
-   active.timer=setTimeout(reduced?close:reveal,reduced?4800:1550);
+   if(gagMedia&&gag.type==='scene'){
+    const mounted=window.TIM_GAGS.mount(gagMedia,xp,xpLabel(xp),{sound:window.TIM_SOUND?.on!==false,onDone:reveal});
+    if(mounted){active.cleanup=mounted.dispose;active.timer=setTimeout(reveal,mounted.duration+1000);}
+    else{gagMedia.hidden=true;scene.append(halo,wolf,field);active.timer=setTimeout(reveal,1550);}
+   }else if(gagMedia&&gag.type==='original'){
+    gagMedia.onerror=()=>{gagMedia.hidden=true;scene.append(halo,wolf,field);reveal();};
+    if(gagMedia.tagName==='VIDEO'){
+     gagMedia.playsInline=true;gagMedia.autoplay=true;gagMedia.preload='auto';gagMedia.muted=window.TIM_SOUND?.on===false;gagMedia.volume=.8;
+     gagMedia.onended=reveal;gagMedia.src=url(gag.key);
+     gagMedia.play()?.catch?.(()=>{if(active?.layer===layer&&active.stage!=='award'){gagMedia.muted=true;gagMedia.play()?.catch?.(reveal);}});
+     active.timer=setTimeout(reveal,16000);
+    }else{
+     gagMedia.onload=()=>{if(active?.layer!==layer||active.stage==='award')return;if(active.timer!==null)clearTimeout(active.timer);active.timer=setTimeout(reveal,gag.duration||5200);};
+     active.timer=setTimeout(reveal,8500);gagMedia.src=url(gag.key);
+    }
+   }else active.timer=setTimeout(reduced?close:reveal,reduced?4800:1550);
   });
  }
  function playOpening(){return play('opening');}
