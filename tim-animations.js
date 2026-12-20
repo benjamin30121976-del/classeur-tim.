@@ -15,6 +15,7 @@
   plus2half:'Tim_Animation_2_5XP_Loup.gif',
   plus1:'Tim_Animation_1XP_Vitre_Embuee.mp4',
   plusHalf:'../loup-daily-anime.webp',
+  rewardExact:'../loup-daily-anime.webp',
   zero:'Tim_Animation_0XP_Toc_Toc_Paume.mp4',
   minus1:'Tim_Animation_Minus1XP_Tete_Penaude.gif',
   saturday:'Tim_Defi_Du_Samedi_10XP.gif',
@@ -23,7 +24,7 @@
   bonus:'Tim_Defi_Bonus_5XP.gif'
  };
  const dur={minus1:5000,saturday:6500,sunday:6500,bonus:6500,
-  weeklyPartial:3500,sundayPartial:3500,reward:3200,plusHalf:4600};
+  weeklyPartial:3500,sundayPartial:3500,reward:3200,plusHalf:4600,rewardExact:4600};
  const url=key=>files[key]?root+files[key]:'';
  const motionOK=()=>!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  let active=null;
@@ -62,7 +63,7 @@
    const media=hasMedia?(files[key].endsWith('.mp4')?document.createElement('video'):document.createElement('img')):null;
    // Récompense de 0,5 XP : le loup neutre ne contient aucun montant imprimé.
    // Le montant exact est animé séparément, sans masquer le personnage.
-   const halfBadge=media&&key==='plusHalf'&&xp===0.5?document.createElement('div'):null;
+   const halfBadge=media&&(key==='plusHalf'&&xp===0.5||key==='rewardExact'&&xp!==null)?document.createElement('div'):null;
    if(halfBadge){
     halfBadge.className='tim-anim-half-xp';
     halfBadge.textContent=xpLabel(xp);
@@ -109,7 +110,7 @@
     active.stage='award';active.timer=setTimeout(close,2200);
     return;
    }
-   media.className='tim-anim-media';media.setAttribute('aria-label',key==='plusHalf'?'Animation +0,5 XP':'Animation '+key);
+   media.className='tim-anim-media';media.setAttribute('aria-label',(key==='plusHalf'||key==='rewardExact')?'Animation '+xpLabel(xp):'Animation '+key);
    media.onerror=next;
    if(media.tagName==='VIDEO'){
     media.playsInline=true;media.preload='auto';media.autoplay=true;
@@ -156,11 +157,13 @@
   const shared=xp===0.5?'plusHalf':xp===2.5?'plus2half':xp===2?'plus2':xp===1?'plus1':
    xp===0?'zero':xp===-1?'minus1':'reward';
   const daily=xp===3?'plus3':shared;
-  const media=kind==='daily'?daily:
-   kind==='weekly'?(xp===10?'saturday':(xp===7||xp===4)?'weeklyPartial':shared):
+  const media=ex?.sundayVersion==='40-20261220-v1'||kind==='weekly'?
+   (xp===-2?'resultOnly':xp===3?'plus3':[0,-1,1,2,2.5].includes(xp)||xp===0.5?shared:'rewardExact'):
+   kind==='daily'?daily:
    kind==='sunday'?(xp===20?'sunday':(xp===14||xp===8)?'sundayPartial':shared):
    (kind==='bonus-parent'||kind==='bonus-day')&&xp===5?'bonus':shared;
-  return play(media,{xp,score:Number(saved.score),total:Number(saved.total),
+  const total=Number(saved.total),score=Number(saved.score);
+  return play(media,{xp,score:total===40?score/2:score,total:total===40?20:total,
    kind:kind==='training'||kind==='school'?'training':kind?'challenge':'bonus',parentPractice});
  }
  // Garde les visuels d'accueil originaux en cas de média absent.
