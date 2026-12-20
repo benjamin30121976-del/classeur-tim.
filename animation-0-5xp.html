@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Animation +0,5 XP — Simulation</title>
+<link rel="stylesheet" href="./tim-animations.css?v=20261220-halfXp-v1">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:20px;background:#0d192a;color:#e5f4ff;font:16px/1.5 system-ui,sans-serif}
+main{width:min(100%,440px);padding:24px;border:1px solid #356381;border-radius:24px;background:#142b41;text-align:center}h1{font-size:clamp(26px,7vw,34px);margin:0 0 12px}p{color:#c3d6e8;margin:0 0 22px}button{cursor:pointer;background:#235c82;color:#fff;border:1px solid #93d6ec;border-radius:12px;padding:15px 20px;font:700 17px system-ui}a{color:#a1dbfc;display:block;margin:20px 0 0}
+</style><script src="./tim-animations.js?v=20261220-halfXp-v1" defer></script></head>
+<body><main><h1>Animation +0,5 XP</h1><p>Simulation de la récompense et de la note. Aucun XP n'est enregistré.</p><button id="play" type="button">Lancer l’animation</button><a href="./">Retour au classeur</a></main>
+<script>document.getElementById('play').addEventListener('click',()=>window.TIM_ANIMATIONS.play('plusHalf',{xp:0.5,score:5,total:10,kind:'training',parentPractice:true}));</script></body></html>
