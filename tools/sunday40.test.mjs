@@ -10,7 +10,7 @@ import {PARENT_UID,TIM_UID} from '../worker/auth.mjs';
 const m=mixedMission('SUNDAY40_20261220');
 const right=q=>q.type==='mc'?String(q.right):q.type==='reason'?JSON.stringify({m:String(q.right),c:q.why,s:'Le résultat est '+q.answer+' '+q.unit+'.'}):q.right;
 const wrong=q=>q.type==='mc'?String((q.right+1)%q.options.length):q.type==='reason'?JSON.stringify({m:String((q.right+1)%q.methods.length),c:'JSP',s:'Je ne sais pas.'}):'JSP';
-const p=(kind,score,total)=>rawPoints({kind,category:'challenge',score,total});
+const p=(kind,score,total,missionId='')=>rawPoints({kind,category:'challenge',score,total,missionId});
 test('all 42 dated questionnaires: 40 distinct items, model answers get full credit, standalone explanations, date ceiling and difficulty',()=>{
  const ids=sundayDatesThrough('2027-07-04');assert.equal(ids.length,42);
  for(const id of ids){
@@ -34,9 +34,9 @@ test('all XP levels -2, 0, and 1 through 20 can be reached with 40 answers; week
  assert.deepEqual([...earned],[-2,0,...Array.from({length:20},(_,i)=>i+1)]);
  assert.equal(p('sunday',15.75,40),-2);assert.equal(p('sunday',16,40),0);assert.equal(p('sunday',19.75,40),0);
  assert.equal(p('sunday',20,40),1);assert.equal(p('sunday',21.75,40),1);assert.equal(p('sunday',22,40),2);assert.equal(p('sunday',39.75,40),19);
- assert.deepEqual([...new Set(Array.from({length:21},(_,i)=>p('weekly',i,20)))],[-1,0,...Array.from({length:10},(_,i)=>i+1)]);
+ assert.deepEqual([...new Set(Array.from({length:21},(_,i)=>p('weekly',i,20,'WEEK_2026W52')))],[-1,0,...Array.from({length:10},(_,i)=>i+1)]);
  // Old Sunday's original barème is kept for historical comparisons.
- assert.equal(p('sunday',17,20),20);assert.equal(p('daily',9,10),3);
+ assert.equal(p('weekly',17,20,'WEEK_2026W46'),10);assert.equal(p('weekly',17,20,'WEEK_2026W52'),7);assert.equal(p('weekly',15,20),7);assert.equal(p('sunday',17,20),20);assert.equal(p('daily',9,10),3);
 });
 test('catalogue: current 40-question Sunday supersedes imported 20-question presentation; archive lazily listed, old copy retained',()=>{
  const date=new Date('2026-12-20T12:00:00Z'),plan=mixedPlan(date);
