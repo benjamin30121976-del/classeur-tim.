@@ -138,34 +138,119 @@
    }
   });
  }
+ // Les scènes de résultat n'affichent JAMAIS les vidéos d'invitation.
+ // Chaque palier a sa propre mise en scène (couleur, symbole, mouvement, message).
+ const STAGES={
+  '-2':['repair','✦','On reprend les bases','#f4a8a0','#472b49',2],
+  '-1':['reset','↻','Tu peux rebondir','#ffba99','#503645',3],
+  '0':['steady','○','Continue à t’entraîner','#c5dcf4','#263c64',4],
+  '0.5':['spark','✧','Un premier pas !','#fce39b','#184d64',5],
+  '1':['rise','★','Bien joué !','#f3e7ae','#245b73',6],
+  '2':['twin','✦','Deux étoiles !','#7ef2dc','#155b60',7],
+  '2.5':['ripple','✦','Beau progrès !','#acfff0','#225777',8],
+  '3':['comet','★','Mission accomplie !','#8ddcff','#25469c',9],
+  '4':['orbit','✧','Tu prends de la vitesse !','#92e8ff','#23457e',10],
+  '5':['fan','✦','Belle réussite !','#8bffcc','#1f5a66',11],
+  '6':['wave','★','Tu avances bien !','#b4ffdb','#264e6b',12],
+  '7':['burst','✦','Très bon travail !','#a5d6ff','#363780',13],
+  '8':['shower','✧','Super progression !','#d8bcff','#4c3887',14],
+  '9':['spiral','★','Presque au sommet !','#f2d2ff','#593b8b',15],
+  '10':['medal','✦','Cap des 10 XP !','#ffdc78','#78521f',16],
+  '11':['ribbon','✧','Une très belle performance !','#ffd9a8','#63426c',17],
+  '12':['fountain','★','Excellent !','#9defff','#215b87',18],
+  '13':['constellation','✦','Tu maîtrises de mieux en mieux !','#cebfff','#463b83',19],
+  '14':['aurora','✧','Excellent contrôle !','#99ffe0','#255477',20],
+  '15':['firework','★','Bravo pour cette réussite !','#ffd578','#7b3b64',21],
+  '16':['crown','✦','Quel beau résultat !','#ffe9b7','#735725',22],
+  '17':['meteor','✧','Tu es tout près du maximum !','#a6dcff','#3644a0',23],
+  '18':['galaxy','★','Performance exceptionnelle !','#f6beff','#573d99',24],
+  '19':['victory','✦','À un pas du maximum !','#ffebb2','#77551c',25],
+  '20':['champion','★','Défi parfait !','#fff4ba','#94601f',28]
+ };
+ function resultStyle(xp){
+  const key=String(xp),entry=STAGES[key]||(xp<0?STAGES['-1']:xp===0?STAGES['0']:xp<1?STAGES['0.5']:STAGES[String(Math.min(20,Math.floor(xp)))]);
+  const [effect,symbol,message,accent,shade,count]=entry;
+  return {effect,symbol,message,accent,shade,count};
+ }
+ function resultNote(score,total){
+  if(typeof score!=='number'||typeof total!=='number'||!Number.isFinite(score)||!Number.isFinite(total)||total<=0||score<0||score>total)return null;
+  const denominator=total===40?20:total, numerator=total===40?score/2:score;
+  return {numerator,denominator,ratio:score/total,label:numerator.toLocaleString('fr-FR',{maximumFractionDigits:4})+' / '+denominator.toLocaleString('fr-FR',{maximumFractionDigits:4}),raw:total===40?score.toLocaleString('fr-FR',{maximumFractionDigits:4})+' / 40 points':null};
+ }
+ function create(tag,cls,content){
+  const n=document.createElement(tag);if(cls)n.className=cls;if(content!==undefined)n.textContent=content;return n;
+ }
+ function style(n,key,val){n.style?.setProperty(key,String(val));}
+ function playResultScene({xp,score,total,kind,parentPractice=false,demo=false}){
+  if(!document.body||!Number.isFinite(xp))return Promise.resolve();
+  close();
+  const note=resultNote(score,total),look=resultStyle(xp),reduced=!motionOK();
+  return new Promise(resolve=>{
+   const layer=create('div','tim-anim-overlay tim-result-overlay');
+   layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');
+   layer.setAttribute('aria-label',(parentPractice?'Simulation Parent — ':demo?'Démonstration — ':'')+'Résultat : '+(note?note.label+' · ':'')+xpLabel(xp));
+   const previousFocus=document.activeElement,card=create('div','tim-result-card');
+   card.setAttribute('data-effect',look.effect);card.setAttribute('data-stage',reduced?'xp':'note');
+   card.setAttribute('data-motion',reduced?'reduced':'full');
+   style(card,'--result-accent',look.accent);style(card,'--result-shade',look.shade);
+   style(card,'--result-progress',(note?note.ratio*100:0)+'%');
+   const label=create('div','tim-result-mode',demo?'DÉMONSTRATION · 0 XP enregistrés':parentPractice?'SIMULATION PARENT · 0 XP enregistrés':kind==='sunday'?'GRAND DÉFI DU DIMANCHE':kind==='weekly'?'DÉFI DU SAMEDI':kind==='daily'?'DÉFI QUOTIDIEN':'RÉSULTAT DE L’EXERCICE');
+   const scene=create('div','tim-result-scene');
+   const field=create('div','tim-result-particles');field.setAttribute('aria-hidden','true');
+   // Un motif réellement différent à chaque palier, déterministe et sans faux montant.
+   for(let i=0;i<look.count;i++){
+    const p=create('span','tim-result-particle',look.symbol);
+    style(p,'--i',i);style(p,'--angle',(i*360/look.count)+'deg');
+    style(p,'--x',Math.round(Math.cos(i*2.399963)*100)+'px');
+    style(p,'--y',Math.round(Math.sin(i*2.399963)*80)+'px');
+    style(p,'--dx',((i*37)%95+2)+'%');style(p,'--dy',((i*29)%65+8)+'%');
+    style(p,'--delay',(i%9)*0.065+'s');field.append(p);
+   }
+   const halo=create('div','tim-result-halo');halo.setAttribute('aria-hidden','true');
+   const wolf=create('img','tim-result-wolf');wolf.alt='Le loup du classeur';
+   wolf.src=reduced?'./assets/loup-daily-statique.webp':url('rewardExact');
+   wolf.onerror=()=>{wolf.hidden=true;};
+   scene.append(halo,wolf,field);
+   const result=create('div','tim-result-values');
+   result.setAttribute('aria-live','polite');result.setAttribute('aria-atomic','true');
+   const caption=create('div','tim-result-caption',note?'TA NOTE':'RÉSULTAT');
+   const grade=create('strong','tim-result-note',note?note.label:'Non notée');
+   const raw=create('span','tim-result-raw',note?.raw||'');if(!note?.raw)raw.hidden=true;
+   const track=create('div','tim-result-track');track.setAttribute('aria-hidden','true');track.append(create('span','tim-result-fill'));if(!note)track.hidden=true;
+   const reward=create('div','tim-result-reward');
+   reward.append(create('span','tim-result-reward-caption',parentPractice||demo?'XP SIMULÉS':'XP DU RÉSULTAT'),
+    create('strong','tim-result-xp',xpLabel(xp)),create('span','tim-result-message',xp===20&&note?.ratio!==1?'20 XP remportés !':look.message));
+   reward.hidden=!reduced;
+   result.append(caption,grade,raw,track,reward);
+   const skip=create('button','tim-anim-skip',demo?'Fermer la démonstration':'Voir ma correction');skip.type='button';skip.onclick=close;
+   card.append(label,scene,result,skip);layer.append(card);document.body.append(layer);
+   const escape=e=>{if(e.key==='Escape'){e.preventDefault();close();}else if(e.key==='Tab'){e.preventDefault();skip.focus?.();}};
+   layer.addEventListener?.('keydown',escape);skip.focus?.();
+   active={layer,media:null,resolve:()=>{previousFocus?.focus?.();resolve();},timer:null,stage:'note'};
+   const reveal=()=>{
+    if(active?.layer!==layer)return;
+    card.setAttribute('data-stage','xp');
+    reward.hidden=false;active.stage='award';
+    // Le résultat reste assez longtemps à l’écran, ou l’utilisateur peut passer.
+    active.timer=setTimeout(close,4200);
+   };
+   active.timer=setTimeout(reduced?close:reveal,reduced?4800:1550);
+  });
+ }
  function playOpening(){return play('opening');}
  function playResult(ex,saved,options={}){
   const parentPractice=options.parentPractice===true;
-  // La simulation est une route purement visuelle ; impossible de confondre
-  // un résultat Parent avec une copie officielle ou de modifier le compteur.
+  // La simulation est purement visuelle ; aucun accès au stockage.
   if(parentPractice&&(!window.__TIM_PARENT||window.__TIM_GUEST||saved?.practice!==true||saved?.saved!==false||saved?.submitted!==false||saved?.xp!==0||!Number.isFinite(saved?.simulatedXp)))return Promise.resolve();
-  const xp=parentPractice?saved.simulatedXp:Number(saved?.xp);
-  if(!Number.isFinite(xp))return Promise.resolve();
-  // Ne pas annoncer de récompense avant l'autorisation de correction,
-  // ni pour un devoir scolaire à 0 XP.
+  if(!parentPractice&&window.__TIM_GUEST)return Promise.resolve();
+  const xp=parentPractice?saved.simulatedXp:saved?.xp;
+  if(typeof xp!=='number'||!Number.isFinite(xp))return Promise.resolve();
   if(saved?.correctionStatus==='pending-parent'||saved?.correctionLocked===true)return Promise.resolve();
   if(!parentPractice&&window.TIM_EXERCISE?.school?.(ex))return Promise.resolve();
-  const kind=ex?.kind;
-  // Une animation pour chaque résultat possible, sans annoncer un gain fictif :
-  // les vidéos/GIF avec un nombre fixe ne servent que pour ce nombre exact ;
-  // les gains intermédiaires utilisent les WebP animés déjà présents.
-  const shared=xp===0.5?'plusHalf':xp===2.5?'plus2half':xp===2?'plus2':xp===1?'plus1':
-   xp===0?'zero':xp===-1?'minus1':'reward';
-  const daily=xp===3?'plus3':shared;
-  const media=ex?.sundayVersion==='40-20261220-v1'||kind==='weekly'?
-   (xp===-2?'resultOnly':xp===3?'plus3':[0,-1,1,2,2.5].includes(xp)||xp===0.5?shared:'rewardExact'):
-   kind==='daily'?daily:
-   kind==='sunday'?(xp===20?'sunday':(xp===14||xp===8)?'sundayPartial':shared):
-   (kind==='bonus-parent'||kind==='bonus-day')&&xp===5?'bonus':shared;
-  const total=Number(saved.total),score=Number(saved.score);
-  return play(media,{xp,score:total===40?score/2:score,total:total===40?20:total,
-   kind:kind==='training'||kind==='school'?'training':kind?'challenge':'bonus',parentPractice});
+  return playResultScene({xp,score:saved.score,total:saved.total,kind:ex?.kind,parentPractice});
  }
+ // Démo publique isolée : valeurs illustratives, aucune authentification, aucune écriture.
+ const previewResult=(xp,score,total,kind='sunday')=>playResultScene({xp,score,total,kind,demo:true});
  // Garde les visuels d'accueil originaux en cas de média absent.
  function setCardImage(img,key,fallback){
   if(!img||!files[key])return;
@@ -174,6 +259,6 @@
  }
  const playParentResult=(ex,report)=>playResult(ex,report,{parentPractice:true});
  const parentXpLabel=report=>Number.isFinite(report?.simulatedXp)?xpLabel(report.simulatedXp)+' simulés':'XP simulés indisponibles';
- window.TIM_ANIMATIONS={play,playOpening,playResult,playParentResult,parentXpLabel,setCardImage,url,xpLabel};
+ window.TIM_ANIMATIONS={play,playOpening,playResult,playParentResult,parentXpLabel,setCardImage,url,xpLabel,previewResult,resultNote,resultStyle};
 })();
 
