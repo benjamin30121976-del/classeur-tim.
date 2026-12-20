@@ -33,7 +33,7 @@ for(const [xp,n,type] of examples){
  const b=document.createElement('button');b.type='button';b.className='tile';b.style.setProperty('--tile-accent',look.accent);b.style.setProperty('--tile-shade',look.shade);
  const value=document.createElement('strong');value.textContent=api.xpLabel(xp);
  const label=document.createElement('span');label.textContent=api.resultNote(score,total).label+' · '+descriptions[type];
- b.append(value,label);b.setAttribute('aria-label','Voir '+api.xpLabel(xp)+' — '+label.textContent);
+ const gag=document.createElement('span');gag.className='gag-name';gag.textContent=window.TIM_GAGS?.descriptor?.(xp)?.title||'';b.append(value,gag,label);b.setAttribute('aria-label','Voir '+api.xpLabel(xp)+' — '+gag.textContent+' — '+label.textContent);
  b.addEventListener('click',()=>api.previewResult(xp,score,total,type));root.append(b);
 }
 sync();
