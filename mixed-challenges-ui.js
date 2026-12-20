@@ -60,15 +60,15 @@ function open(ex,ctx={}){
  const host=document.getElementById('exercise-detail'),index=document.getElementById('exercise-index');
  if(!host||!index)return;
  index.classList.add('hide');host.classList.add('active');
- const parent=Boolean(window.__TIM_PARENT),guest=Boolean(window.__TIM_GUEST),serviceReadOnly=Boolean(window.__TIM_READONLY_FALLBACK);
+ const parent=Boolean(window.__TIM_PARENT),guest=Boolean(window.__TIM_GUEST),archiveReadOnly=Boolean(ctx.readOnly),serviceReadOnly=Boolean(window.__TIM_READONLY_FALLBACK)||archiveReadOnly;
  const old=guest?null:(ctx.old||null),questions=ex.questions||[];
  let preview=null;
- const stored=guest?{}:(read()[ex.id]||{}),state={
+ const stored=guest||archiveReadOnly?{}:(read()[ex.id]||{}),state={
   answers:Array.from({length:questions.length},(_,i)=>String(stored.answers?.[i]||'')),
   translated:Array.from({length:questions.length},(_,i)=>stored.translated?.[i]===true),
   baseline:stored.baseline||null,stage:old?'result':(guest||serviceReadOnly?'quiz':'intro'),page:0,
   checked:[false,false,false,false]};
- const persist=()=>{if(!old&&!parent&&!guest)save(ex.id,{answers:state.answers,translated:state.translated,baseline:state.baseline});};
+ const persist=()=>{if(!old&&!parent&&!guest&&!serviceReadOnly)save(ex.id,{answers:state.answers,translated:state.translated,baseline:state.baseline});};
  const clear=()=>host.replaceChildren();
  const back=()=>{index.classList.remove('hide');host.classList.remove('active');ctx.onReturn?.();};
  const head=()=>{const top=E('div',undefined,'mix-head');
@@ -151,7 +151,7 @@ function open(ex,ctx={}){
   const track=E('div',undefined,'mix-track'),fill=E('div',undefined,'mix-track-fill');
   fill.style.width=(100*(state.page+1)/questions.length)+'%';track.append(fill);progress.append(track);
   host.append(progress);
-  if(serviceReadOnly)host.append(E('p','Lecture seule : le serveur des notes est momentanément indisponible. Aucune tentative ne sera enregistrée. Recharge le classeur lorsque le service fonctionne.','mix-paper'));
+  if(serviceReadOnly)host.append(E('p',archiveReadOnly?'Consultation du défi uniquement : une validation officielle n’est possible que le dimanche concerné et une seule fois.':'Lecture seule : le serveur des notes est momentanément indisponible. Aucune tentative ne sera enregistrée. Recharge le classeur lorsque le service fonctionne.','mix-paper'));
   const q=questions[state.page],box=E('section',undefined,'mix-panel');
   box.append(E('p',q.subject+' · '+(q.format==='mc'?'Choix':q.format==='fill'?'À compléter':q.format==='reason'?'Raisonnement':q.format==='structured'?'Réponses guidées':'Réponse écrite'),'mix-subject'));
   box.append(E('h3',q.q));
@@ -168,13 +168,13 @@ function open(ex,ctx={}){
   const nav=E('div',undefined,'mix-nav');
   const previous=btn('← Précédente',()=>{state.page=Math.max(0,state.page-1);showQuiz();},'mix-btn');
   previous.disabled=state.page===0;nav.append(previous);
-  nav.append(btn(state.page===questions.length-1?(guest?'Retour aux défis':'Relire ma copie'):'Suivante →',()=>{
-   if(state.page<questions.length-1){state.page++;showQuiz();}else if(guest)back();else showReview();
+  nav.append(btn(state.page===questions.length-1?(guest||serviceReadOnly?'Retour aux défis':'Relire ma copie'):'Suivante →',()=>{
+   if(state.page<questions.length-1){state.page++;showQuiz();}else if(guest||serviceReadOnly)back();else showReview();
   },'mix-btn mix-primary'));
   host.append(nav);focus();
  }
  function showReview(){
-  if(guest){back();return;}
+  if(guest||serviceReadOnly){back();return;}
   state.stage='review';
   if(state.baseline===null){state.baseline=state.answers.slice();persist();}
   clear();head();
@@ -235,8 +235,10 @@ function open(ex,ctx={}){
   const copy=E('section',undefined,'mix-panel');
   const report=parent?preview:old;
   if(!report){copy.append(E('p','Copie en cours de récupération.'));host.append(copy);return;}
+  const nscore=Number(report.score),ntotal=Number(report.total);
   copy.append(E('h3',(parent?'Note de mon essai Parent : ':'Ma note : ')+
-    (finite(report.score)?Number(report.score).toLocaleString('fr-FR')+'/'+report.total:'à actualiser')));
+    (finite(report.score)?(ntotal===40?(nscore/2).toLocaleString('fr-FR',{maximumFractionDigits:3})+'/20':nscore.toLocaleString('fr-FR')+'/'+report.total):'à actualiser')));
+  if(ntotal===40)copy.append(E('p',nscore.toLocaleString('fr-FR')+' points sur 40 · 40 questions','mix-muted'));
   copy.append(E('p',parent?'ESSAI PARENT · '+window.TIM_ANIMATIONS.parentXpLabel(report)+' · 0 XP enregistrés. Aucun résultat de Tim modifié.':
    'XP obtenus : '+(finite(report.xp)?(report.xp>=0?'+':'')+report.xp:'à confirmer')+' XP','mix-advice'));
   if(parent)copy.append(btn('Revoir l’animation de ma note et de mes XP simulés',()=>window.TIM_ANIMATIONS?.playParentResult?.(ex,report),'mix-btn replay-result-animation'));
@@ -280,6 +282,7 @@ function open(ex,ctx={}){
    }
    if(q.type!=='structured')item.append(E('p','Explication : '+String(a.explanation||'Relis la leçon pour comprendre.')));
    const dg=draw(q,true);if(dg)item.append(dg);
+   if(q.sourceDate)item.append(E('p','Cours étudié le '+q.sourceDate.split('-').reverse().join('/'),'mix-muted'));
    item.append(E('p',a.lessonReview&&a.correct===false?'Leçon à revoir : '+a.lessonReview:q.lessonId?'Leçon à revoir : '+q.lessonId:
     'À revoir : la méthode expliquée ci-dessus. Ce problème ne correspond pas à une leçon ENT identifiée.','mix-muted'));
    if(q.lessonId&&typeof window.TIM_PEDAGOGY_NAVIGATE==='function')
