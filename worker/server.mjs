@@ -114,7 +114,7 @@ async function resolveExercise(db,id,{parentPractice=false}={}){
 // Barème identique à la validation officielle. Calcul pur, sans lire xpState.
 function simulatedExerciseXp(exercise,evaluated){
  const category=exercise.kind==='bonus-day'?'challenge':exercise.category||'school';
- return rawPoints({kind:exercise.kind,category,homeworkBonus:exercise.homeworkBonus===true,score:evaluated.score,total:evaluated.total,needsReview:evaluated.needsReview});
+ return rawPoints({kind:exercise.kind,missionId:exercise.id,period:exercise.period,category,homeworkBonus:exercise.homeworkBonus===true,score:evaluated.score,total:evaluated.total,needsReview:evaluated.needsReview});
 }
 // Essai Parent : mêmes banques et même notation que Tim, sans transaction,
  // sans copie, sans XP et sans accès à ses tentatives. Les jours de défi ne
@@ -240,7 +240,7 @@ async function submitExercise(db,uid,payload){
  const category=exercise.kind==='bonus-day'?'challenge':exercise.category||'school';
  let raw,points;
  try{
-  raw=rawPoints({kind:exercise.kind,category,homeworkBonus:exercise.homeworkBonus===true,score:evaluated.score,total:evaluated.total,needsReview:evaluated.needsReview});
+  raw=rawPoints({kind:exercise.kind,missionId:exercise.id,period:exercise.period,category,homeworkBonus:exercise.homeworkBonus===true,score:evaluated.score,total:evaluated.total,needsReview:evaluated.needsReview});
   points=cappedPoints(raw,Number(current.earned||0),Number(current.lost||0),weekEarned,Number(current.bonus||0),category);
  }catch{throw new ApiFault(400,'invalid-category');}
  const stateAfter={
