@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 const gagSource=fs.readFileSync(new URL('../tim-gags.js',import.meta.url),'utf8');
 const animSource=fs.readFileSync(new URL('../tim-animations.js',import.meta.url),'utf8');
+const film=fs.readFileSync(new URL('../tim-minus2-film.js',import.meta.url),'utf8');
 const atlas=fs.readFileSync(new URL('../tim-gags-atlas.js',import.meta.url),'utf8');
 function harness(){
  const window={matchMedia:()=>({matches:false}),TIM_SOUND:{on:false},TIM_EXERCISE:{school:()=>false}};
@@ -18,19 +19,19 @@ function harness(){
  }
  const body=new Node('body');
  const context=vm.createContext({window,Image,document:{body,createElement:t=>new Node(t)},requestAnimationFrame:cb=>{frames.set(++frameId,cb);return frameId},cancelAnimationFrame:id=>frames.delete(id),setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,ms});return timerId},clearTimeout:id=>timers.delete(id),fetch(){throw Error('Network forbidden')},localStorage:new Proxy({}, {get(){throw Error('Storage forbidden')}})});
- vm.runInContext(atlas,context);vm.runInContext(gagSource,context);vm.runInContext(animSource,context);
+ vm.runInContext(film,context);vm.runInContext(atlas,context);vm.runInContext(gagSource,context);vm.runInContext(animSource,context);
  const all=n=>[n,...n.children.flatMap(all)],find=cls=>all(body).find(n=>n.className===cls);
  const tick=now=>{const entries=[...frames];frames.clear();for(const [,f]of entries)f(now)};
  return {window,body,find,tick,ops,frames,timers,Node};
 }
-test('25 gags: 6 exact films preserved and 19 different scripted cartoon scenes',()=>{
+test('25 gags: 6 original clips kept, 1 new minus-2 film and 18 cartoon scenes',()=>{
  const h=harness(),api=h.window.TIM_GAGS;const values=[-2,-1,0,.5,1,2,2.5,...Array.from({length:18},(_,i)=>i+3)];
- const specs=values.map(v=>api.descriptor(v));assert.equal(specs.filter(s=>s.type==='original').length,6);assert.equal(specs.filter(s=>s.type==='scene').length,19);assert.equal(new Set(specs.map(s=>s.title)).size,25);assert.equal(api.descriptor(3).key,'plus3');
+ const specs=values.map(v=>api.descriptor(v));assert.equal(specs.filter(s=>s.type==='original').length,7);assert.equal(specs.filter(s=>s.type==='scene').length,18);assert.equal(new Set(specs.map(s=>s.title)).size,25);assert.equal(api.descriptor(3).key,'plus3');
  assert.match(h.window.TIM_GAG_ATLAS_URI,/^data:image\/webp;base64,UklGR/);
 });
-test('all 19 mini-scenes are drawn at 31 frames each, show different wolf poses, props and exact XP at the end',()=>{
+test('all 18 mini-scenes are drawn at 31 frames each, show different wolf poses, props and exact XP at the end',()=>{
  const h=harness(),api=h.window.TIM_GAGS;
- for(const xp of [-2,.5,...Array.from({length:17},(_,i)=>i+4)]){
+ for(const xp of [.5,...Array.from({length:17},(_,i)=>i+4)]){
   h.ops.length=0;let done=0;
   let label=(xp>0?'+':'')+String(xp).replace('.',',')+' XP';
   const m=api.mount(new h.Node('canvas'),xp,label,{sound:false,onDone:()=>done++});assert.ok(m,xp);
@@ -58,4 +59,12 @@ test('gag replay is visual only, blocked when correction is pending, and dispose
  const done=h.window.TIM_ANIMATIONS.playParentResult({kind:'sunday'},report);assert.equal(h.find('tim-gag-media').tagName,'CANVAS');assert.match(h.find('tim-result-mode').textContent,/0 XP enregistrés/);
  h.tick(0);h.tick(360);h.find('tim-anim-skip').onclick();await done;assert.equal(h.frames.size,0);assert.equal(report.xp,0);
  await h.window.TIM_ANIMATIONS.playParentResult({kind:'sunday'},{...report,correctionLocked:true});assert.equal(h.body.children.length,0);
+});
+
+test('minus-2 film uses actual media, full screen glass, exact Sunday note, and disposes the effect',async()=>{
+ const h=harness();let mount=0,dispose=0;h.window.TIM_MINUS2_VFX={mount(layer,media){mount++;assert.equal(layer.attrs['data-minus2'],'true');assert.equal(media.tagName,'VIDEO');return ()=>dispose++;}};
+ const done=h.window.TIM_ANIMATIONS.previewResult(-2,12,40,'sunday'),media=h.find('tim-gag-media');
+ assert.match(media.src,/^data:video\/mp4;base64,/);assert.equal(h.find('tim-result-note').textContent,'6 / 20');assert.equal(mount,1);
+ media.onended();assert.equal(dispose,1);assert.equal(h.find('tim-result-xp').textContent,'-2 XP');assert.equal(h.find('tim-result-reward').hidden,false);
+ h.find('tim-anim-skip').onclick();await done;assert.equal(dispose,1);assert.equal(h.body.children.length,0);
 });
