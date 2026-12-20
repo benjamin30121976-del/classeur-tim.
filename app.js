@@ -1044,8 +1044,10 @@ function openExercise(id,options={}){const ex=exerciseBy(id);if(!ex)return;
   page('exercices');window.__TIM_OPEN_EXERCISE_ID=id;
   // Un essai Parent ne doit jamais afficher ni consommer la copie de Tim.
   const existing=window.__TIM_PARENT?null:attemptFor(id);
+  const legacy=ex.sundayVersion&&(ex.legacySundayIds||[]).map(attemptFor).find(Boolean);
+  const archiveReadOnly=ex.sundayVersion&&!parentPractice&&!existing&&(ex.period!==window.TIM_EXERCISE.day(new Date())||Boolean(legacy));
   window.TIM_MIXED_UI.open(ex,{
-   old:existing,
+   old:existing,readOnly:archiveReadOnly,
    onReturn:()=>{renderExerciseIndex();scrollTop();},
    onReload:()=>openExercise(id,{skipOpening:true}),
    onSaved:async(saved)=>{
@@ -1889,15 +1891,13 @@ function makeRewardsTile(){
    ['0–1 bonne réponse','−1 XP']
   ],'Ces paliers concernent les missions quotidiennes lorsqu’elles sont proposées.');
   addDetails('Grand défi du samedi · 20 questions',[
-   ['17–20 bonnes réponses','+10 XP'],['15–16 bonnes réponses','+7 XP'],
-   ['12–14 bonnes réponses','+4 XP'],['10–11 bonnes réponses','+1 XP'],
-   ['8–9 bonnes réponses','0 XP'],['0–7 bonnes réponses','−1 XP']
-  ]);
-  addDetails('Grand défi du dimanche · 20 questions',[
-   ['17–20 bonnes réponses','+20 XP'],['15–16 bonnes réponses','+14 XP'],
-   ['12–14 bonnes réponses','+8 XP'],['10–11 bonnes réponses','+2 XP'],
-   ['8–9 bonnes réponses','0 XP'],['0–7 bonnes réponses','−2 XP']
-  ]);
+   ['0 à moins de 8/20','−1 XP'],['8 à moins de 10/20','0 XP'],['10 à moins de 12/20','+1 XP'],
+   ...Array.from({length:9},(_,i)=>[String(i+12)+'/20','+'+(i+2)+' XP'])
+  ],'Les points partiels sont conservés dans la note ; le seuil entier inférieur détermine les XP.');
+  addDetails('Grand défi du dimanche · 40 questions',[
+   ['0 à moins de 8/20','−2 XP'],['8 à moins de 10/20','0 XP'],['10 à moins de 11/20','+1 XP'],
+   ...Array.from({length:19},(_,i)=>[Number((i+22)/2).toLocaleString('fr-FR')+'/20','+'+(i+2)+' XP'])
+  ],'40 points possibles, note ramenée sur 20. Chaque seuil suivant (0,5 point de note) donne 1 XP supplémentaire. Les anciennes copies ne sont pas recalculées.');
   addDetails('Devoirs, entraînements et bonus',[
    ['Devoirs scolaires ENT','0 XP'],
    ['Bonus devoirs : 7–10/10','+1 XP'],
@@ -2029,17 +2029,20 @@ function dailyMissionPanel(){
 function missionCard(kind){
  if(kind==='daily')return null;
  const meta=window.__TIM_CHALLENGES||{},id=kind==='weekly'?meta.weekly:meta.sunday;
- const ex=DATA.exercises.find(x=>x.id===id),sunday=kind==='sunday',legacySundayDone=sunday&&id==='SUNDAY_BILAN_20261115'?attemptFor('SUNDAY_20261115'):null,done=ex&&(attemptFor(ex.id)||legacySundayDone);
+ const ex=DATA.exercises.find(x=>x.id===id),sunday=kind==='sunday';
+ const legacyIds=sunday?(ex?.legacySundayIds|| (id==='SUNDAY_BILAN_20261115'?['SUNDAY_20261115']:[])):[];
+ const legacySundayDone=legacyIds.map(attemptFor).find(Boolean),done=ex&&(attemptFor(ex.id)||legacySundayDone);
+ const upgraded=sunday&&ex?.sundayVersion==='40-20261220-v1';
  const c=E('section',sunday?'sunday-card game-challenge':'weekly-card game-challenge');
  const head=E('div','challenge-top');
  head.append(E('strong','',sunday?'👑 GRAND DÉFI DU DIMANCHE':'🏆 DÉFI DU SAMEDI'),E('span','challenge-xp-tag',sunday?'JUSQU’À +20 XP':'JUSQU’À +10 XP'));
  c.append(head);
  const body=E('div','challenge-main'),copy=E('div','challenge-main-copy');
- if(!ex){copy.append(E('p','challenge-detail','Le grand contrôle nécessite au moins 20 questions issues des cours disponibles.'));}
+ if(!ex||sunday&&!upgraded&&meta.today>='2026-12-20'){copy.append(E('p','challenge-detail',sunday?'Le questionnaire de 40 questions doit être confirmé par le serveur. Actualise le classeur.':'Le grand contrôle nécessite au moins 20 questions issues des cours disponibles.'));}
  else{
-  copy.append(E('p','challenge-detail',id==='SUNDAY_BILAN_20261115'?'20 questions : 10 sur les cours de la semaine et 10 révisions depuis septembre. Réponses écrites en plusieurs cadres.':sunday?'20 questions de révision sur les leçons depuis la rentrée.':'20 questions sur les leçons de la semaine et les révisions.'));
+  copy.append(E('p','challenge-detail',id==='SUNDAY_BILAN_20261115'?'20 questions : 10 sur les cours de la semaine et 10 révisions depuis septembre. Réponses écrites en plusieurs cadres.':sunday?(upgraded?'40 questions sur les leçons depuis la rentrée : 10 faciles, 20 intermédiaires, 10 difficiles.':'20 questions de révision sur les leçons depuis la rentrée.'):'20 questions sur les leçons de la semaine et les révisions.'));
   copy.append(E('p','challenge-meta',ex.realLessons.length+' leçon'+(ex.realLessons.length>1?'s':'')+' · '+(sunday?'Depuis septembre':'Contrôle hebdomadaire')));
-  copy.append(E('p','challenge-success','🎯 Dès 17/20 : '+(sunday?'20':'10')+' XP'));
+  copy.append(E('p','challenge-success','🎯 20/20 : +'+(sunday?'20':'10')+' XP'));
  }
  body.append(copy);
  const wolfWrap=E('div','challenge-wolf-scene'),artKind=sunday?'sunday':'weekly';
@@ -2053,13 +2056,39 @@ function missionCard(kind){
  const dow=new Date((meta.today||'2026-11-08')+'T12:00:00Z').getUTCDay(),open=sunday?dow===0:dow===6;
  const actions=E('div','challenge-card-actions');
  if(!ex)actions.append(badge('À venir'));
+ else if(sunday&&!upgraded&&meta.today>='2026-12-20'&&!done)actions.append(badge('Nouveau défi en attente de confirmation'));
  else if(window.__TIM_PARENT&&!window.__TIM_GUEST)actions.append(button('Essai Parent (sans XP)',()=>openExercise(ex.id,{skipOpening:true}),'mission-launch'));
- else if(done&&legacySundayDone)actions.append(badge('✓ Défi du dimanche déjà validé · copie conservée','green'));
- else if(done)actions.append(badge('✓ Déjà validé · '+(done.score===null?'correction en attente':done.score+'/'+done.total),'green'),button('Voir ma validation',()=>openExercise(ex.id),'small-cta'));
+ else if(done&&legacySundayDone){actions.append(badge('✓ Défi du dimanche déjà validé · copie conservée','green'));if(exerciseBy(legacySundayDone.id))actions.append(button('Voir ma copie d’origine',()=>openExercise(legacySundayDone.id,{skipOpening:true}),'small-cta'));}
+ else if(done)actions.append(badge('✓ Déjà validé · '+(done.score===null?'correction en attente':(done.total===40?Number(done.score/2).toLocaleString('fr-FR')+'/20':done.score+'/'+done.total)),'green'),button('Voir ma validation',()=>openExercise(ex.id),'small-cta'));
+ else if(sunday&&!upgraded&&meta.today>='2026-12-20')actions.append(badge('Nouveau défi en attente de confirmation'));
  else if(window.__TIM_GUEST){if(!open)actions.append(badge(sunday?'Validation le dimanche':'Validation le samedi'));actions.append(button('Consulter les questions',()=>openExercise(ex.id),'mission-launch'));}
  else if(!open)actions.append(badge(sunday?'Disponible dimanche':'Disponible samedi'));
  else actions.append(button(window.__TIM_PARENT?(ex?.questionBank==='mixed-202611-v1'?'Essai Parent (sans XP)':'Prévisualiser le défi'):'LANCER LE DÉFI',async()=>{if(!sunday)await window.TIM_ANIMATIONS?.play?.('saturday');openExercise(ex.id);},'mission-launch'));
- c.append(actions);return c;
+ c.append(actions);
+ if(upgraded&&Array.isArray(meta.sundayArchive)&&meta.sundayArchive.length){
+  const archive=E('details','panel'),summary=E('summary','','Tous les défis du dimanche · '+meta.sundayArchive.length+' dates');
+  archive.append(summary,E('p','small',window.__TIM_PARENT?'Essais Parent sur les questionnaires de 40 questions, sans modifier les copies de Tim.':'Les dimanches passés sont consultables ; la validation officielle reste réservée au dimanche concerné.'));
+  for(const aid of [...meta.sundayArchive].sort().reverse()){
+   const stamp=aid.slice(9),period=stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6,8),historical=period!==meta.today;
+   const b=button(period.split('-').reverse().join('/')+' · 40 questions'+(window.__TIM_PARENT?' · Essai Parent':historical?' · Consultation':''),async()=>{
+    b.disabled=true;
+    try{
+     if(!exerciseBy(aid)){
+      const mission=window.__TIM_GUEST?
+       (await (await fetch('/api/tim',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action:'guestSunday40Mission',payload:{id:aid}})})).json()).data?.exercise:
+       await window.__TIM_BRIDGE?.getSunday40Mission(aid);
+      if(!mission||mission.id!==aid||mission.sundayVersion!=='40-20261220-v1'||mission.questions?.length!==40||
+         mission.questions.some(q=>['right','why','also','answer','parts'].some(k=>Object.hasOwn(q,k))))throw Error('Questionnaire non confirmé.');
+      DATA.exercises.push(mission);
+     }
+     openExercise(aid,{skipOpening:historical});
+    }catch(error){archive.append(E('p','small','Chargement du défi impossible. Réessaie.'));}
+    finally{b.disabled=false;}
+   },'small-cta');archive.append(b);
+  }
+  c.append(archive);
+ }
+ return c;
 }
 
 function englishHomeExercises(){
