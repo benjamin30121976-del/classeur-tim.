@@ -8,7 +8,7 @@ export function lessonTrainingPoints(score,total=10){
  const p=score/total;
  return p>=0.7?1:p>=0.5?0.5:0;
 }
-export function rawPoints({kind,category,score,total,needsReview,homeworkBonus=false}) {
+export function rawPoints({kind,category,score,total,needsReview,homeworkBonus=false,missionId="",period=""}) {
  if(!category||needsReview||!total)return 0;
  // Un Bonus devoirs suit toujours le barème des leçons, même si une ancienne fiche porte une autre catégorie.
  if(homeworkBonus===true)return lessonTrainingPoints(score,total);
@@ -21,7 +21,16 @@ export function rawPoints({kind,category,score,total,needsReview,homeworkBonus=f
  if(kind==='bonus-day')return p>=.7?5:p>=.5?2.5:0;
   if(kind==='bonus-parent')return p>=.85?5:0;
  if(kind==='daily')return p>=.9?3:p>=.7?2:p>=.5?1:p>=.2?0:-1;
- if(kind==='weekly')return p<.4?-1:p<.5?0:Math.min(10,Math.max(1,Math.floor(p*20+1e-8)-10));
+ if(kind==='weekly'){
+  // Nouveau barème à partir du samedi 26/12. Les copies, simulations
+  // et corrections historiques (dont 14/11) conservent le barème initial.
+  const key=String(missionId),date=String(period);
+  const updated=(/^WEEK_20\d{2}W\d{2}$/.test(key)&&key>='WEEK_2026W52')||
+    (/^20\d{2}-\d{2}-\d{2}$/.test(date)&&date>='2026-12-21')||
+    (/^SAT_20\d{6}$/.test(key)&&key>='SAT_20261226');
+  if(updated)return p<.4?-1:p<.5?0:Math.min(10,Math.max(1,Math.floor(p*20+1e-8)-10));
+  return p>=.85?10:p>=.75?7:p>=.6?4:p>=.5?1:p>=.4?0:-1;
+ }
  if(kind==='sunday'){
   // Nouvelle version sur 40. Les copies et simulations des anciens formats gardent leur barème historique.
   if(total===40)return p<.4?-2:p<.5?0:Math.min(20,Math.max(1,Math.floor(score+1e-8)-20));
