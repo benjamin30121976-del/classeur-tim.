@@ -1,4 +1,4 @@
-import {setupMissions} from './missions-v18.mjs?v=defi-du-jour-20261110';
+import {setupMissions} from './missions-v18.mjs?v=defi-du-jour-20261110-sun40-v1';
 const syntheticId=id=>/^(TLM|TQM)(0[1-9]|1[0-7])$/.test(String(id));
 const validRevision=id=>/^[A-Za-z][A-Za-z0-9_-]{1,35}$/.test(String(id||''));
 const order=(a,b)=>String(a.savedAt||a.publishedAt||'').localeCompare(String(b.savedAt||b.publishedAt||''))||String(a.id).localeCompare(String(b.id));
@@ -47,7 +47,7 @@ export function assembleCourse(main,additions,options={}){
  const mixedChallengePlan=candidate?.day===missionPlan.meta.today&&Array.isArray(candidate.exercises)&&Array.isArray(candidate.dailyIds)&&
   (!missionPlan.meta.dailyIds.length||candidate.dailyIds.length===3)&&
   candidate.dailyIds.every((id,i)=>id==='DAY_'+missionPlan.meta.today.replace(/-/g,'')+'_0'+(missionPlan.meta.today==='2026-11-13'?i+4:i+1))&&
-  candidate.exercises.every(ex=>ex.questionBank==='mixed-202611-v1'&&ex.questions?.length===(ex.kind==='daily'?10:20)&&
+  candidate.exercises.every(ex=>ex.questionBank==='mixed-202611-v1'&&ex.questions?.length===(ex.kind==='daily'?10:ex.sundayVersion==='40-20261220-v1'?40:20)&&
    !ex.questions.some(q=>['right','also','why','answer','parts'].some(k=>Object.hasOwn(q,k))))
   ?candidate.exercises:null;
  // Défis rédigés à partir des nouveaux cours ENT, sans toucher aux anciens IDs.
@@ -77,9 +77,10 @@ export function assembleCourse(main,additions,options={}){
    mixedChallengePlan.filter(ex=>ex.kind==='daily').map(ex=>ex.id):
    missionPlan.meta.dailyIds;
  // Utiliser la carte du dimanche déjà prévue, avec son questionnaire réel côté serveur.
- const effectiveSunday=freshSunday?.id||mixedChallengePlan?.find(ex=>ex.kind==='sunday'&&ex.questions?.length===20)?.id||missionPlan.meta.sunday;
+ const upgradedSunday=mixedChallengePlan?.find(ex=>ex.id===candidate.sunday&&ex.sundayVersion==='40-20261220-v1'&&ex.questions.length===40);
+ const effectiveSunday=upgradedSunday?.id||freshSunday?.id||mixedChallengePlan?.find(ex=>ex.id===candidate?.sunday&&ex.kind==='sunday')?.id||missionPlan.meta.sunday;
  const challenges={...missionPlan.meta,
-  sunday:effectiveSunday,weekly:freshWeekly?.id||missionPlan.meta.weekly,
+  sunday:effectiveSunday,sundayArchive:upgradedSunday?(candidate.sundayArchive||[]).filter(id=>/^SUNDAY40_20\d{6}$/.test(id)):[],weekly:freshWeekly?.id||missionPlan.meta.weekly,
   dailyIds:completeDaily?todayBatch.map(e=>e.id).sort():effectiveDailyIds,daily:completeDaily?todayBatch.map(e=>e.id).sort()[0]:(effectiveDailyIds[0]||null),
   dailyBankStatus:completeDaily?'ent-course':mixedChallengePlan?(mixedChallengePlan.some(x=>x.questions?.some(q=>q.subject==='Français'))?'seven-subjects':mixedChallengePlan.some(x=>x.questions?.some(q=>q.subject==='Histoire-géographie'))?'six-subjects':mixedChallengePlan.some(x=>x.questions?.some(q=>q.subject==='SVT'))?'five-subjects':mixedChallengePlan.some(x=>x.questions?.some(q=>q.subject==='Anglais'))?'four-subjects':'three-subjects'):mixedDaily?'mixed':'classic'};
  const mixedIds=new Set((mixedChallengePlan||[]).map(ex=>ex.id));
