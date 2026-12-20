@@ -25,3 +25,15 @@
 /* Indication visible pendant la vidéo et la révélation : aucun XP réel. */
 .tim-anim-simulation{font:800 13px system-ui,sans-serif;color:#fff;background:#29445f;border:1px solid #a6d9e8;border-radius:12px;padding:8px 12px;text-align:center}
 .tim-anim-card:has(.tim-anim-simulation) .tim-anim-media{max-height:65dvh}
+
+/* +0,5 XP : aucun faux montant dans le WebP ; révélation dorée pendant le mouvement. */
+.tim-anim-half-xp{box-sizing:border-box;display:block;padding:9px 22px;
+ border:1px solid #ffd36d;border-radius:20px;text-align:center;
+ background:linear-gradient(145deg,#193a5d,#0b2039);color:#fff1a8;
+ font:1000 clamp(30px,8vw,52px)/1.12 system-ui,sans-serif;
+ text-shadow:0 2px 0 #15436b,0 0 18px #ffcf5288;
+ box-shadow:0 0 28px #eaaa3b55;animation:tim-half-pop .55s cubic-bezier(.15,.85,.3,1.25) both}
+.tim-anim-half-xp[hidden]{display:none!important}
+.tim-anim-card:has(.tim-anim-half-xp) .tim-anim-media{max-height:51dvh}
+@keyframes tim-half-pop{from{opacity:0;transform:scale(.62) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+@media (prefers-reduced-motion:reduce){.tim-anim-half-xp{animation:none}}
