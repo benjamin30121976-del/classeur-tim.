@@ -72,7 +72,7 @@ function select(items,amount,seed,offset=0){
  return Array.from({length:amount},(_,i)=>s[(offset+i)%s.length]);
 }
 export function isMissionId(id){
- return /^DAY_20\d{6}_(?:0[1-9]|1\d|2[0-4])$/.test(id)||/^WEEK_20\d{2}W\d{2}$/.test(id)||/^SUNDAY_20\d{6}$/.test(id);
+ return /^DAY_20\d{6}_(?:0[1-9]|1\d|2[0-4])$/.test(id)||/^WEEK_20\d{2}W\d{2}$/.test(id)||/^SUNDAY(?:40)?_20\d{6}$/.test(id);
 }
 export function buildMission(id,content,curriculum=null){
  if(!isMissionId(id))return null;
@@ -121,7 +121,7 @@ export function isMissionOpen(ex,today=parisDay(new Date())){
  const dow=dateUTC(today).getUTCDay();
  if(ex.kind==='daily')return dow>=1&&dow<=5&&ex.id.startsWith('DAY_'+today.replace(/-/g,'')+'_');
  if(ex.kind==='weekly')return dow===6&&ex.id===weekId(today);
- if(ex.kind==='sunday')return dow===0&&ex.id==='SUNDAY_'+today.replace(/-/g,'');
+ if(ex.kind==='sunday')return dow===0&&(ex.id==='SUNDAY_'+today.replace(/-/g,'')||ex.id==='SUNDAY40_'+today.replace(/-/g,''));
  return false;
 }
 export function setupMissions(content,now=new Date(),curriculum=null){
