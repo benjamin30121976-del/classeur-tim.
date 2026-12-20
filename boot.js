@@ -4,8 +4,8 @@ import {getFirestore,doc,getDoc,setDoc,deleteDoc,collection,getDocs,query,where,
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-functions.js';
 import {initializeAppCheck,ReCaptchaV3Provider} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-app-check.js';
 import {makeAttachmentBridge} from './attachments.js';
-import {assembleCourse,browserCourseOptions} from './course-catalog.mjs?v=catalogue-commun-v3-20261214';
-import {setupMissions,isMissionId} from './missions-v18.mjs?v=defi-du-jour-20261110';
+import {assembleCourse,browserCourseOptions} from './course-catalog.mjs?v=catalogue-commun-v3-20261214-sun40-v1';
+import {setupMissions,isMissionId} from './missions-v18.mjs?v=defi-du-jour-20261110-sun40-v1';
 
 // Only the two existing Firebase Authentication users are authorized.
 // Security does NOT rely on these frontend constants: Firestore Rules enforce them.
@@ -616,7 +616,7 @@ async function fetchAttempts(content,{requirePrivate=false}={}){
    (school&&Boolean(record.schoolHomework)&&record.authorUid===TIM_UID));
   list.push({
    id:d.id,date:record.submittedAt?.toDate?.().toISOString()||new Date().toISOString(),
-   title:ex?.title||secret?.title||(d.id.startsWith('DAY_')?'Petit défi du '+d.id.slice(4,12):d.id.startsWith('SUNDAY_')?'Grand défi du dimanche':'Grand défi du samedi'),lesson:ex?.lesson||'',xp:Number(record.xp||0),policyVersion:Number(record.policyVersion||0),
+   title:ex?.title||secret?.title||(d.id.startsWith('DAY_')?'Petit défi du '+d.id.slice(4,12):/^SUNDAY(?:40)?_|^SUN_/.test(d.id)?'Grand défi du dimanche':'Grand défi du samedi'),lesson:ex?.lesson||'',xp:Number(record.xp||0),policyVersion:Number(record.policyVersion||0),
    correctionStatus:released?'released':'pending-parent',
    correctionLocked:isParent?false:!released,
    answers:isParent&&Array.isArray(secret?.answers)?secret.answers:[],
@@ -757,7 +757,7 @@ async function openSession(user){
       data.dailyIds.some((id,i)=>id!=='DAY_'+missionPlan.meta.today.replace(/-/g,'')+'_0'+
         (missionPlan.meta.today==='2026-11-13'?i+4:i+1))||
       data.exercises.some(ex=>ex.questionBank!=='mixed-202611-v1'||
-        ex.questions?.length!==(ex.kind==='daily'?10:20)||
+        ex.questions?.length!==(ex.kind==='daily'?10:ex.sundayVersion==='40-20261220-v1'?40:20)||
         ex.questions.some(q=>['right','also','why','answer','parts'].some(k=>Object.prototype.hasOwnProperty.call(q,k)))))
     throw Error('Défis mélangés incomplets.');
    mixedChallengePlan=data;
@@ -1528,6 +1528,9 @@ async function openSession(user){
     throw Error('Correction de l’essai mathématique non confirmée.');
    return report;
   },
+  getSunday40Mission:async id=>{
+   const response=await cloudCallable('getSunday40Mission')({id});return response?.data?.exercise;
+  },
   mixedMissionPreview:async(id,answers,translationsUsed=[])=>{
    if(activeUser?.uid!==PARENT_UID)throw Error('Simulation réservée au Parent.');
    const ex=window.__TIM_DATA?.exercises?.find(x=>x.id===id);
@@ -1733,7 +1736,7 @@ async function openSession(user){
    // sont corrigés immédiatement ; le compteur "en attente" reste réservé
    // aux devoirs dont la correction doit être débloquée.
    const spanishTraining=id=>/^SP[QW]_L(?:0[1-9]|1[0-5])_0[1-5]$/.test(String(id||''));
-   const gradedMission=id=>/^DAY_20\d{6}_\d{2}$|^WEEK_20\d{2}W\d{2}$|^SUNDAY_20\d{6}$|^SUNDAY_BILAN_20261115$/.test(String(id||''))||window.__TIM_DATA?.exercises?.some(e=>e.id===id&&e.kind==='bonus-day');
+   const gradedMission=id=>/^DAY_20\d{6}_\d{2}$|^WEEK_20\d{2}W\d{2}$|^SUNDAY(?:40)?_20\d{6}$|^SUNDAY_BILAN_20261115$/.test(String(id||''))||window.__TIM_DATA?.exercises?.some(e=>e.id===id&&e.kind==='bonus-day');
    attempts=attempts.filter(a=>a.id!=='DAY_20261108_01');
    const automatic=[...attempts.filter(a=>spanishTraining(a.id)||gradedMission(a.id)),...mathRecords];
    const schoolAttempts=attempts.filter(a=>!spanishTraining(a.id)&&!gradedMission(a.id));
@@ -1769,13 +1772,13 @@ async function openSession(user){
       match?window.TIM_SPANISH_EDU?.[match[2]]:
       window.__TIM_DATA?.lessons?.find(l=>l.id===ex?.lesson);
     const isMission=gradedMission(item.id);
-    const subject=mathMatch?'Mathématiques':match?'Espagnol':isMission?(ex?.questionBank==='mixed-202611-v1'?'Défi · '+(ex?.questions?.some(q=>q.subject==='Français')?'7':ex?.questions?.some(q=>q.subject==='Histoire-géographie')?'6':ex?.questions?.some(q=>q.subject==='SVT')?'5':ex?.questions?.some(q=>q.subject==='Anglais')?'4':'3')+' matières':'Défi · Espagnol'):(ex?.subject||'Exercice');
+    const subject=mathMatch?'Mathématiques':match?'Espagnol':isMission?(ex?.questionBank==='mixed-202611-v1'?'Défi · '+(ex?.questions?.some(q=>q.subject==='EMC')?'8':ex?.questions?.some(q=>q.subject==='Français')?'7':ex?.questions?.some(q=>q.subject==='Histoire-géographie')?'6':ex?.questions?.some(q=>q.subject==='SVT')?'5':ex?.questions?.some(q=>q.subject==='Anglais')?'4':'3')+' matières':'Défi · Espagnol'):(ex?.subject||'Exercice');
     const lessonTitle=lesson?.name||lesson?.title||'';
     const exerciseTitle=match?(match[1]==='Q'?'QCM ':'Écriture ')+Number(match[3]):mathMatch?'Évaluation de la sous-leçon · '+mathMatch[1]:(item.title||'Exercice');
     const heading=document.createElement('strong');heading.textContent=subject+(lessonTitle?' · '+lessonTitle:'');
     heading.style.cssText='display:block;font-size:17px;color:#eef5ff';
     const summary=document.createElement('p');
-    const score=Number.isFinite(item.score)&&Number.isFinite(item.total)?item.score+'/'+item.total:'Note indisponible';
+    const score=Number.isFinite(item.score)&&Number.isFinite(item.total)?(item.total===40?(item.score/2).toLocaleString('fr-FR')+'/20':item.score+'/'+item.total):'Note indisponible';
     summary.textContent=exerciseTitle+' · '+score+' · '+(isAutomatic?'Corrigé immédiatement':isReleased?'Correction autorisée':'Correction en attente')+(isMission&&Number.isFinite(item.xp)?' · '+(item.xp>=0?'+':'')+item.xp+' XP':'');
     summary.style.cssText='margin:5px 0 10px;color:#cbd9ee';
     const completedAt=formatCompletedAt(item.submittedAt||item.date);
@@ -1838,7 +1841,7 @@ async function openSession(user){
        if(Number.isFinite(when.getTime()))
         note('Validé le '+when.toLocaleString('fr-FR',{timeZone:'Europe/Paris'}),'font-size:13px;color:#c3d8f2');
        const mathXp=Number(record.xp??0),mathXpLabel=(mathXp>0?'+':'')+mathXp.toLocaleString('fr-FR');
-       note('Note : '+record.score+'/'+record.total+' · '+mathXpLabel+' XP','font-weight:800;font-size:17px');
+       note('Note : '+(record.total===40?(record.score/2).toLocaleString('fr-FR')+'/20':record.score+'/'+record.total)+' · '+mathXpLabel+' XP','font-weight:800;font-size:17px');
        const errors=record.items.filter(q=>q.correct===false);
        note(errors.length?
          'Bilan : '+errors.length+' erreur'+(errors.length>1?'s':'')+'. Relire la leçon BIS « '+(lesson?.title||'Mathématiques')+' » et le cours ENT du même chapitre.':
@@ -1886,7 +1889,7 @@ async function openSession(user){
        note('Validé le '+date.toLocaleString('fr-FR',{timeZone:'Europe/Paris'}),'font-size:13px;color:#c3d8f2');
       if(Number.isFinite(record.score)&&Number.isFinite(record.total)){
        const gained=attemptDoc.exists()?Number(attemptDoc.data()?.xp):Number(item.xp);
-       note('Note : '+record.score+'/'+record.total+(isMission&&Number.isFinite(gained)?' · '+(gained>=0?'+':'')+gained+' XP':''),'font-weight:800;font-size:17px');
+       note('Note : '+(record.total===40?(record.score/2).toLocaleString('fr-FR')+'/20':record.score+'/'+record.total)+(isMission&&Number.isFinite(gained)?' · '+(gained>=0?'+':'')+gained+' XP':''),'font-weight:800;font-size:17px');
       }
       if(/^ESE_L14_0[1-3]$/.test(String(item.id||''))){
        note(Number.isInteger(record.translationHelpCount)?
@@ -2003,7 +2006,7 @@ async function openSession(user){
  }
  document.querySelectorAll('[data-nav="parent"]').forEach(el=>el.hidden=!isParent);
  document.getElementById('logout-button').onclick=()=>{try{sessionStorage.removeItem(TIM_CATALOGUE_KEY);}catch{}return signOut(auth);};
- const sc=document.createElement('script');sc.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2&es=espagnol-rangement-20261208&access=stable-20261208&pc=physique-rangement-20261208&en=anglais-rangement-20261208&free=anglais-libre-20261208&exmenu=mobile-20261208&study=20261214-v6&parentPractice=20261219-v2';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
+ const sc=document.createElement('script');sc.src='./app.js?v=pdf-invites-v1&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2&es=espagnol-rangement-20261208&access=stable-20261208&pc=physique-rangement-20261208&en=anglais-rangement-20261208&free=anglais-libre-20261208&exmenu=mobile-20261208&study=20261214-v6&parentPractice=20261219-v2&sun40=20261220-v1';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
  sc.addEventListener('load',()=>{try{if(document.querySelector('.mission-hero'))window.TIM_INTRO_SHOW?.();}catch(e){console.warn('Animation d’ouverture indisponible :',e);}});
  document.body.append(sc);appLoaded=true;
 }
