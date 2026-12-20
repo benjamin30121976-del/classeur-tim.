@@ -21,8 +21,12 @@ export function rawPoints({kind,category,score,total,needsReview,homeworkBonus=f
  if(kind==='bonus-day')return p>=.7?5:p>=.5?2.5:0;
   if(kind==='bonus-parent')return p>=.85?5:0;
  if(kind==='daily')return p>=.9?3:p>=.7?2:p>=.5?1:p>=.2?0:-1;
- if(kind==='weekly')return p>=.85?10:p>=.75?7:p>=.6?4:p>=.5?1:p>=.4?0:-1;
- if(kind==='sunday')return p>=.85?20:p>=.75?14:p>=.6?8:p>=.5?2:p>=.4?0:-2;
+ if(kind==='weekly')return p<.4?-1:p<.5?0:Math.min(10,Math.max(1,Math.floor(p*20+1e-8)-10));
+ if(kind==='sunday'){
+  // Nouvelle version sur 40. Les copies et simulations des anciens formats gardent leur barème historique.
+  if(total===40)return p<.4?-2:p<.5?0:Math.min(20,Math.max(1,Math.floor(score+1e-8)-20));
+  return p>=.85?20:p>=.75?14:p>=.6?8:p>=.5?2:p>=.4?0:-2;
+ }
  if(category==='bonus')return p===1?2:p>=.6?1:0;
  throw Error('Unknown exercise category');
 }
