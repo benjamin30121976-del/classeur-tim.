@@ -8,9 +8,9 @@ const original={
  '0.5':{key:'halfArcherFilm',title:'Le tir de justesse',duration:6750},
  '-1':{key:'minus1',title:'Le loup penaud',duration:5000},'0':{key:'zero',title:'Toc toc sur la paume'},
  '1':{key:'plus1',title:'La vitre embuée'},'2':{key:'plus2',title:'Le ticket à gratter'},
- '2.5':{key:'plus2half',title:'Le dérapage d’El Lobo',duration:7600},'3':{key:'plus3',title:'La mouche écrasée'}
+ '2.5':{key:'plus2half',title:'Le dérapage d’El Lobo',duration:7600},'3':{key:'plus3',title:'La mouche écrasée'},'4':{key:'plus4',title:'L’éclat de peinture',duration:5800}
 };
-const titles={4:'Le crayon boomerang',5:'Le grille-pain farceur',6:'Le chewing-gum géant',7:'Le canard qui bondit',8:'Le distributeur fou',9:'Le tour de magie raté',10:'Le jackpot du loup',11:'Le réveil en fuite',12:'La pizza volante',13:'L’OVNI voleur de crayon',14:'L’avion en papier incontrôlable',15:'La piñata surprise',16:'L’avalanche de pop-corn',17:'La fusée de poche',18:'Le tampon géant',19:'La couronne trop grande',20:'Le trophée démesuré'};
+const titles={5:'Le grille-pain farceur',6:'Le chewing-gum géant',7:'Le canard qui bondit',8:'Le distributeur fou',9:'Le tour de magie raté',10:'Le jackpot du loup',11:'Le réveil en fuite',12:'La pizza volante',13:'L’OVNI voleur de crayon',14:'L’avion en papier incontrôlable',15:'La piñata surprise',16:'L’avalanche de pop-corn',17:'La fusée de poche',18:'Le tampon géant',19:'La couronne trop grande',20:'Le trophée démesuré'};
 const ready=typeof Image!=='undefined'?new Image():null;if(ready)ready.src=ATLAS;
 const clamp=v=>Math.max(0,Math.min(1,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -57,7 +57,6 @@ function speech(c,s,x=490,y=75){c.save();let w=Math.max(96,s.length*17+24);rect(
 function action(c,t,s){if(t<s.at||t>s.at+.18)return;const p=(t-s.at)/.18;stars(c,p,s.x,s.y);if(p<.56)text(c,s.word,s.x,s.y-70,42,'#fff0a3');}
 function sprite(c,idx,zoom=1,shift=0){if(!ready||!ready.complete||!ready.naturalWidth)return false;const sw=ready.naturalWidth/4,sh=ready.naturalHeight/3; const sz=600*zoom;c.drawImage(ready,idx%4*sw+1,Math.floor(idx/4)*sh+1,sw-2,sh-2,(600-sz)/2+shift,(600-sz)/2,sz,sz);return true;}
 const defs={
- 4:{poses:[[0,0],[.16,3],[.33,1],[.49,2],[.6,6],[.72,7],[.84,8]],hit:.6,sound:'bonk',draw(c,t){at(c,pencil,...K(t,[[0,245,485,.85,-.25],[.18,410,340,.9,-1.7],[.32,570,135,.75,3.8],[.45,465,70,.7,6.6],[.58,255,177,1,9.5],[.66,390,410,.85,11.5],[.8,310,468,.85,TAU*2]]));action(c,t,{at:.6,x:285,y:200,word:'BONK !'});}},
  5:{poses:[[0,0],[.17,9],[.35,1],[.54,2],[.67,7],[.83,10]],hit:.54,sound:'pop',draw(c,t){at(c,toaster,325,488,1,0);at(c,toast,...K(t,[[0,325,455,.15,0],[.39,325,455,.2,0],[.54,330,170,.95,2.4],[.65,420,230,.9,4.6],[.73,375,406,.9,TAU],[.85,325,425,.85,TAU]]));action(c,t,{at:.54,x:330,y:260,word:'POP !'});}},
  6:{poses:[[0,0],[.22,9],[.37,1],[.5,2],[.62,5],[.82,8]],hit:.61,sound:'pop',draw(c,t){if(t<.61)at(c,bubble,365,254,.15+Math.pow(clamp((t-.05)/.55),2)*3.25,0);poof(c,(t-.61)/.25,365,254,1.3,'#ffd2e8');action(c,t,{at:.61,x:365,y:254,word:'PLOC !'});}},
  7:{poses:[[0,9],[.21,1],[.37,6],[.55,2],[.69,7],[.85,10]],hit:.54,sound:'quack',draw(c,t){at(c,duck,...K(t,[[0,575,532,.6,0],[.25,403,507,.8,-.25],[.36,345,300,1.1,-.5],[.46,255,500,.7,0],[.55,310,170,1.3,.5],[.66,380,406,.92,.1],[.82,340,480,.85,0]]));if(t>.49&&t<.64)speech(c,'COIN !',450,90);action(c,t,{at:.54,x:310,y:220,word:'COIN !'});}},

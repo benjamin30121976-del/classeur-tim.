@@ -13,6 +13,7 @@
   minus2Film:'Tim_Animation_Minus2XP_Vitre.mp4',
   halfArcherFilm:'Tim_Animation_0_5XP_Archer.mp4',
   plus3:'Tim_Animation_3XP_Mouche.mp4',
+  plus4:'Tim_Animation_4XP_Peinture_v1.mp4',
   plus2:'Tim_Animation_2XP_Grattage.mp4',
   plus2half:'Tim_Animation_2_5XP_Derapage_v2.mp4',
   plus1:'Tim_Animation_1XP_Vitre_Embuee.mp4',
@@ -198,7 +199,7 @@
    card.setAttribute('data-motion',reduced?'reduced':'full');
    style(card,'--result-accent',look.accent);style(card,'--result-shade',look.shade);
    style(card,'--result-progress',(note?note.ratio*100:0)+'%');
-   const label=create('div','tim-result-mode',demo?((xp===.5||xp===2.5)?'DÉMONSTRATION · Résultat non enregistré':'DÉMONSTRATION · 0 XP enregistrés'):parentPractice?((xp===.5||xp===2.5)?'SIMULATION PARENT · Résultat non enregistré':'SIMULATION PARENT · 0 XP enregistrés'):kind==='sunday'?'GRAND DÉFI DU DIMANCHE':kind==='weekly'?'DÉFI DU SAMEDI':kind==='daily'?'DÉFI QUOTIDIEN':'RÉSULTAT DE L’EXERCICE');
+   const label=create('div','tim-result-mode',demo?((xp===.5||xp===2.5||xp===4)?'DÉMONSTRATION · Résultat non enregistré':'DÉMONSTRATION · 0 XP enregistrés'):parentPractice?((xp===.5||xp===2.5||xp===4)?'SIMULATION PARENT · Résultat non enregistré':'SIMULATION PARENT · 0 XP enregistrés'):kind==='sunday'?'GRAND DÉFI DU DIMANCHE':kind==='weekly'?'DÉFI DU SAMEDI':kind==='daily'?'DÉFI QUOTIDIEN':'RÉSULTAT DE L’EXERCICE');
    const scene=create('div','tim-result-scene'+(gag?' tim-gag-scene':''));
    const field=create('div','tim-result-particles');field.setAttribute('aria-hidden','true');
    // Un motif réellement différent à chaque palier, déterministe et sans faux montant.
@@ -246,6 +247,8 @@
    if(halfArcher)layer.setAttribute('data-half-archery','true');
    const driftFilm=xp===2.5&&gagMedia?.tagName==='VIDEO'&&gag?.key==='plus2half';
    if(driftFilm)layer.setAttribute('data-drift','true');
+   const paintFilm=xp===4&&gagMedia?.tagName==='VIDEO'&&gag?.key==='plus4';
+   if(paintFilm)layer.setAttribute('data-drift','true');
    card.append(...[label,scene,gagTitle,result,skip].filter(Boolean));layer.append(card);document.body.append(layer);
    const escape=e=>{if(e.key==='Escape'){e.preventDefault();close();}else if(e.key==='Tab'){e.preventDefault();skip.focus?.();}};
    layer.addEventListener?.('keydown',escape);skip.focus?.();
