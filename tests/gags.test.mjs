@@ -93,9 +93,9 @@ test('4 XP uses the original paint video, correct Sunday score and zero persiste
  h.find('tim-anim-skip').onclick();await done;assert.equal(h.body.children.length,0);assert.equal(h.timers.size,0);
 });
 
-test('plus-5 assault is the articulated film and exact Sunday score, without writing XP',async()=>{
+test('plus-5 cinema is the revised paint film and exact Sunday score, without writing XP',async()=>{
  const h=harness(),done=h.window.TIM_ANIMATIONS.previewResult(5,25,40,'sunday'),media=h.find('tim-gag-media');
- assert.equal(media.tagName,'VIDEO');assert.match(media.src,/Tim_Animation_5XP_AssautPeinture_v1\.mp4/);
+ assert.equal(media.tagName,'VIDEO');assert.match(media.src,/Tim_Animation_5XP_PeintureCinema_v2\.mp4/);
  assert.equal(h.find('tim-result-mode').textContent,'DÉMONSTRATION · Résultat non enregistré');
  assert.equal(h.find('tim-result-note').textContent,'12,5 / 20');
  media.onended();assert.equal(h.find('tim-result-xp').textContent,'+5 XP');assert.equal(h.find('tim-result-reward').hidden,false);
