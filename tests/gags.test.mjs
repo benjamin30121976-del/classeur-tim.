@@ -25,14 +25,14 @@ function harness(){
  const tick=now=>{const entries=[...frames];frames.clear();for(const [,f]of entries)f(now)};
  return {window,body,find,tick,ops,frames,timers,Node};
 }
-test('25 gags: 9 original clips and 16 other scenes',()=>{
+test('25 gags: 10 original clips and 15 other scenes',()=>{
  const h=harness(),api=h.window.TIM_GAGS;const values=[-2,-1,0,.5,1,2,2.5,...Array.from({length:18},(_,i)=>i+3)];
- const specs=values.map(v=>api.descriptor(v));assert.equal(specs.filter(s=>s.type==='original').length,9);assert.equal(specs.filter(s=>s.type==='scene').length,16);assert.equal(new Set(specs.map(s=>s.title)).size,25);assert.equal(api.descriptor(3).key,'plus3');
+ const specs=values.map(v=>api.descriptor(v));assert.equal(specs.filter(s=>s.type==='original').length,10);assert.equal(specs.filter(s=>s.type==='scene').length,15);assert.equal(new Set(specs.map(s=>s.title)).size,25);assert.equal(api.descriptor(3).key,'plus3');
  assert.match(h.window.TIM_GAG_ATLAS_URI,/^data:image\/webp;base64,UklGR/);
 });
-test('all 16 mini-scenes are drawn at 31 frames each, show different wolf poses, props and exact XP at the end',()=>{
+test('all 15 mini-scenes are drawn at 31 frames each, show different wolf poses, props and exact XP at the end',()=>{
  const h=harness(),api=h.window.TIM_GAGS;
- for(const xp of Array.from({length:16},(_,i)=>i+5)){
+ for(const xp of Array.from({length:15},(_,i)=>i+6)){
   h.ops.length=0;let done=0;
   let label=(xp>0?'+':'')+String(xp).replace('.',',')+' XP';
   const m=api.mount(new h.Node('canvas'),xp,label,{sound:false,onDone:()=>done++});assert.ok(m,xp);
@@ -91,4 +91,13 @@ test('4 XP uses the original paint video, correct Sunday score and zero persiste
  assert.equal(h.body.children[0].attrs['data-drift'],'true');assert.equal(h.find('tim-result-mode').textContent,'DÉMONSTRATION · Résultat non enregistré');
  assert.equal(h.find('tim-result-note').textContent,'12 / 20');media.onended();assert.equal(h.find('tim-result-xp').textContent,'+4 XP');
  h.find('tim-anim-skip').onclick();await done;assert.equal(h.body.children.length,0);assert.equal(h.timers.size,0);
+});
+
+test('plus-5 assault is the articulated film and exact Sunday score, without writing XP',async()=>{
+ const h=harness(),done=h.window.TIM_ANIMATIONS.previewResult(5,25,40,'sunday'),media=h.find('tim-gag-media');
+ assert.equal(media.tagName,'VIDEO');assert.match(media.src,/Tim_Animation_5XP_AssautPeinture_v1\.mp4/);
+ assert.equal(h.find('tim-result-mode').textContent,'DÉMONSTRATION · Résultat non enregistré');
+ assert.equal(h.find('tim-result-note').textContent,'12,5 / 20');
+ media.onended();assert.equal(h.find('tim-result-xp').textContent,'+5 XP');assert.equal(h.find('tim-result-reward').hidden,false);
+ h.find('tim-anim-skip').onclick();await done;assert.equal(h.body.children.length,0);
 });
