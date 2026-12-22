@@ -198,7 +198,7 @@
    card.setAttribute('data-motion',reduced?'reduced':'full');
    style(card,'--result-accent',look.accent);style(card,'--result-shade',look.shade);
    style(card,'--result-progress',(note?note.ratio*100:0)+'%');
-   const label=create('div','tim-result-mode',demo?'DÉMONSTRATION · 0 XP enregistrés':parentPractice?'SIMULATION PARENT · 0 XP enregistrés':kind==='sunday'?'GRAND DÉFI DU DIMANCHE':kind==='weekly'?'DÉFI DU SAMEDI':kind==='daily'?'DÉFI QUOTIDIEN':'RÉSULTAT DE L’EXERCICE');
+   const label=create('div','tim-result-mode',demo?(xp===.5?'DÉMONSTRATION · Résultat non enregistré':'DÉMONSTRATION · 0 XP enregistrés'):parentPractice?(xp===.5?'SIMULATION PARENT · Résultat non enregistré':'SIMULATION PARENT · 0 XP enregistrés'):kind==='sunday'?'GRAND DÉFI DU DIMANCHE':kind==='weekly'?'DÉFI DU SAMEDI':kind==='daily'?'DÉFI QUOTIDIEN':'RÉSULTAT DE L’EXERCICE');
    const scene=create('div','tim-result-scene'+(gag?' tim-gag-scene':''));
    const field=create('div','tim-result-particles');field.setAttribute('aria-hidden','true');
    // Un motif réellement différent à chaque palier, déterministe et sans faux montant.

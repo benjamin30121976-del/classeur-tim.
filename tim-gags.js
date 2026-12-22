@@ -5,7 +5,7 @@ const W=600,H=600,PI=Math.PI,TAU=PI*2;
 const ATLAS=window.TIM_GAG_ATLAS_URI||'./assets/animations/loup-gags-atlas.webp';
 const original={
  '-2':{key:'minus2Film',title:'La vitre de trop',duration:6500},
- '0.5':{key:'halfArcherFilm',title:'Le tir de justesse',duration:6400},
+ '0.5':{key:'halfArcherFilm',title:'Le tir de justesse',duration:6750},
  '-1':{key:'minus1',title:'Le loup penaud',duration:5000},'0':{key:'zero',title:'Toc toc sur la paume'},
  '1':{key:'plus1',title:'La vitre embuée'},'2':{key:'plus2',title:'Le ticket à gratter'},
  '2.5':{key:'plus2half',title:'Le loup et ses 2,5 XP',duration:5000},'3':{key:'plus3',title:'La mouche écrasée'}
