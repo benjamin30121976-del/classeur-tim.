@@ -175,3 +175,17 @@
 .tim-result-overlay[data-half-archery] .tim-anim-skip{position:relative;z-index:6}
 .tim-result-overlay[data-half-archery] .tim-result-card[data-stage="xp"]{width:min(calc(100% - 24px),480px)}
 @media(max-height:500px){.tim-result-overlay[data-half-archery] .tim-result-card[data-stage="note"] .tim-gag-scene{width:min(100vw,calc(100dvh - 105px))}.tim-result-overlay[data-half-archery] .tim-result-card[data-stage="note"] .tim-result-values,.tim-result-overlay[data-half-archery] .tim-result-card[data-stage="note"] .tim-gag-title{display:none}}
+
+/* Format immersif du nouveau film, sans toucher aux autres gags. */
+.tim-result-overlay[data-drift]{padding:0;background:#070c12;overflow:hidden}
+
+.tim-result-overlay[data-drift] .tim-result-card[data-stage="note"]{width:min(100%,720px);height:100dvh;max-height:100dvh;overflow:hidden;justify-content:center;gap:8px;padding:12px 0;border:0;border-radius:0;background:#070c12;box-shadow:none}
+.tim-result-overlay[data-drift] .tim-result-card[data-stage="note"] .tim-gag-scene{width:min(100vw,calc(100dvh - 160px),680px);height:auto;max-height:none;aspect-ratio:1;border:0;border-radius:0;background:#070c12;box-shadow:none}
+.tim-result-overlay[data-drift] .tim-result-card[data-stage="note"] .tim-gag-media{max-height:none;object-fit:contain}
+.tim-result-overlay[data-drift] .tim-result-card[data-stage="note"] .tim-gag-title{color:#e7ce9e;font-weight:650;font-size:12px;letter-spacing:.045em}
+.tim-result-overlay[data-drift] .tim-result-card[data-stage="note"] .tim-result-values{min-height:0;gap:2px}
+.tim-result-overlay[data-drift] .tim-result-card[data-stage="note"] .tim-result-note{font-size:clamp(23px,6.8vw,33px)}
+.tim-result-overlay[data-drift] .tim-result-card[data-stage="note"] .tim-result-track{display:none}
+.tim-result-overlay[data-drift] .tim-anim-skip{position:relative;z-index:6}
+.tim-result-overlay[data-drift] .tim-result-card[data-stage="xp"]{width:min(calc(100% - 24px),480px)}
+@media(max-height:500px){.tim-result-overlay[data-drift] .tim-result-card[data-stage="note"] .tim-gag-scene{width:min(100vw,calc(100dvh - 105px))}.tim-result-overlay[data-drift] .tim-result-card[data-stage="note"] .tim-result-values,.tim-result-overlay[data-drift] .tim-result-card[data-stage="note"] .tim-gag-title{display:none}}

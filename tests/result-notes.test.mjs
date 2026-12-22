@@ -60,7 +60,7 @@ test('Parent and Tim see same effects; simulation cannot write data',async()=>{
   const a=h.api.playParentResult({kind:'training'},report);
   const b=t.api.playResult({kind:'training'},{score:5,total:10,xp});
   assert.equal(h.find('tim-result-card').attrs['data-effect'],t.find('tim-result-card').attrs['data-effect']);
-  assert.match(h.find('tim-result-mode').textContent,xp===.5?/Résultat non enregistré/:/0 XP enregistrés/);
+  assert.match(h.find('tim-result-mode').textContent,(xp===.5||xp===2.5)?/Résultat non enregistré/:/0 XP enregistrés/);
   assert.equal(h.find('tim-result-xp').textContent,h.api.xpLabel(xp));
   assert.equal(report.xp,0);assert.equal(report.saved,false);
   h.find('tim-anim-skip').onclick();t.find('tim-anim-skip').onclick();await Promise.all([a,b]);
