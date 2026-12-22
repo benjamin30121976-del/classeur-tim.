@@ -79,7 +79,7 @@ test('minus-2 film uses actual media, full screen glass, exact Sunday note, and 
 
 test('2.5 XP plays the original drift film, consistent score, no misleading balance, no persistence',async()=>{
  const h=harness();const done=h.window.TIM_ANIMATIONS.previewResult(2.5,5,10,'bonus-day'),media=h.find('tim-gag-media');
- assert.equal(media.tagName,'VIDEO');assert.match(media.src,/Tim_Animation_2_5XP_Derapage_v1\.mp4$/);
+ assert.equal(media.tagName,'VIDEO');assert.match(media.src,/Tim_Animation_2_5XP_Derapage_v2\.mp4$/);
  assert.equal(h.body.children[0].attrs['data-drift'],'true');assert.equal(h.find('tim-result-mode').textContent,'DÉMONSTRATION · Résultat non enregistré');
  assert.equal(h.find('tim-result-note').textContent,'5 / 10');media.onended();assert.equal(h.find('tim-result-xp').textContent,'+2,5 XP');
  h.find('tim-anim-skip').onclick();await done;assert.equal(h.body.children.length,0);assert.equal(h.timers.size,0);

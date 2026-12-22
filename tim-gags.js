@@ -8,7 +8,7 @@ const original={
  '0.5':{key:'halfArcherFilm',title:'Le tir de justesse',duration:6750},
  '-1':{key:'minus1',title:'Le loup penaud',duration:5000},'0':{key:'zero',title:'Toc toc sur la paume'},
  '1':{key:'plus1',title:'La vitre embuée'},'2':{key:'plus2',title:'Le ticket à gratter'},
- '2.5':{key:'plus2half',title:'Le dérapage d’El Lobo',duration:6800},'3':{key:'plus3',title:'La mouche écrasée'}
+ '2.5':{key:'plus2half',title:'Le dérapage d’El Lobo',duration:7600},'3':{key:'plus3',title:'La mouche écrasée'}
 };
 const titles={4:'Le crayon boomerang',5:'Le grille-pain farceur',6:'Le chewing-gum géant',7:'Le canard qui bondit',8:'Le distributeur fou',9:'Le tour de magie raté',10:'Le jackpot du loup',11:'Le réveil en fuite',12:'La pizza volante',13:'L’OVNI voleur de crayon',14:'L’avion en papier incontrôlable',15:'La piñata surprise',16:'L’avalanche de pop-corn',17:'La fusée de poche',18:'Le tampon géant',19:'La couronne trop grande',20:'Le trophée démesuré'};
 const ready=typeof Image!=='undefined'?new Image():null;if(ready)ready.src=ATLAS;

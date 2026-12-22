@@ -14,7 +14,7 @@
   halfArcherFilm:'Tim_Animation_0_5XP_Archer.mp4',
   plus3:'Tim_Animation_3XP_Mouche.mp4',
   plus2:'Tim_Animation_2XP_Grattage.mp4',
-  plus2half:'Tim_Animation_2_5XP_Derapage_v1.mp4',
+  plus2half:'Tim_Animation_2_5XP_Derapage_v2.mp4',
   plus1:'Tim_Animation_1XP_Vitre_Embuee.mp4',
   plusHalf:'../loup-daily-anime.webp',
   rewardExact:'../loup-daily-anime.webp',
