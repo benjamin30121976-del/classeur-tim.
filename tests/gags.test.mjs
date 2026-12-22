@@ -48,18 +48,18 @@ test('actual +3 XP uses the original MP4 and confirmed score, not a generic pict
  const h=harness(),done=h.window.TIM_ANIMATIONS.previewResult(3,10,10,'daily'),media=h.find('tim-gag-media');
  assert.equal(media.tagName,'VIDEO');assert.match(media.src,/Tim_Animation_3XP_Mouche.mp4$/);assert.equal(h.find('tim-result-note').textContent,'10 / 10');media.onended();assert.equal(h.find('tim-result-reward').hidden,false);assert.equal(h.find('tim-result-xp').textContent,'+3 XP');h.find('tim-anim-skip').onclick();await done;assert.equal(h.body.children.length,0);
 });
-test('half-XP archer uses its own film and screen effect with correct 5/10 score',async()=>{
- const h=harness();let mount=0,dispose=0;h.window.TIM_HALF_ARCHERY_VFX={mount(layer,media){mount++;assert.equal(layer.attrs['data-half-archery'],'true');assert.equal(media.tagName,'VIDEO');return ()=>dispose++;}};
+test('half-XP archer uses versioned real film, 5/10 score and no misleading 0 XP heading',async()=>{
+ const h=harness();h.window.TIM_HALF_ARCHERY_URI='data:video/mp4;base64,OLD_CACHE';h.window.TIM_HALF_ARCHERY_VFX={mount(){throw Error('Old overlay must not mount')}};
  const done=h.window.TIM_ANIMATIONS.previewResult(.5,5,10,'training'),media=h.find('tim-gag-media');
- assert.equal(media.tagName,'VIDEO');assert.match(media.src,/Tim_Animation_0_5XP_Archer_v2\.mp4/);assert.equal(mount,1);assert.match(h.find('tim-result-mode').textContent,/Résultat non enregistré/);assert.doesNotMatch(h.find('tim-result-mode').textContent,/0 XP/);
+ assert.equal(media.tagName,'VIDEO');assert.match(media.src,/Tim_Animation_0_5XP_Archer_v2\.mp4/);
+ assert.equal(h.find('tim-result-mode').textContent,'DÉMONSTRATION · Résultat non enregistré');
  media.onended();assert.equal(h.find('tim-result-note').textContent,'5 / 10');assert.equal(h.find('tim-result-xp').textContent,'+0,5 XP');assert.equal(h.find('tim-result-reward').hidden,false);
- h.find('tim-anim-skip').onclick();await done;assert.equal(dispose,1);assert.equal(h.frames.size,0);assert.equal(h.timers.size,0);
+ h.find('tim-anim-skip').onclick();await done;assert.equal(h.frames.size,0);assert.equal(h.timers.size,0);
 });
-test('half-XP film loads only when needed; skip while loading never starts a stale film',async()=>{
- const h=harness();let load=0,resolve,started=0;const mediaURI=h.window.TIM_HALF_ARCHERY_URI;delete h.window.TIM_HALF_ARCHERY_URI;
- h.window.TIM_HALF_ARCHERY_VFX={loadFilm(){load++;return new Promise(r=>resolve=r)},mount(){started++;return ()=>{}}};
- const done=h.window.TIM_ANIMATIONS.previewResult(.5,5,10,'training');assert.equal(load,1);assert.equal(started,0);
- h.find('tim-anim-skip').onclick();await done;resolve(mediaURI);await Promise.resolve();assert.equal(started,0);assert.equal(h.body.children.length,0);
+test('half-XP film loads only when requested and can be skipped',async()=>{
+ const h=harness();assert.equal(h.find('tim-gag-media'),undefined);
+ const done=h.window.TIM_ANIMATIONS.previewResult(.5,5,10,'training');assert.match(h.find('tim-gag-media').src,/Tim_Animation_0_5XP_Archer_v2\.mp4/);
+ h.find('tim-anim-skip').onclick();await done;assert.equal(h.body.children.length,0);
 });
 test('gag replay is visual only, blocked when correction is pending, and disposes mid-animation',async()=>{
  const h=harness();h.window.__TIM_PARENT=true;

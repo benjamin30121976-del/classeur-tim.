@@ -27,7 +27,7 @@
  };
  const dur={minus1:5000,saturday:6500,sunday:6500,bonus:6500,
   weeklyPartial:3500,sundayPartial:3500,reward:3200,plusHalf:4600,rewardExact:4600};
- const url=key=>key==='minus2Film'?(window.TIM_MINUS2_FILM_URI||''):key==='halfArcherFilm'?(window.TIM_HALF_ARCHERY_URI||''):files[key]?root+files[key]:'';
+ const url=key=>key==='minus2Film'?(window.TIM_MINUS2_FILM_URI||''):key==='halfArcherFilm'?'./assets/animations/Tim_Animation_0_5XP_Archer_v2.mp4?v=vol-20261222-v2':files[key]?root+files[key]:'';
  const motionOK=()=>!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  let active=null;
  function close(){
@@ -271,15 +271,12 @@
      const beginFilm=src=>{
       if(active?.layer!==layer||active.stage==='award')return;
       if(!src){gagMedia.onerror();return;}
-      if(halfArcher&&window.TIM_HALF_ARCHERY_VFX?.mount)active.cleanup=window.TIM_HALF_ARCHERY_VFX.mount(layer,gagMedia);
       gagMedia.src=src;
       gagMedia.play()?.catch?.(()=>{if(active?.layer===layer&&active.stage!=='award'){gagMedia.muted=true;gagMedia.play()?.catch?.(reveal);}});
      };
      active.timer=setTimeout(reveal,16000);
      // Le nouveau film est chargé uniquement lorsqu'il est réellement nécessaire.
-     if(halfArcher&&!url(gag.key)&&window.TIM_HALF_ARCHERY_VFX?.loadFilm){
-      window.TIM_HALF_ARCHERY_VFX.loadFilm().then(beginFilm).catch(()=>{if(active?.layer===layer&&active.stage!=='award')gagMedia.onerror();});
-     }else beginFilm(url(gag.key));
+     beginFilm(url(gag.key));
     }else{
      gagMedia.onload=()=>{if(active?.layer!==layer||active.stage==='award')return;if(active.timer!==null)clearTimeout(active.timer);active.timer=setTimeout(reveal,gag.duration||5200);};
      active.timer=setTimeout(reveal,8500);gagMedia.src=url(gag.key);
