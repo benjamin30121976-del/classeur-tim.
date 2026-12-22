@@ -11,6 +11,7 @@
   sundayPartial:'../loup-sunday-anime.webp',
   opening:'Tim_Ouverture_Exercice_Splash_Tan_Tan_V6_Moins_Aigue.mp4',
   minus2Film:'Tim_Animation_Minus2XP_Vitre.mp4',
+  halfArcherFilm:'Tim_Animation_0_5XP_Archer.mp4',
   plus3:'Tim_Animation_3XP_Mouche.mp4',
   plus2:'Tim_Animation_2XP_Grattage.mp4',
   plus2half:'Tim_Animation_2_5XP_Loup.gif',
@@ -26,7 +27,7 @@
  };
  const dur={minus1:5000,saturday:6500,sunday:6500,bonus:6500,
   weeklyPartial:3500,sundayPartial:3500,reward:3200,plusHalf:4600,rewardExact:4600};
- const url=key=>key==='minus2Film'?(window.TIM_MINUS2_FILM_URI||''):files[key]?root+files[key]:'';
+ const url=key=>key==='minus2Film'?(window.TIM_MINUS2_FILM_URI||''):key==='halfArcherFilm'?(window.TIM_HALF_ARCHERY_URI||''):files[key]?root+files[key]:'';
  const motionOK=()=>!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  let active=null;
  function close(){
@@ -241,6 +242,8 @@
    const gagTitle=gagMedia?create('div','tim-gag-title',gag.title):null;
    const minus2Film=xp===-2&&gagMedia?.tagName==='VIDEO'&&gag?.key==='minus2Film';
    if(minus2Film)layer.setAttribute('data-minus2','true');
+   const halfArcher=xp===.5&&gagMedia?.tagName==='VIDEO'&&gag?.key==='halfArcherFilm';
+   if(halfArcher)layer.setAttribute('data-half-archery','true');
    card.append(...[label,scene,gagTitle,result,skip].filter(Boolean));layer.append(card);document.body.append(layer);
    const escape=e=>{if(e.key==='Escape'){e.preventDefault();close();}else if(e.key==='Tab'){e.preventDefault();skip.focus?.();}};
    layer.addEventListener?.('keydown',escape);skip.focus?.();
@@ -260,13 +263,23 @@
     if(mounted){active.cleanup=mounted.dispose;active.timer=setTimeout(reveal,mounted.duration+1000);}
     else{gagMedia.hidden=true;scene.append(halo,wolf,field);active.timer=setTimeout(reveal,1550);}
    }else if(gagMedia&&gag.type==='original'){
-    gagMedia.onerror=()=>{gagMedia.hidden=true;scene.append(halo,wolf,field);reveal();};
+    gagMedia.onerror=()=>{if(active?.layer!==layer)return;if(halfArcher){active.cleanup?.();active.cleanup=null;}gagMedia.hidden=true;scene.append(halo,wolf,field);reveal();};
     if(gagMedia.tagName==='VIDEO'){
      if(minus2Film&&window.TIM_MINUS2_VFX?.mount)active.cleanup=window.TIM_MINUS2_VFX.mount(layer,gagMedia);
      gagMedia.playsInline=true;gagMedia.autoplay=true;gagMedia.preload='auto';gagMedia.muted=window.TIM_SOUND?.on===false;gagMedia.volume=.8;
-     gagMedia.onended=reveal;gagMedia.src=url(gag.key);
-     gagMedia.play()?.catch?.(()=>{if(active?.layer===layer&&active.stage!=='award'){gagMedia.muted=true;gagMedia.play()?.catch?.(reveal);}});
+     gagMedia.onended=reveal;
+     const beginFilm=src=>{
+      if(active?.layer!==layer||active.stage==='award')return;
+      if(!src){gagMedia.onerror();return;}
+      if(halfArcher&&window.TIM_HALF_ARCHERY_VFX?.mount)active.cleanup=window.TIM_HALF_ARCHERY_VFX.mount(layer,gagMedia);
+      gagMedia.src=src;
+      gagMedia.play()?.catch?.(()=>{if(active?.layer===layer&&active.stage!=='award'){gagMedia.muted=true;gagMedia.play()?.catch?.(reveal);}});
+     };
      active.timer=setTimeout(reveal,16000);
+     // Le nouveau film est chargé uniquement lorsqu'il est réellement nécessaire.
+     if(halfArcher&&!url(gag.key)&&window.TIM_HALF_ARCHERY_VFX?.loadFilm){
+      window.TIM_HALF_ARCHERY_VFX.loadFilm().then(beginFilm).catch(()=>{if(active?.layer===layer&&active.stage!=='award')gagMedia.onerror();});
+     }else beginFilm(url(gag.key));
     }else{
      gagMedia.onload=()=>{if(active?.layer!==layer||active.stage==='award')return;if(active.timer!==null)clearTimeout(active.timer);active.timer=setTimeout(reveal,gag.duration||5200);};
      active.timer=setTimeout(reveal,8500);gagMedia.src=url(gag.key);
