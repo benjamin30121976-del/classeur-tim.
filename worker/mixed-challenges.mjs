@@ -160,6 +160,57 @@ const B={
   ]
  }
 };
+/* Méthode permanente (Benjamin, 26/12/2026) : chaque nouvelle leçon ENT
+   remplit aussi défi du jour, défi du samedi et défi du dimanche.
+   Leçons de décembre 2026 : physique-chimie courants marins / circulation
+   thermohaline (PC_BIS08, cours des 15 et 17/12) et espagnol cámara oculta
+   izquierda/derecha (L15, séances des 9 au 17/12). Ces questions entrent
+   dans les défis à partir du lundi 28/12/2026 (quotidien), de la semaine
+   du 28/12 (samedi) et du dimanche 03/01/2027 (ancien format) : les défis
+   déjà attribués, dont le samedi 26/12, ne changent pas. */
+const NEW_LESSON_QUESTIONS={
+ es:{
+  mc:[
+   ()=>mc('¿Qué significa « a la izquierda » ?',['À gauche','À droite','Tout droit','Derrière'],0,'Izquierda signifie gauche ; derecha signifie droite.',{fr:'Que signifie « a la izquierda » ?',lesson:'L15'}),
+   ()=>mc('Elige la frase correcta para decir « Tourne à droite ».',['Gira a la izquierda.','Sigue todo recto.','Gira a la derecha.','Cruza la calle.'],2,'Girar signifie tourner et derecha signifie droite.',{fr:'Choisis la phrase qui signifie « Tourne à droite ».',lesson:'L15'}),
+   ()=>mc('¿Qué significa « todo recto » ?',['À gauche','Tout droit','Au coin de la rue','Près d’ici'],1,'Todo recto signifie tout droit, sans tourner.',{fr:'Que signifie « todo recto » ?',lesson:'L15'})
+  ],
+  fill:[
+   ()=>txt('Completa: « La farmacia está a la ___ » (à gauche).','izquierda','Izquierda signifie gauche ; on dit a la izquierda.','fill',[],{fr:'Complète : « La pharmacie est à gauche ».',lesson:'L15'}),
+   ()=>txt('Completa: « Sigue ___ ___ » (tout droit).','todo recto','Seguir todo recto signifie continuer tout droit.','fill',[],{fr:'Complète : « Continue tout droit ».',lesson:'L15'}),
+   ()=>txt('Completa: « Gira a la ___ » (à droite).','derecha','Derecha signifie droite ; on dit a la derecha.','fill',[],{fr:'Complète : « Tourne à droite ».',lesson:'L15'})
+  ],
+  short:[
+   ()=>txt('Traduce al español: « Tourne à gauche ».','Gira a la izquierda','Girar signifie tourner et izquierda signifie gauche.','short',[],{fr:'Traduis la phrase française en espagnol.',lesson:'L15'}),
+   ()=>txt('Traduce al español: « Va tout droit ».','Sigue todo recto','Seguir todo recto signifie continuer tout droit.','short',['Ve todo recto','Sigue recto'],{fr:'Traduis la phrase française en espagnol.',lesson:'L15'}),
+   ()=>txt('Traduce al español: « La boulangerie est à droite ».','La panadería está a la derecha','Panadería signifie boulangerie et derecha signifie droite.','short',[],{fr:'Traduis la phrase française en espagnol.',lesson:'L15'})
+  ]
+ },
+ pc:{
+  mc:[
+   ()=>mc('Quelle est la cause principale des courants océaniques de surface ?',['La Lune','Le vent','Les marées seules','La pluie'],1,'Les courants de surface sont produits par le vent et déviés par la rotation de la Terre.',{lesson:'PC_BIS08'}),
+   ()=>mc('Le Gulf Stream est…',['Un courant de surface chaud','Un courant profond froid','Un vent polaire','Une marée'],0,'Le Gulf Stream transporte de l’eau chaude vers le nord avant de se refroidir et de plonger.',{lesson:'PC_BIS08'}),
+   ()=>mc('Dans « thermohaline », que désigne « halin » ?',['La chaleur','Le sel','La profondeur','La vitesse'],1,'Thermo renvoie à la température et halin au sel : la circulation dépend des deux.',{lesson:'PC_BIS08'})
+  ],
+  fill:[
+   ()=>txt('Complète : le grand courant chaud de l’Atlantique Nord s’appelle le …','Gulf Stream','Le Gulf Stream remonte vers le nord, se refroidit puis plonge en profondeur.','fill',['le Gulf Stream'],{lesson:'PC_BIS08'}),
+   ()=>txt('Complète : les courants de surface sont déviés par la … de la Terre.','rotation','La rotation de la Terre dévie les courants produits par le vent.','fill',['la rotation'],{lesson:'PC_BIS08'}),
+   ()=>txt('Complète : une eau froide et salée est plus … et plonge vers le fond.','dense','Le froid et le sel augmentent la densité : l’eau plonge et alimente la circulation thermohaline.','fill',['denses'],{lesson:'PC_BIS08'})
+  ],
+  short:[
+   ()=>txt('Pourquoi l’eau froide et salée plonge-t-elle vers le fond des océans ?','elle est plus dense','Le froid et le sel rendent l’eau plus dense : elle plonge et renouvelle les eaux profondes.','short',['parce qu’elle est plus dense','sa densité est plus grande','elle est plus lourde'],{lesson:'PC_BIS08'}),
+   ()=>txt('Que peut provoquer un excès d’eau douce sur la plongée du Gulf Stream ?','la ralentir ou la bloquer','Un apport d’eau douce diminue la densité et peut ralentir, voire bloquer, la plongée des eaux.','short',['ralentir la plongée','bloquer la plongée','la ralentir','la bloquer'],{lesson:'PC_BIS08'}),
+   ()=>txt('Quel rôle jouent les courants marins pour l’énergie solaire reçue par la Terre ?','ils la redistribuent','Les courants transportent l’eau chaude des tropiques vers les pôles et inversement : ils redistribuent l’énergie solaire.','short',['redistribuer l’énergie','ils redistribuent l’énergie solaire','la redistribution de l’énergie'],{lesson:'PC_BIS08'})
+  ],
+  reason:[
+   s=>{const warm=16+s%5,cold=2+s%3;return reason(
+     'En remontant vers le nord, l’eau du Gulf Stream passe de '+warm+' °C à '+cold+' °C. De combien de degrés se refroidit-elle ?',
+     ['Faire température de départ − température d’arrivée','Additionner les deux températures','Multiplier les deux températures'],0,[warm,cold,'−',warm-cold],warm-cold,'°C',
+     'Refroidissement = '+warm+' − '+cold+' = '+(warm-cold)+' °C. En se refroidissant, l’eau devient plus dense et finit par plonger.',
+     {lesson:'PC_BIS08'});}
+  ]
+ }
+};
 /* Les défis réutilisent les 110 questions BIS d'anglais (côté serveur).
    Les 12 exemples d'origine sont conservés : les nouveaux tirages offrent une
    progression plus variée sans divulguer les réponses avant la validation. */
@@ -315,8 +366,17 @@ function withEnglish(id,kind){
   kind==='weekly'?id>=weekId('2026-11-16'):
   id>='SUNDAY_20261122';
 }
+/* Nouvelles leçons de décembre : présentes dans chaque défi du jour et
+   chaque défi du samedi à partir du 28/12/2026, en rotation. Avant cette
+   date, les questionnaires déjà attribués restent inchangés. */
+function withNewLessons(id,kind){
+ return kind==='daily'?id.slice(4,12)>='20261228':
+  kind==='weekly'?id>=weekId('2026-12-28'):
+  id>='SUNDAY_20270103';
+}
 function selectQuestions(id,kind){
  const missionNumber=kind==='daily'?Number(id.slice(-2))-(id.startsWith('DAY_20261113_')?3:0):0;
+ const newLessons=withNewLessons(id,kind),newUsed={};
  const blueprint=withFr(id,kind)?SEVEN_BLUEPRINT:withHg(id,kind)?SIX_BLUEPRINT:withSvt(id,kind)?FIVE_BLUEPRINT:withEnglish(id,kind)?FOUR_BLUEPRINT:BLUEPRINT;
  const items=kind==='daily'?blueprint[missionNumber-1]:
   kind==='weekly'?[...blueprint[0],...blueprint[1]]:[...blueprint[1],...blueprint[2]];
@@ -340,7 +400,13 @@ function selectQuestions(id,kind){
    hash(rotationSeed+'|'+k)%options.length+(used[k]||0);
   used[k]=(used[k]||0)+1;
   const seed=hash(rotationSeed+'|'+k+'|'+index);
-  const question=options[index%options.length](seed);
+  // Première question d'espagnol et de physique-chimie du défi : elle porte
+  // sur la nouvelle leçon de décembre, en rotation selon la date.
+  const fresh=newLessons&&NEW_LESSON_QUESTIONS[subject]?.[format]&&!newUsed[subject]?
+   NEW_LESSON_QUESTIONS[subject][format]:null;
+  if(fresh)newUsed[subject]=true;
+  const question=fresh?fresh[hash(rotationSeed+'|nouvelle-lecon|'+subject)%fresh.length](seed):
+   options[index%options.length](seed);
   selected.push({...question,subject:TITLES[subject],lessonId:lessonFor(question,subject),
    sourceId:'mix-'+subject+'-'+format+'-'+index,skill:TITLES[subject]+': '+format,
    difficulty:['facile','moyenne','difficile'][hash(id+'|diff|'+i)%3]});
@@ -369,6 +435,12 @@ function sundayBaseQuestions(id){
    if(lessonId)questions.push({...q,subject:TITLES[subject],lessonId});
   }
  }
+ // Nouvelle leçon de physique-chimie de décembre dans le vivier du dimanche.
+ for(const [format,list] of Object.entries(NEW_LESSON_QUESTIONS.pc))
+  for(const [i,make] of list.entries()){
+   const q=make(hash(id+'|nouvelle-lecon-pc|'+format+'|'+i)>>>1);
+   questions.push({...q,subject:'Physique-chimie',lessonId:'PC_BIS08'});
+  }
  // Raisonnements géométriques explicitement ancrés dans les leçons (pas de rectangles sans cours identifié).
  for(const [i,make] of B.ma.reason.entries()){
   const q=make(hash(id+'|math-reason|'+i)>>>1);
