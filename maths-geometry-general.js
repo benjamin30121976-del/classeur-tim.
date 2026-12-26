@@ -65,7 +65,7 @@
  const nums=(data,a,b)=>data[a]&&data[b]?data[a].number/data[b].number:null;
  function thales(prompt,context){
   const normalized=clean(prompt);
-  const crossed=/croisee|papillon/.test(normalized);
+  let crossed=/croisee|papillon/.test(normalized);
   let A='A',B='B',C='C',M='M',N='N';
   const named=/\btriangle\s+([A-Z]{3})\b/.exec(prompt);
   const paired=/\b([A-Z]),\s*([A-Z]),\s*([A-Z])\s+(?:sont align[eé]s dans cet ordre\s*;\s*|et\s+)([A-Z]),\s*([A-Z]),\s*([A-Z])/.exec(prompt);
@@ -74,11 +74,17 @@
   if(named)[A,B,C]=named[1];
   if(members.length>=2&&members[0][2]===members[1][2]){
    A=members[0][2];B=members[0][3];C=members[1][3];M=members[0][1];N=members[1][1];
+  }else if(align.length>=2&&align[0][2]===align[1][2]&&align[0][1]!==align[1][1]){
+   // Ordre M, A, B et N, A, C : le sommet A est entre les deux autres
+   // points, configuration papillon, même sans le mot « papillon ».
+   A=align[0][2];M=align[0][1];B=align[0][3];N=align[1][1];C=align[1][3];crossed=true;
   }else if(align.length>=2&&align[0][1]===align[1][1]){
    A=align[0][1];M=align[0][2];B=align[0][3];N=align[1][2];C=align[1][3];
   }else if(/\b(?:AD|AE|DE)\b/.test(prompt)||/\bA,\s*D,\s*B\b/.test(prompt)){M='D';N='E';}
   else if(named?.[1]==='CDG'){M='E';N='F';}
   else if(named&&named[1]!=='ABC')return null;
+  // Formulation sémantique : « A entre M et B » (et entre N et C).
+  if(new RegExp('\\b'+A.toLowerCase()+' entre '+M.toLowerCase()+' et '+B.toLowerCase()+'\\b').test(normalized))crossed=true;
   const left=A+M,right=A+N,baseL=A+B,baseR=A+C,inner=M+N,outer=B+C;
   const hasNames=new RegExp('\\b(?:'+[left,right,baseL,baseR,inner,outer].join('|')+')\\b').test(prompt)||members.length>=2||align.length>=2;
   if(!hasNames)return null;
@@ -87,7 +93,11 @@
   const ratioLeft=givenFraction(prompt,left,baseL),ratioRight=givenFraction(prompt,right,baseR),ratioBase=givenFraction(prompt,inner,outer);
   let r1=nums(data,left,baseL)??ratioLeft?.ratio,r2=nums(data,right,baseR)??ratioRight?.ratio;
   const rb=nums(data,inner,outer)??ratioBase?.ratio;
-  const givenParallel=new RegExp('\\('+inner+'\\)\\s+(?:est\\s+)?parall[eè]le\\s+[àa]\\s+\\('+outer+'\\)|\\('+inner+'\\)\\s*(?://|∥)\\s*\\('+outer+'\\)|\\('+inner+'\\)\\s*parall[eè]le\\s+[àa]\\s+\\('+outer+'\\)','i').test(prompt)
+  // Le parallélisme n'est « donné » que dans une affirmation déclarative :
+  // jamais quand l'énoncé le nie, l'interroge ou demande de le démontrer.
+  const parallelDenied=/aucun parallelisme|parallelisme n'est (?:pas )?(?:indique|donne|precise)|pas (?:indique|donne|precise)[^.]{0,40}parallel|on ne sait pas si|peut-on (?:dire|affirmer|conclure)|a demontrer|a prouver|demontre(?:r|z)? (?:que )?.{0,30}parallel|justifie(?:r|z)? (?:que )?.{0,30}parallel/.test(normalized);
+  const givenParallel=!parallelDenied&&new RegExp('\\('+inner+'\\)\\s+(?:est\\s+)?parall[eè]le\\s+[àa]\\s+\\('+outer+'\\)|\\('+inner+'\\)\\s*(?://|∥)\\s*\\('+outer+'\\)|\\('+inner+'\\)\\s*parall[eè]le\\s+[àa]\\s+\\('+outer+'\\)','i').test(prompt)
+    && !new RegExp('\\('+inner+'\\)\\s*(?:est\\s+)?parall[eè]le\\s+[àa]\\s+\\('+outer+'\\)\\s*\\?','i').test(prompt)
     && !new RegExp('\\('+inner+'\\)\\s*(?://|∥)\\s*\\('+outer+'\\)\\s*\\?').test(prompt);
   const givenEqual=new RegExp(left+'\\s*/\\s*'+baseL+'\\s*=\\s*'+right+'\\s*/\\s*'+baseR).test(prompt);
   const valid=r=>Number.isFinite(r)&&r>0&&(crossed||r<1);
@@ -112,7 +122,7 @@
   if(ratioLeft&&!data[baseL])measure(svg,93,296,ratioLeft.label);
   if(ratioRight&&!data[baseR])measure(svg,307,296,ratioRight.label);
   if(ratioBase&&!data[inner]&&!ratioLeft&&!ratioRight)measure(svg,200,296,ratioBase.label);
-  caption.textContent=givenParallel?'Le parallélisme est donné. Schéma de repérage, longueurs non nécessairement à l’échelle.':'Schéma cohérent avec les rapports donnés. Justifie la conclusion par les calculs, pas par l’apparence.';
+  caption.textContent=givenParallel?'Le parallélisme est donné. Schéma de repérage, longueurs non nécessairement à l’échelle.':'Schéma de repérage : le parallélisme doit être justifié par le calcul, pas par l’apparence.';
   return fig;
  }
  function triangle(prompt,context){

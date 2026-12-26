@@ -31,6 +31,36 @@ function exerciseBy(id){return DATA.exercises.find(e=>e.id===id);}
 // Présentation uniquement : conserver les références historiques pour les copies.
 function entReplacementFor(ex){return ex?.timEntBatch===true&&DATA.exercises.find(e=>e.timEntBatch===true&&e.replacesId===ex.id&&e.kind===ex.kind&&e.subject===ex.subject&&e.lesson===ex.lesson);}
 function visibleEntExercise(ex){if(ex?.timEntBatch!==true)return true;const prior=ex.replacesId&&exerciseBy(ex.replacesId);if(prior&&attemptFor(prior.id))return !!attemptFor(ex.id);return !entReplacementFor(ex)||!!attemptFor(ex.id);}
+/* Compteurs du catalogue : une seule source pour les écrans Matières et
+   Exercices, afin que le même nombre désigne les mêmes objets partout.
+   Les entraînements importés des lots ENT, affichés en tête des répertoires
+   par matière, sont inclus dans le total de leur matière. */
+function catalogBases(){
+ const newerNazismBonus=DATA.exercises.some(e=>e.id==='BD1611_HG02'&&e.homeworkBonus===true&&e.questions?.length===10);
+ return DATA.exercises.filter(e=>visibleEntExercise(e)&&!window.TIM_EXERCISE?.challenge?.(e)&&
+  !(newerNazismBonus&&e.id==='BD1611_HG01'&&!attemptFor(e.id)));
+}
+function entBatchExerciseCount(name){
+ return DATA.exercises.filter(ex=>visibleEntExercise(ex)&&ex.timEntBatch===true&&
+  ex.subject===name&&ex.kind==='training'&&!ex.homeworkBonus).length;
+}
+function catalogExerciseCount(name){
+ const bases=catalogBases(),batch=entBatchExerciseCount(name);
+ if(name==='Physique-chimie')return 23+batch;
+ if(name==='Anglais')return (window.TIM_ANGLAIS_PACK?.bis||[]).reduce((n,b)=>n+englishSeriesFor(b).length+1,0)+batch;
+ if(name==='SVT')return (window.TIM_SVT_PACK?.bis?.length||0)*2+batch;
+ if(name==='Histoire-géographie')return (window.TIM_HG_PACK?.bis?.length||0)*2+((window.TIM_HG_PACK?.bis||[]).some(b=>b.id==='HG_BIS09')?1:0)+batch;
+ if(name==='EMC')return (window.TIM_HG_PACK?.bis||[]).filter(x=>/\(EMC\)/.test(x.group||'')).length*2+batch;
+ if(name==='Français')return (window.TIM_FR_PACK?.bis?.length||0)*2+batch;
+ if(name==='Mathématiques')return 2+bases.filter(e=>(e.subject||'Espagnol')===name).length;
+ return bases.filter(e=>(e.subject||'Espagnol')===name).length;
+}
+/* Espagnol : les entraînements attachés aux leçons du parcours sont un
+   ensemble distinct des exercices du catalogue général ; on les nomme
+   séparément au lieu de les confondre dans un seul compteur. */
+function spanishLessonTrainingCount(){
+ return window.TIM_SPANISH_SIMPLIFIED?((window.TIM_SPANISH_SIMPLIFIED?.lessons?.length||14)*3+3):0;
+}
 function quizLabel(q){return q.level==='Rédaction'?'Rédaction : 7 critères vérifiés':[q.level,q.questions.length+' questions'].filter(Boolean).join(' · ');}
 function exerciseDescription(ex){const description=safe(ex?.description);if(ex?.homeworkBonus===true){return description.replace(/(?:\s*(?:Barème(?: des)? Bonus devoirs|XP des Bonus devoirs|Maximum de 3 XP bonus par jour|plafond quotidien)[^.]*\.)/gi,'').replace(/10\/10\s*=\s*\+?2 XP[^.]*\./gi,'').trim()+' · Bonus devoirs : 7–10/10 = +1 XP ; 5–6/10 = +0,5 XP ; 0–4/10 = 0 XP ; aucun plafond quotidien.';}return ex?.kind==='training'?description.replace(/0 XP/g,'+1 / +0,5 / 0 XP selon la note'):ex?.kind?description:description.replace(/correction immédiate/gi,'correction après autorisation du parent');}
 function topicSelect(id,arr,sel,handler){const root=clear(document.getElementById(id));root.append(new Option('Tous les thèmes','all'));for(const x of arr)root.append(new Option(x,x));root.value=sel;root.addEventListener('change',()=>handler(root.value));}
@@ -127,7 +157,7 @@ function bonusMissionPanel(onHome=false,subject=''){
  const box=E('section',onHome?'bonus-spotlight home-bonus':'bonus-spotlight');
  box.setAttribute('aria-label','Défis bonus libres : choisir une matière puis un exercice');
  const head=E('div','bonus-spotlight-head');
- head.append(E('h2','bonus-spotlight-heading','DÉFIS BONUS LIBRES'),E('span','bonus-count',all.length+' exercice'+(all.length>1?'s':'')));
+ head.append(E('h2','bonus-spotlight-heading','DÉFIS BONUS LIBRES'),E('span','bonus-count',available.length+' exercice'+(available.length>1?'s':'')+(chosen?' · '+chosen:'')));
  box.append(head);
  if(onHome){
   const scene=E('div','bonus-home-scene'),wolf=E('img','bonus-home-wolf');
@@ -386,7 +416,7 @@ function renderPhysicsExerciseDirectory(root,toolbar){
   exerciseSubject='';exerciseGroup='';exerciseMode='';
   renderExerciseIndex();scrollTop();
  },'group-back'),E('h3','','Physique-chimie'));
- document.getElementById('exercise-count').textContent='Physique-chimie · 2 exercices ENT originaux + 21 BIS interactifs';
+ document.getElementById('exercise-count').textContent='Physique-chimie · 2 exercices ENT originaux + 21 BIS interactifs'+(entBatchExerciseCount('Physique-chimie')?' + '+entBatchExerciseCount('Physique-chimie')+' entraînements ENT':'');
  root.append(E('p','exercise-type-prompt',window.__TIM_PARENT?'Compte Parent : choisissez une leçon et réalisez un essai des dix questions. Vous verrez la correction sans modifier le score, les XP ni la tentative de Tim.':'Choisis une leçon puis un exercice. Réponds directement sur le site : aucun PDF à remplir. Une seule validation, correction et note immédiates.'));
  const originals=E('section','pc-official-ent-list');
  originals.style.cssText='border:1px solid #aac6e1;background:#edf5fd;border-radius:13px;padding:14px;margin:14px 0;color:#243f61';
@@ -668,7 +698,7 @@ function renderHgExerciseDirectory(root,toolbar){
 }
 /* Français : mêmes accès directs que les exercices d'anglais et de physique. */
 function openFrTrainingFromExercises(id,lessonId,title){
- if(!/^FRQ_L(?:0[1-9]|1[01])_0[1-2]$/.test(id)||!window.TIM_FR_TRAINING?.mount){
+ if(!/^FRQ_L(?:0[1-9]|1[0-3])_0[1-2]$/.test(id)||!window.TIM_FR_TRAINING?.mount){
   alert('Questionnaire de français indisponible.');return;
  }
  exerciseSubject='Français';
@@ -695,7 +725,7 @@ function renderFrExerciseDirectory(root,toolbar){
  toolbar.append(button('← Toutes les matières',()=>{exerciseSubject='';exerciseGroup='';exerciseMode='';renderExerciseIndex();scrollTop();},'group-back'),E('h3','','📖 Français — Mes exercices'));
  const pack=window.TIM_FR_PACK,chapters=pack?.chapters||[],bis=pack?.bis||[];
  if(!bis.length){root.append(notice('Les leçons Français ne sont pas disponibles.'));return;}
- document.getElementById('exercise-count').textContent='Français · 22 exercices de 10 questions';
+ document.getElementById('exercise-count').textContent='Français · '+(bis.length*2)+' exercices BIS de 10 questions'+(entBatchExerciseCount('Français')?' · '+entBatchExerciseCount('Français')+' entraînements ENT':'');
  root.append(E('p','exercise-type-prompt',window.__TIM_PARENT?
   'Choisis un questionnaire : essai Parent sans enregistrer de copie ni de XP.':
   'Choisis la leçon et le type de questions. Chaque exercice ne se valide qu’une fois.'));
@@ -877,7 +907,7 @@ function renderExerciseIndex(){
   const subjectList=E('div','exercise-subject-grid');
   subjects.append(subjectList);root.append(subjects);
   const icons=['🇪🇸','∑','⚗','EN','📖','🌍','⚖','🌱','⚙'];
-  SCHOOL_SUBJECTS.forEach((name,i)=>{const count=name==='Physique-chimie'?23:name==='Anglais'?(window.TIM_ANGLAIS_PACK?.bis||[]).reduce((n,b)=>n+englishSeriesFor(b).length+1,0):name==='SVT'?(window.TIM_SVT_PACK?.bis?.length||0)*2:name==='Histoire-géographie'?((window.TIM_HG_PACK?.bis?.length||0)*2+(window.TIM_HG_PACK?.bis||[]).some(b=>b.id==='HG_BIS09'?true:false)):name==='EMC'?(window.TIM_HG_PACK?.bis||[]).filter(x=>/\(EMC\)/.test(x.group||'')).length*2:name==='Français'?(window.TIM_FR_PACK?.bis?.length||0)*2:name==='Mathématiques'?2+bases.filter(e=>(e.subject||'Espagnol')===name).length:bases.filter(e=>(e.subject||'Espagnol')===name).length;
+  SCHOOL_SUBJECTS.forEach((name,i)=>{const count=catalogExerciseCount(name);
     const b=E('button','matter-card'+(name==='Espagnol'?' matter-espanol':''));b.type='button';
     b.append(E('span','ico',name==='Anglais'?'🇬🇧':name==='SVT'?'🌱':name==='Histoire-géographie'?'🌍':name==='Français'?'📖':icons[i]||'▤'),E('strong','',name),E('small','',count?count+' exercice(s) disponible(s)':'À compléter avec les cours de Tim'));
     if(count)b.addEventListener('click',()=>{exerciseSubject=name;exerciseGroup='';exerciseMode='';document.getElementById('exercise-search').value='';renderExerciseIndex();scrollTop();});
@@ -902,12 +932,17 @@ function renderExerciseIndex(){
   root.append(E('p','exercise-type-prompt','Le nombre d’XP dépend de l’exercice et de ta note. Le barème est indiqué sur chaque fiche.'),choices);
   return;
  }
- // Défi bonus du jour : aucun exercice sans ajout explicite.
+ // Exercices bonus de la matière : afficher exactement les exercices comptés
+ // par la tuile « EXERCICES BONUS ». Les défis bonus libres (bonus-day) ont
+ // leur propre entrée « Défis bonus » et ne doivent pas masquer cette liste.
  if(exerciseMode==='bonus'&&!q){
   finder.classList.add('hide');
-  document.getElementById('exercise-count').textContent='Tes missions bonus en '+exerciseSubject;
+  const bonusList=bySubject.filter(e=>window.TIM_EXERCISE.mode(e)==='bonus');
+  document.getElementById('exercise-count').textContent='Tes exercices bonus en '+exerciseSubject+' · '+bonusList.length+' exercice(s)';
   toolbar.append(button('← Devoirs / bonus',()=>{exerciseMode='';exerciseGroup='';renderExerciseIndex();},'group-back'));
-  root.append(bonusMissionPanel(false,exerciseSubject));return;
+  if(!bonusList.length)root.append(notice('Aucun exercice bonus pour le moment dans cette matière.'));
+  for(const ex of bonusList)root.append(cardAction(ex.title,(lessonBy(ex.lesson)?.title||exerciseSubject)+' · '+quizLabel(ex),exerciseDescription(ex),()=>openExercise(ex.id),attemptFor(ex.id)?'Terminé':'À faire'));
+  return;
  }
  finder.classList.remove('hide');
  if(exerciseMode)toolbar.append(button('← Devoirs / bonus',()=>{exerciseMode='';exerciseGroup='';document.getElementById('exercise-search').value='';renderExerciseIndex();},'group-back'));
@@ -1489,9 +1524,108 @@ function renderFeedback(ex,t,root,{parentPractice=false}={}){
  if(!parentPractice&&t.answers.some(a=>a.correct===false))root.append(button('Voir mon carnet des difficultés',()=>page('difficultes'),'plain'));
 }
 document.getElementById('exercise-search').addEventListener('input',renderExerciseIndex);
-function renderDifficulties(){const root=clear(document.getElementById('difficulties-content'));if(window.__TIM_GUEST){root.append(notice('Les erreurs et les résultats personnels sont réservés au compte Tim et au Parent.'));return;}const done=attempts().filter(t=>(t.correctionStatus==='released'&&Array.isArray(t.answers)&&t.answers.length>0));const errs=[];for(const t of done){for(const [i,x] of t.answers.entries())if(x.correct===false)errs.push({t,x,i});}let stats=E('div','mini-grid');stats.append(E('div','info-stat',done.length+' exercices'),E('div','info-stat',errs.length+' erreurs'),E('div','info-stat',getRelevantRemedials().length+' aides'));root.append(stats);
-if(!done.length){root.append(notice('Aucun exercice validé. Les difficultés apparaîtront après la première correction.'));return;}if(!errs.length){root.append(notice('Aucune erreur dans les exercices validés. Cela ne signifie pas que toutes les notions sont maîtrisées.','banner-good'));return;}
-const groups={};for(const e of errs){const s=e.x.skill||'autre';(groups[s]??=[]).push(e);}for(const [skill,items] of Object.entries(groups)){const b=E('div','panel');b.append(badge('Notion à retravailler'),E('h3','',skill+' · '+items.length+' erreur(s)'));for(const {t,x} of items){const line=E('div','separated');line.append(E('strong','',t.title),E('p','',x.question),E('p','wrong','Réponse donnée : '+(x.response??'')),E('p','correct','Réponse attendue : '+x.expected),E('p','subtle',x.explanation));b.append(line);}const r=DATA.skillToRemedy[skill];if(r&&!attemptFor(r))b.append(button('Faire un nouvel exercice différent',()=>openExercise(r),'btn'));else if(r)b.append(E('p','small','L’exercice complémentaire correspondant est déjà terminé.'));const lesson=lessonBy(items[0].t.lesson);if(lesson)b.append(button('Revoir la leçon',()=>openLesson(lesson.id),'plain'));root.append(b);}}
+/* Carnet des erreurs : affichage seul. Les copies déjà validées ne sont
+   jamais réécrites ; on traduit ici leurs formats historiques en texte
+   lisible, sans jamais retomber sur du JSON brut. */
+function parseStoredAnswer(value){
+ if(value&&typeof value==='object')return value;
+ if(typeof value!=='string')return value;
+ const txt=value.trim();
+ if((txt.startsWith('{')&&txt.endsWith('}'))||(txt.startsWith('[')&&txt.endsWith(']'))){
+  try{return JSON.parse(txt);}catch(e){return value;}
+ }
+ return value;
+}
+function storedAnswerText(value){
+ const v=parseStoredAnswer(value);
+ if(v===null||v===undefined||v==='')return '—';
+ if(Array.isArray(v))return v.map(storedAnswerText).filter(x=>x&&x!=='—').join(' · ')||'—';
+ if(typeof v==='object'){
+  const parts=[];
+  if(v.m)parts.push('Méthode : '+storedAnswerText(v.m));
+  if(v.c!==undefined&&v.c!=='')parts.push((v.m||v.s?'Conclusion : ':'')+storedAnswerText(v.c));
+  if(v.s)parts.push('Calcul : '+storedAnswerText(v.s));
+  if(!parts.length&&v.answer!==undefined)parts.push(storedAnswerText(v.answer));
+  if(!parts.length&&v.expected!==undefined)parts.push(storedAnswerText(v.expected));
+  if(!parts.length&&v.why)parts.push(storedAnswerText(v.why));
+  return parts.join(' · ')||'Réponse enregistrée (ancien format)';
+ }
+ return String(v);
+}
+function difficultyAnswerLines(x,t,i){
+ const lines=[];
+ if(Array.isArray(x.fieldResults)&&x.fieldResults.length){
+  for(const f of x.fieldResults)lines.push((f.label?f.label+' — ':'')+'réponse donnée : '+storedAnswerText(f.response)+' · attendue : '+storedAnswerText(f.expected));
+  return lines;
+ }
+ if(x.methodResponse!==undefined||x.calculationResponse!==undefined||x.conclusionResponse!==undefined){
+  if(x.methodResponse)lines.push('Méthode donnée : '+storedAnswerText(x.methodResponse));
+  if(x.calculationResponse)lines.push('Calcul donné : '+storedAnswerText(x.calculationResponse));
+  if(x.conclusionResponse)lines.push('Conclusion donnée : '+storedAnswerText(x.conclusionResponse));
+ }else{
+  let given=x.response;
+  const question=exerciseBy(t.id)?.questions?.[i];
+  if(question&&Array.isArray(question.options)&&/^\d+$/.test(String(given??''))&&question.options[Number(given)]!==undefined)given=question.options[Number(given)];
+  else if(/^\d+$/.test(String(given??''))&&x.expected!==undefined&&!/^\d+$/.test(String(x.expected)))given='Choix n°'+(Number(given)+1)+' (libellé non conservé dans la copie)';
+  lines.push('Réponse donnée : '+storedAnswerText(given));
+ }
+ if(x.expected!==undefined&&x.expected!=='')lines.push('Réponse attendue : '+storedAnswerText(x.expected));
+ return lines;
+}
+const DIFFICULTY_FORMAT_LABELS={mc:'QCM',fill:'Texte à compléter',short:'Réponse courte',reason:'Raisonnement'};
+function difficultyGroupLabel(skill,items){
+ if(skill&&skill!=='autre'){
+  const m=String(skill).match(/^(.*?)\s*:\s*(mc|fill|short|reason)$/);
+  if(m)return m[1]+' · '+DIFFICULTY_FORMAT_LABELS[m[2]];
+  if(DIFFICULTY_FORMAT_LABELS[skill])return DIFFICULTY_FORMAT_LABELS[skill];
+  return String(skill);
+ }
+ const first=items[0];
+ return first?.x.subject||exerciseBy(first?.t.id)?.subject||'Autres notions';
+}
+function difficultyLessonButton(t,x,i){
+ const lessonId=x.lessonId||exerciseBy(t.id)?.questions?.[i]?.lessonId||t.lesson;
+ const subject=x.subject||exerciseBy(t.id)?.subject||(lessonId?subjectOf(lessonBy(lessonId)):null);
+ const label='Revoir la leçon'+(x.lessonReview?' — '+x.lessonReview:(lessonId&&lessonBy(lessonId)?' — '+lessonBy(lessonId).title:''));
+ if(subject&&typeof lessonId==='string'&&lessonId&&window.TIM_PEDAGOGY_NAVIGATE)
+  return button(label,()=>window.TIM_PEDAGOGY_NAVIGATE(subject,lessonId),'plain');
+ if(lessonId&&lessonBy(lessonId))return button(label,()=>openLesson(lessonId),'plain');
+ return null;
+}
+function renderDifficulties(){
+ const root=clear(document.getElementById('difficulties-content'));
+ if(window.__TIM_GUEST){root.append(notice('Les erreurs et les résultats personnels sont réservés au compte Tim et au Parent.'));return;}
+ const done=attempts().filter(t=>(t.correctionStatus==='released'&&Array.isArray(t.answers)&&t.answers.length>0));
+ const errs=[];
+ for(const t of done){for(const [i,x] of t.answers.entries())if(x.correct===false)errs.push({t,x,i});}
+ const stats=E('div','mini-grid');
+ stats.append(E('div','info-stat',done.length+' exercices'),E('div','info-stat',errs.length+' erreurs'),E('div','info-stat',getRelevantRemedials().length+' aides'));
+ root.append(stats);
+ if(!done.length){root.append(notice('Aucun exercice validé. Les difficultés apparaîtront après la première correction.'));return;}
+ if(!errs.length){root.append(notice('Aucune erreur dans les exercices validés. Cela ne signifie pas que toutes les notions sont maîtrisées.','banner-good'));return;}
+ const groups={};
+ for(const e of errs){const s=e.x.skill||'autre';(groups[s]??=[]).push(e);}
+ for(const [skill,items] of Object.entries(groups)){
+  const b=E('div','panel');
+  b.append(badge('Notion à retravailler'),E('h3','',difficultyGroupLabel(skill,items)+' · '+items.length+' erreur(s)'));
+  for(const {t,x,i} of items){
+   const line=E('div','separated');
+   line.append(E('strong','',t.title));
+   const question=x.question||x.prompt;
+   if(question)line.append(E('p','',storedAnswerText(question)));
+   for(const txt of difficultyAnswerLines(x,t,i))
+    line.append(E('p',txt.startsWith('Réponse attendue')?'correct':'wrong',txt));
+   if(x.explanation)line.append(E('p','subtle',storedAnswerText(x.explanation)));
+   const review=difficultyLessonButton(t,x,i);
+   if(review)line.append(review);
+   b.append(line);
+  }
+  const r=DATA.skillToRemedy[skill];
+  if(r&&!attemptFor(r))b.append(button('Faire un nouvel exercice différent',()=>openExercise(r),'btn'));
+  else if(r)b.append(E('p','small','L’exercice complémentaire correspondant est déjà terminé.'));
+  root.append(b);
+ }
+}
 function renderDico(stage='hub'){dicoStage=stage;if(stage==='subjects')window.TIM_STUDY_TOOLS?.menu(document.getElementById('dico-subjects'));for(const suffix of ['hub','subjects','spanish','verbs','verbtime','verbdetail','words']){let elem=document.getElementById('dico-'+suffix);elem.classList.toggle('active',suffix===stage);elem.classList.toggle('hide',suffix!==stage);}if(stage==='verbs')renderVerbIndex();if(stage==='words')renderWordIndex();}
 function renderVerbIndex(){const root=clear(document.getElementById('dico-verbs'));root.append(button('← Dictionnaire espagnol',()=>renderDico('spanish'),'plain back'),E('h3','','Choisis un verbe'));let inp=E('input','search');inp.type='search';inp.placeholder='Chercher un verbe (ex. ser, llamarse)';root.append(inp);let list=E('div','clicklist');root.append(list);function update(){clear(list);const q=norm(inp.value);const f=DATA.verbs.filter(v=>norm(v.verb+' '+v.fr).includes(q)).sort((a,b)=>a.verb.localeCompare(b.verb,'es'));if(!f.length)list.append(notice('Ce verbe ne figure pas dans les cours enregistrés.'));for(const v of f)list.append(cardAction(v.verb,v.fr,short(v.source,65),()=>{dicoCurrentVerb=v;renderDico('verbtime');renderVerbTime();}));}inp.addEventListener('input',update);update();}
 function renderVerbTime(){const root=clear(document.getElementById('dico-verbtime'));const v=dicoCurrentVerb;if(!v)return;root.append(button('← Liste des verbes',()=>renderDico('verbs'),'plain back'),E('h3','',v.verb+' — '+v.fr),E('p','subtle','Choisis le temps de conjugaison'));root.append(cardAction('Présent de l’indicatif','Temps étudié dans les documents ENT','Les six personnes, les traductions et la prononciation',()=>{renderDico('verbdetail');renderVerbDetail();}));root.append(notice('Les autres temps ne sont pas proposés, car ils ne sont pas confirmés dans les cours étudiés. Ils pourront être ajoutés plus tard.'));}
@@ -2042,7 +2176,7 @@ function missionCard(kind){
  else{
   copy.append(E('p','challenge-detail',id==='SUNDAY_BILAN_20261115'?'20 questions : 10 sur les cours de la semaine et 10 révisions depuis septembre. Réponses écrites en plusieurs cadres.':sunday?(upgraded?'40 questions sur les leçons depuis la rentrée : 10 faciles, 20 intermédiaires, 10 difficiles.':'20 questions de révision sur les leçons depuis la rentrée.'):'20 questions sur les leçons de la semaine et les révisions.'));
   copy.append(E('p','challenge-meta',ex.realLessons.length+' leçon'+(ex.realLessons.length>1?'s':'')+' · '+(sunday?'Depuis septembre':'Contrôle hebdomadaire')));
-  copy.append(E('p','challenge-success','🎯 20/20 : +'+(sunday?'20':'10')+' XP'));
+  copy.append(E('p','challenge-success',upgraded?'🎯 40/40 · note 20/20 : +20 XP':'🎯 20/20 : +'+(sunday?'20':'10')+' XP'));
  }
  body.append(copy);
  const wolfWrap=E('div','challenge-wolf-scene'),artKind=sunday?'sunday':'weekly';
@@ -2124,8 +2258,8 @@ function frHomeExercises(){
  const area=E('section','panel fr-home-quick');
  area.style.cssText='margin:14px 0;padding:14px;border:1px solid #529f91;border-radius:14px;background:#183f48';
  area.append(E('h3','','📖 Français — Leçons et exercices'));
- area.append(E('p','','11 leçons illustrées · 22 exercices de dix questions · cours ENT de M. Lunel et M. Simiez.'));
- area.append(button('Ouvrir les 22 exercices de français',()=>{exerciseSubject='Français';exerciseGroup='';exerciseMode='';page('exercices');},'plain'));
+ area.append(E('p','',(window.TIM_FR_PACK?.bis?.length||0)+' leçons illustrées · '+catalogExerciseCount('Français')+' exercices de dix questions · cours ENT de M. Lunel et M. Simiez.'));
+ area.append(button('Ouvrir les '+catalogExerciseCount('Français')+' exercices de français',()=>{exerciseSubject='Français';exerciseGroup='';exerciseMode='';page('exercices');},'plain'));
  area.append(button('Accord du participe passé · questionnaire de 10 questions',()=>openFrTrainingFromExercises('FRQ_L07_01','FR_BIS07','Accord du participe passé'),'plain'));
  return area;
 }
@@ -2211,8 +2345,8 @@ function renderMatieres(){
  const wrap=E('div','matter-grid');
  const icons=['🇪🇸','∑','⚗','EN','📖','🌍','⚖','🌱','⚙'];
  for(let i=0;i<SCHOOL_SUBJECTS.length;i++){
-  const name=SCHOOL_SUBJECTS[i],n=name==='Espagnol'&&window.TIM_SPANISH_ENT_EXACT?.lessonCount?window.TIM_SPANISH_ENT_EXACT.lessonCount():name==='Espagnol'?(DATA.metadata?.spanishEnt?.lessons?.length||0):name==='SVT'?(window.TIM_SVT_PACK?.lessons?.length||0):name==='Histoire-géographie'?(window.TIM_HG_PACK?.lessons?.length||0):name==='EMC'?(window.TIM_HG_PACK?.lessons||[]).filter(x=>/\(EMC\)/.test(x.chapter||'')).length:name==='Français'?(window.TIM_FR_PACK?.lessons?.length||0):name==='Anglais'?((window.TIM_ANGLAIS_PACK?.lessons||[]).filter(x=>String(x.id||'').startsWith('EN_ENT_')).length||DATA.lessons.filter(x=>(x.subject||'Espagnol')===name).length):DATA.lessons.filter(x=>(x.subject||'Espagnol')===name).length,ex=name==='Physique-chimie'?23:name==='Anglais'?(window.TIM_ANGLAIS_PACK?.bis||[]).reduce((n,b)=>n+englishSeriesFor(b).length+1,0):name==='SVT'?(window.TIM_SVT_PACK?.bis?.length||0)*2:name==='Histoire-géographie'?((window.TIM_HG_PACK?.bis?.length||0)*2+(window.TIM_HG_PACK?.bis||[]).some(b=>b.id==='HG_BIS09'?true:false)):name==='EMC'?(window.TIM_HG_PACK?.bis||[]).filter(x=>/\(EMC\)/.test(x.group||'')).length*2:name==='Français'?(window.TIM_FR_PACK?.bis?.length||0)*2:name==='Mathématiques'?2+DATA.exercises.filter(x=>(x.subject||'Espagnol')===name).length:name==='Espagnol'&&window.TIM_SPANISH_SIMPLIFIED?((window.TIM_SPANISH_SIMPLIFIED?.lessons?.length||14)*3+3):DATA.exercises.filter(x=>(x.subject||'Espagnol')===name).length;
-  const b=E('button','matter-card'+(name==='Espagnol'?' matter-espanol':''));b.type='button';b.append(E('span','ico',name==='Anglais'?'🇬🇧':name==='SVT'?'🌱':name==='Histoire-géographie'?'🌍':name==='Français'?'📖':icons[i]||'▤'),E('strong','',name),E('small','',n+' leçon(s) · '+ex+' exercice(s)'+(!n?' · Cours ENT à ajouter':'') ));
+  const name=SCHOOL_SUBJECTS[i],n=name==='Espagnol'&&window.TIM_SPANISH_ENT_EXACT?.lessonCount?window.TIM_SPANISH_ENT_EXACT.lessonCount():name==='Espagnol'?(DATA.metadata?.spanishEnt?.lessons?.length||0):name==='SVT'?(window.TIM_SVT_PACK?.lessons?.length||0):name==='Histoire-géographie'?(window.TIM_HG_PACK?.lessons?.length||0):name==='EMC'?(window.TIM_HG_PACK?.lessons||[]).filter(x=>/\(EMC\)/.test(x.chapter||'')).length:name==='Français'?(window.TIM_FR_PACK?.lessons?.length||0):name==='Anglais'?((window.TIM_ANGLAIS_PACK?.lessons||[]).filter(x=>String(x.id||'').startsWith('EN_ENT_')).length||DATA.lessons.filter(x=>(x.subject||'Espagnol')===name).length):DATA.lessons.filter(x=>(x.subject||'Espagnol')===name).length,ex=catalogExerciseCount(name);
+  const b=E('button','matter-card'+(name==='Espagnol'?' matter-espanol':''));b.type='button';b.append(E('span','ico',name==='Anglais'?'🇬🇧':name==='SVT'?'🌱':name==='Histoire-géographie'?'🌍':name==='Français'?'📖':icons[i]||'▤'),E('strong','',name),E('small','',(name==='Mathématiques'?n+' séances et fiches':n+' leçon(s)')+' · '+ex+' exercice(s)'+(name==='Espagnol'&&spanishLessonTrainingCount()?' du catalogue · '+spanishLessonTrainingCount()+' entraînements de leçons':'')+(!n?' · Cours ENT à ajouter':'') ));
   if(n||(name==='Espagnol'&&window.__TIM_PARENT&&window.TIM_SPANISH_ENT_EXACT))b.addEventListener('click',()=>renderMatiere(name));else{b.title='Les vrais cours de Tim ne sont pas encore ajoutés';b.disabled=true;b.style.opacity='.55';}
   wrap.append(b);
  }root.append(wrap);
@@ -2620,13 +2754,13 @@ function v7Sfx(kind){const c=v7Audio();if(!c)return;let now=c.currentTime+.02;co
 }
 function v7SpeakWolf(s){if(!('speechSynthesis' in window)){v7Toast('La voix de synthèse n’est pas disponible sur ce téléphone.');return;}try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='fr-FR';u.rate=.94;u.pitch=.77;u.volume=.84;const voice=speechSynthesis.getVoices().find(x=>x.lang?.toLowerCase().startsWith('fr'));if(voice)u.voice=voice;speechSynthesis.speak(u);}catch(e){v7Toast('La voix n’a pas fonctionné.');}}
 function v7WolfHello(){if(!v7AudioEnabled){v7AudioEnabled=true;v7UpdateSoundButton();}v7Sfx('welcome');v7SpeakWolf('Bienvenue dans ton classeur, Tim ! Allez, campeón, on s’y met. Vamos !');const im=document.querySelector('.wolf-hero');if(im){im.classList.remove('wolf-howling');void im.offsetWidth;im.classList.add('wolf-howling');}}
-function v7Reaction(t){if(t.needsReview)return {key:'review',heading:'Texte enregistré !',phrase:'El Lobo attend la relecture de ta rédaction. Aucun point perdu pour le moment.',sound:'review',voice:'Texte enregistré. Bien joué pour l’effort. On le relira ensemble.'};
- if(t.score===t.total)return {key:'correct',heading:'¡Perfecto !',phrase:'Tout est juste. El Lobo pousse son hurlement de victoire !',sound:'win',voice:'Ouh ! Bravo Tim ! Toutes les réponses sont justes. Tu assures !'};
+function v7Reaction(t,subject){if(t.needsReview)return {key:'review',heading:'Texte enregistré !',phrase:'El Lobo attend la relecture de ta rédaction. Aucun point perdu pour le moment.',sound:'review',voice:'Texte enregistré. Bien joué pour l’effort. On le relira ensemble.'};
+ if(t.score===t.total)return {key:'correct',heading:subject==='Espagnol'?'¡Perfecto !':'Parfait !',phrase:'Tout est juste. El Lobo pousse son hurlement de victoire !',sound:'win',voice:'Ouh ! Bravo Tim ! Toutes les réponses sont justes. Tu assures !'};
  if(t.score===0)return {key:'error',heading:'On reprend autrement',phrase:'Pas de panique. El Lobo a repéré ce qui bloque : regarde les explications et le carnet des difficultés.',sound:'try',voice:'Aïe, ce n’est pas encore ça. On regarde ensemble. Tu vas y arriver.'};
  return {key:'progress',heading:'Bien joué, on progresse !',phrase:'Il reste quelques erreurs. El Lobo t’aide à comprendre, sans recommencer cet exercice.',sound:'try',voice:'Bien joué pour les réponses correctes ! On va comprendre les autres. Vamos !'};}
 function v7NewAttempt(t){v7LastReaction=t.id;window.TIM_SOUND?.play('tap');}
 function v7Feedback(ex,t,parentPractice=false){
- const r=v7Reaction(t),card=E('div','result-reaction');
+ const r=v7Reaction(t,ex?.subject||'Espagnol'),card=E('div','result-reaction');
  card.append(E('span','avatar','🐺'));
  const words=E('div');words.append(E('strong','',parentPractice&&t.needsReview?'Rédaction à revoir':r.heading),E('p','',t.needsReview?(parentPractice?'Compare ton texte au modèle. Aucune copie enregistrée.':'Ton texte est enregistré pour une relecture.'):(t.score===t.total?'Tout est juste, bien joué !':'Regarde les explications pour comprendre les réponses.')));
  card.append(words);return card;

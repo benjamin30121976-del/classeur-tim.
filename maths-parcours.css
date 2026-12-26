@@ -126,3 +126,10 @@
 .english-unified-path .tim-lesson-tabs button{min-height:44px;white-space:normal;overflow-wrap:anywhere;margin:0!important}
 .english-unified-path .math-chapter-entry,.english-unified-path .math-lesson-entry{margin:0!important;text-align:left}
 .english-unified-path .english-study .panel{min-width:0;overflow-wrap:anywhere}
+
+/* Corrections 2026-12-26 : énoncés jamais tronqués à droite sur mobile,
+   boutons de fin de correction réellement lisibles. */
+.math-path .spx-training-question{min-width:0;min-inline-size:0;overflow-wrap:anywhere}
+.math-path .spx-training-question>p,.math-path #math-quiz .math-quiz-question-text{overflow-wrap:anywhere;max-width:100%}
+.math-path .spx-quick-link{background:#dcebfb!important;border:2px solid #7fa8cf!important;color:#173f66!important;font-size:16px!important;font-weight:800!important;min-height:50px;padding:12px 16px!important}
+.math-path .spx-quick-links{display:grid;gap:10px;margin:14px 0}
