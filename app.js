@@ -1583,42 +1583,69 @@ function difficultyGroupLabel(skill,items){
  const first=items[0];
  return first?.x.subject||exerciseBy(first?.t.id)?.subject||'Autres notions';
 }
-const DIFFICULTY_STOPWORDS=new Set(['avec','dans','pour','sans','sous','chez','vers','exercice','exercices','question','questions','reponse','reponses','lecon','cours','methode','controle','entrainement','evaluation','bonus','devoir','devoirs','tim','quel','quelle','quels','quelles','comment','pourquoi','donner','calculer','ecrire','choisir']);
+const DIFFICULTY_STOPWORDS=new Set(['avec','dans','pour','sans','sous','chez','vers','exercice','exercices','question','questions','reponse','reponses','lecon','cours','methode','controle','entrainement','evaluation','bonus','devoir','devoirs','tim','quel','quelle','quels','quelles','comment','pourquoi','donner','calculer','ecrire','choisir','defi','jour','mission','grand','samedi','matieres','complete','completa','traduce','choose']);
+const DIFFICULTY_SYNONYMS={
+ nucleons:['atome','noyau'],nucleon:['atome','noyau'],protons:['atome','ions'],electrons:['atome','ions'],
+ cation:['ions'],anion:['ions'],ion:['ions'],charge:['ions'],
+ reactifs:['reaction'],produits:['reaction'],bulles:['reaction','acide'],solide:['ions','test'],solution:['ions','test'],
+ perimetre:['aires','aire'],rectangle:['aires','aire'],rectangulaire:['aires','aire'],
+ hablar:['conjugaison','present'],presente:['conjugaison','present'],present:['conjugaison'],
+ lunes:['negations','saisons'],martes:['negations','saisons'],estudio:['negations'],
+ espanol:['conjugaison'],comprends:['present'],vais:['present'],college:['present']
+};
 function difficultyTokens(text){
- return new Set(norm(text).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!DIFFICULTY_STOPWORDS.has(w)));
+ const tokens=new Set(norm(text).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!DIFFICULTY_STOPWORDS.has(w)));
+ for(const w of [...tokens])for(const syn of DIFFICULTY_SYNONYMS[w]||[])tokens.add(syn);
+ return tokens;
 }
 function difficultyLessonScore(lesson,tokens){
  let score=0;
- for(const w of difficultyTokens(lesson.title))if(tokens.has(w))score+=3;
- for(const w of difficultyTokens((lesson.chapter||'')+' '+(lesson.topic||'')))if(tokens.has(w))score+=1;
+ for(const w of difficultyTokens(lesson.title||lesson.name))if(tokens.has(w))score+=3;
+ for(const w of difficultyTokens((lesson.chapter||'')+' '+(lesson.topic||'')+' '+(lesson.group||'')))if(tokens.has(w))score+=1;
  return score;
+}
+function difficultyLessonCatalog(subject){
+ const rows=[...(DATA.lessons||[])];
+ const packs=[
+  ['Mathématiques',window.TIM_MATHS_BIS_PACK?.lessons],
+  ['Physique-chimie',window.TIM_PHYSIQUE_PACK?.lessons],
+  ['Physique-chimie',window.TIM_PHYSIQUE_PACK?.bis],
+  ['Français',window.TIM_FR_PACK?.bis],['Français',window.TIM_FR_PACK?.lessons],
+  ['SVT',window.TIM_SVT_PACK?.bis],['SVT',window.TIM_SVT_PACK?.lessons],
+  ['Histoire-géographie',window.TIM_HG_PACK?.bis],['Histoire-géographie',window.TIM_HG_PACK?.lessons],
+  ['Anglais',window.TIM_ANGLAIS_PACK?.bis],['Anglais',window.TIM_ANGLAIS_PACK?.lessons]
+ ];
+ for(const [packSubject,list] of packs)if(packSubject===subject&&Array.isArray(list))rows.push(...list);
+ if(subject==='Espagnol'&&Array.isArray(window.TIM_SPANISH_SIMPLIFIED?.lessons))
+  rows.push(...window.TIM_SPANISH_SIMPLIFIED.lessons.map(l=>({id:l.id,subject:'Espagnol',title:l.name})));
+ const seen=new Set();
+ return rows.filter(l=>l&&l.id&&subjectOf(l)===subject&&!seen.has(l.id)&&seen.add(l.id));
 }
 /* Anciennes copies : le rattachement de leçon stocké est parfois générique
    ou décalé. Si une leçon de la même matière correspond nettement mieux au
    titre de l'exercice et à la question, on vise celle-là, en affichage
    seul, sans réécrire la copie. */
 function bestDifficultyLesson(t,x,subject,storedLesson){
- if(!subject||!Array.isArray(DATA.lessons))return null;
- const tokens=difficultyTokens([t.title,x.question||x.prompt,x.skill].filter(Boolean).join(' '));
+ if(!subject)return null;
+ const tokens=difficultyTokens([t.title,x.question||x.prompt,x.skill,x.expected].filter(Boolean).join(' '));
  if(!tokens.size)return null;
  let best=null,bestScore=0;
- for(const lesson of DATA.lessons){
-  if(subjectOf(lesson)!==subject)continue;
+ for(const lesson of difficultyLessonCatalog(subject)){
   const score=difficultyLessonScore(lesson,tokens);
   if(score>bestScore){best=lesson;bestScore=score;}
  }
- if(!best||bestScore<6)return null;
+ if(!best)return null;
  const storedScore=storedLesson?difficultyLessonScore(storedLesson,tokens):0;
- const genericReview=/methode de controle|methode generale|revision generale/i.test(norm(x.lessonReview||''));
- if(storedLesson&&!genericReview&&bestScore<=storedScore+2)return null;
- return best;
+ const genericReview=/methode de controle|methode generale|revision generale|trace ent/i.test(norm(x.lessonReview||''));
+ if(genericReview||!storedLesson)return bestScore>=3?best:null;
+ return bestScore>=6&&bestScore>storedScore+2?best:null;
 }
 function difficultyLessonButton(t,x,i){
  let lessonId=x.lessonId||exerciseBy(t.id)?.questions?.[i]?.lessonId||t.lesson;
  const subject=x.subject||exerciseBy(t.id)?.subject||(lessonId?subjectOf(lessonBy(lessonId)):null);
  const better=bestDifficultyLesson(t,x,subject,lessonId?lessonBy(lessonId):null);
  if(better)lessonId=better.id;
- const lessonTitle=better?better.title:(x.lessonReview||(lessonId&&lessonBy(lessonId)?lessonBy(lessonId).title:''));
+ const lessonTitle=better?(better.title||better.name):(x.lessonReview||(lessonId&&lessonBy(lessonId)?lessonBy(lessonId).title:''));
  const label='Revoir la leçon'+(lessonTitle?' — '+lessonTitle:'');
  if(subject&&typeof lessonId==='string'&&lessonId&&window.TIM_PEDAGOGY_NAVIGATE)
   return button(label,()=>window.TIM_PEDAGOGY_NAVIGATE(subject,lessonId),'plain');
