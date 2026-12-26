@@ -46,7 +46,7 @@ function entBatchExerciseCount(name){
 }
 function catalogExerciseCount(name){
  const bases=catalogBases(),batch=entBatchExerciseCount(name);
- if(name==='Physique-chimie')return 23+batch;
+ if(name==='Physique-chimie')return 26+batch;
  if(name==='Anglais')return (window.TIM_ANGLAIS_PACK?.bis||[]).reduce((n,b)=>n+englishSeriesFor(b).length+1,0)+batch;
  if(name==='SVT')return (window.TIM_SVT_PACK?.bis?.length||0)*2+batch;
  if(name==='Histoire-géographie')return (window.TIM_HG_PACK?.bis?.length||0)*2+((window.TIM_HG_PACK?.bis||[]).some(b=>b.id==='HG_BIS09')?1:0)+batch;
@@ -383,11 +383,11 @@ document.getElementById('lesson-search').addEventListener('input',renderLessonIn
 function renderRevisions(){const root=clear(document.getElementById('revisions-content'));if(EXAM&&EXAM.date){const box=E('div','panel');box.append(badge('Contrôle confirmé'),E('h3','',EXAM.title+' — '+EXAM.date),E('p','',EXAM.topics||''));root.append(box);}else root.append(notice('Aucun prochain contrôle n’est actuellement renseigné. Dès qu’une date et un programme seront confirmés dans l’ENT, le parent pourra demander une mise à jour du classeur.','notice'));
 let grid=E('div','clicklist');for(const l of DATA.lessons){const small=(Array.isArray(l.blocks)?l.blocks:[]).find(b=>b.kind==='table'&&Array.isArray(b.rows));grid.append(cardAction('Fiche '+l.id.slice(1)+' · '+l.title,l.date,small?small.rows.slice(0,2).map(r=>r[0]).join(' · '):l.summary,()=>openLesson(l.id)));}root.append(grid);}
 function getRelevantRemedials(){const a=attempts(),miss=new Set();for(const t of a){if(!(t.correctionStatus==='released'&&Array.isArray(t.answers)&&t.answers.length>0))continue;t.answers.forEach((x,i)=>{if(x.correct===false){const skill=exerciseBy(t.id)?.questions[i]?.skill;if(skill&&DATA.skillToRemedy[skill])miss.add(DATA.skillToRemedy[skill]);}});}return [...miss].filter(id=>!attemptFor(id)).map(exerciseBy).filter(Boolean);}
-/* Physique-chimie : les 21 exercices sécurisés utilisent leur banque serveur.
+/* Physique-chimie : les 24 exercices sécurisés utilisent leur banque serveur.
    Ils sont affichés dans le menu commun Exercices, sans fabriquer de faux DATA.exercises
    ni exposer les corrigés au navigateur. */
 function openPhysicsTrainingFromExercises(id,lessonId,lessonName){
- if(!/^PCQ_L0[1-7]_0[1-3]$/.test(id)||!window.TIM_PHYSICS_TRAINING?.mount){
+ if(!/^PCQ_L0[1-8]_0[1-3]$/.test(id)||!window.TIM_PHYSICS_TRAINING?.mount){
   alert('Le questionnaire sécurisé de physique-chimie est indisponible.');return;
  }
  page('exercices');
@@ -416,7 +416,7 @@ function renderPhysicsExerciseDirectory(root,toolbar){
   exerciseSubject='';exerciseGroup='';exerciseMode='';
   renderExerciseIndex();scrollTop();
  },'group-back'),E('h3','','Physique-chimie'));
- document.getElementById('exercise-count').textContent='Physique-chimie · 2 exercices ENT originaux + 21 BIS interactifs'+(entBatchExerciseCount('Physique-chimie')?' + '+entBatchExerciseCount('Physique-chimie')+' entraînements ENT':'');
+ document.getElementById('exercise-count').textContent='Physique-chimie · 2 exercices ENT originaux + 24 BIS interactifs'+(entBatchExerciseCount('Physique-chimie')?' + '+entBatchExerciseCount('Physique-chimie')+' entraînements ENT':'');
  root.append(E('p','exercise-type-prompt',window.__TIM_PARENT?'Compte Parent : choisissez une leçon et réalisez un essai des dix questions. Vous verrez la correction sans modifier le score, les XP ni la tentative de Tim.':'Choisis une leçon puis un exercice. Réponds directement sur le site : aucun PDF à remplir. Une seule validation, correction et note immédiates.'));
  const originals=E('section','pc-official-ent-list');
  originals.style.cssText='border:1px solid #aac6e1;background:#edf5fd;border-radius:13px;padding:14px;margin:14px 0;color:#243f61';
@@ -425,9 +425,9 @@ function renderPhysicsExerciseDirectory(root,toolbar){
  if(window.TIM_PHYSICS_ENT?.renderDirectory)window.TIM_PHYSICS_ENT.renderDirectory(originalList);
  else originalList.append(E('p','','Les exercices ENT ne sont pas disponibles.'));
  originals.append(originalList);root.append(originals);
- root.append(E('h3','','Exercices BIS — 21 entraînements interactifs'));
+ root.append(E('h3','','Exercices BIS — 24 entraînements interactifs'));
 
- for(let i=1;i<=7;i++){
+ for(let i=1;i<=8;i++){
   const num=String(i).padStart(2,'0'),lessonId='PC_BIS'+num;
   const l=lessonBy(lessonId);
   if(!l)continue;

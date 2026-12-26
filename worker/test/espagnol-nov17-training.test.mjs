@@ -24,7 +24,7 @@ test('Espagnol du 17 novembre : trois exercices distincts de dix questions',()=>
   assert.ok(task.questions.every(q=>q.explanation?.length>=20),id);
  }
  assert.equal(spanishEntTrainingId('ESE_L16_04'),false);
- assert.equal(spanishEntTrainingId('ESE_L15_01'),false);
+ assert.equal(spanishEntTrainingId('ESE_L15_01'),true);
 });
 for(const id of IDs){
  test('Espagnol 17 novembre : essai Parent sans requête ni résultat enregistré — '+id,async()=>{

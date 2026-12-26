@@ -13,7 +13,7 @@ const HOMEWORK=[
  {date:'2026-11-05',id:'10099~214109',topic:'Molécules et formules',text:'Exercice 7 p.128. Recopier et compléter le tableau en pièce jointe.'},
  {date:'2026-11-12',id:'10099~215024',topic:'Réactions chimiques',text:'Devoir référencé dans l’ENT, mais aucune consigne écrite n’a été récupérée.'}
 ];
-const ORDER=['PC_BIS01','PC_BIS02','PC_BIS03','PC_BIS05','PC_BIS04','PC_BIS06','PC_BIS07'];
+const ORDER=['PC_BIS01','PC_BIS02','PC_BIS03','PC_BIS05','PC_BIS04','PC_BIS06','PC_BIS07','PC_BIS08'];
 const TITLES={
  PC_BIS01:'L’atome : de quoi est-il fait ?',
  PC_BIS02:'Les ions : comment deviennent-ils positifs ou négatifs ?',
@@ -21,7 +21,8 @@ const TITLES={
  PC_BIS05:'Identifier les ions grâce à un test',
  PC_BIS04:'Construire et lire un graphique',
  PC_BIS06:'Quand un métal réagit avec un acide',
- PC_BIS07:'Équilibrer une réaction chimique'
+ PC_BIS07:'Équilibrer une réaction chimique',
+ PC_BIS08:'Courants marins et circulation thermohaline'
 };
 const ASSOCIATED={
  PC_BIS01:['PCENT6390167'],
@@ -30,7 +31,8 @@ const ASSOCIATED={
  PC_BIS05:['PCENT6390185'],
  PC_BIS04:['PCENT6390186'],
  PC_BIS06:['PCENT6390203'],
- PC_BIS07:['PCENT6390170']
+ PC_BIS07:['PCENT6390170'],
+ PC_BIS08:['PCENT20261215','PCENT20261217']
 };
 const HOMEWORK_TOPICS={
  PC_BIS01:['Atomes et noyau'],
@@ -39,7 +41,8 @@ const HOMEWORK_TOPICS={
  PC_BIS04:['Graphiques et mesures'],
  PC_BIS05:['Ions et tests'],
  PC_BIS06:['Réactions chimiques'],
- PC_BIS07:['Réactions chimiques']
+ PC_BIS07:['Réactions chimiques'],
+ PC_BIS08:['Circulations océaniques']
 };
 const TWO_EXAMPLES={
  PC_BIS01:[
@@ -62,7 +65,10 @@ const TWO_EXAMPLES={
  ['Pourquoi voit-on des bulles ?','Dans l’exemple étudié, un gaz se forme : le dihydrogène. Les bulles seules ne suffisent pas à identifier le gaz.']],
  PC_BIS07:[
  ['H₂ + Cl₂ → 2 HCl','Il y a 2 H et 2 Cl de chaque côté : l’équation est équilibrée.'],
- ['2 CO + O₂ → 2 CO₂','À gauche comme à droite : 2 carbones et 4 oxygènes.']]
+ ['2 CO + O₂ → 2 CO₂','À gauche comme à droite : 2 carbones et 4 oxygènes.']],
+ PC_BIS08:[
+ ['Le Gulf Stream','Courant chaud de surface : en se refroidissant, son eau froide et salée plonge.'],
+ ['Trop d’eau douce','L’eau moins salée plonge difficilement : la circulation ralentit, l’Europe peut se refroidir.']]
 };
 const HELP={
  PC_BIS01:[
@@ -85,7 +91,10 @@ const HELP={
  ['Pourquoi une flèche ?','La flèche sépare ce qui réagit à gauche de ce qui se forme à droite.','Fe + 2 H⁺ → Fe²⁺ + H₂ : on lit les réactifs à gauche et les produits à droite.']],
  PC_BIS07:[
  ['Je ne sais pas équilibrer','Compte les H et les O de chaque côté. Si ce n’est pas égal, change les nombres DEVANT les formules.','H₂ + O₂ → H₂O n’est pas équilibrée. 2 H₂ + O₂ → 2 H₂O l’est.'],
- ['Pourquoi ne peut-on pas changer H₂O ?','Le petit chiffre fait partie de la formule : si tu le modifies, tu changes la substance.','On peut écrire 2 H₂O, mais on ne remplace pas H₂O par H₂O₂.']]
+ ['Pourquoi ne peut-on pas changer H₂O ?','Le petit chiffre fait partie de la formule : si tu le modifies, tu changes la substance.','On peut écrire 2 H₂O, mais on ne remplace pas H₂O par H₂O₂.']],
+ PC_BIS08:[
+ ['Je confonds surface et profondeur','En surface, le vent pousse l’eau et la rotation de la Terre dévie le courant. En profondeur, l’eau froide et salée plonge.','Le Gulf Stream est un courant chaud de surface.'],
+ ['Pourquoi l’eau plonge-t-elle ?','L’eau froide et salée est plus dense : elle descend vers le fond.','Un excès d’eau douce, moins salée, peut ralentir ce plongement.']]
 };
 const FILES=['Chapitre 1 — Atomes, molécules et ions (PDF, 14 pages)','Chapitre 1 — Atomes, molécules et ions (PowerPoint)','Ce que je dois savoir pour le contrôle n° 1 (PDF)','Évaluation formative — contrôle n° 2 (PDF)','Tableau des molécules (PDF)'];
 let root=null,opts={},all=[],cards=[],activeId=null,returnToChapter=null;
@@ -216,6 +225,16 @@ const PC_DRAWINGS={
   +'<text x="482" y="48" text-anchor="middle" fill="#296143" font-size="19" font-weight="bold">APRÈS</text><text x="482" y="92" text-anchor="middle" fill="#296143" font-size="28" font-weight="bold">2 H₂O</text>'
   +'<text x="482" y="132" text-anchor="middle" fill="#296143" font-size="19">4 H et 2 O</text><text x="482" y="165" text-anchor="middle" fill="#296143" font-size="17">Produits</text>'
   +'<path d="M304 111H332" stroke="#476b81" stroke-width="4"/><path d="M321 101L333 111L321 121" fill="none" stroke="#476b81" stroke-width="4"/>'
+  +'</svg>',
+ PC_BIS08: '<svg viewBox="0 0 640 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schéma simplifié : le vent pousse un courant chaud de surface, dévié par la rotation de la Terre ; l’eau froide et salée plonge et repart en profondeur.">'
+  +'<rect x="10" y="55" width="620" height="165" rx="12" fill="#dceefb" stroke="#8fb6d9" stroke-width="2"/>'
+  +'<path d="M40 35H210M40 48H170" stroke="#5b7d9e" stroke-width="4" stroke-linecap="round"/><text x="225" y="47" font-size="18" fill="#244567" font-weight="bold">Vent</text>'
+  +'<path d="M50 95H470" stroke="#c2543a" stroke-width="6"/><path d="M455 83L475 95L455 107" fill="none" stroke="#c2543a" stroke-width="6"/>'
+  +'<text x="60" y="82" font-size="18" fill="#9c3d27" font-weight="bold">Courant chaud de surface (Gulf Stream)</text>'
+  +'<path d="M520 95V175" stroke="#2c5f8a" stroke-width="6"/><path d="M508 160L520 180L532 160" fill="none" stroke="#2c5f8a" stroke-width="6"/>'
+  +'<text x="520" y="82" text-anchor="middle" font-size="17" fill="#244567" font-weight="bold">Eau froide et salée : elle plonge</text>'
+  +'<path d="M470 200H80" stroke="#2c5f8a" stroke-width="6"/><path d="M95 188L75 200L95 212" fill="none" stroke="#2c5f8a" stroke-width="6"/>'
+  +'<text x="270" y="190" text-anchor="middle" font-size="18" fill="#244567" font-weight="bold">Retour en profondeur (thermohaline)</text>'
   +'</svg>'
 };
 function drawing(id){
@@ -367,7 +386,7 @@ function archives(){
  a.append(inside);return a;
 }
 
-const CHAPTERS=['Atomes et noyau','Ions et tests','Molécules et formules','Graphiques et mesures','Réactions chimiques','Acidité et pH','Révisions et évaluations','Archives ENT — séances sans thème identifié'];
+const CHAPTERS=['Atomes et noyau','Ions et tests','Molécules et formules','Graphiques et mesures','Réactions chimiques','Acidité et pH','Révisions et évaluations','Circulations océaniques','Archives ENT — séances sans thème identifié'];
 function chapterIndex(value){
  const t=String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  if(/evaluation|controle|revision/.test(t))return 6;
@@ -377,7 +396,8 @@ function chapterIndex(value){
  if(/molecule|formule/.test(t))return 2;
  if(/ion|precipite/.test(t))return 1;
  if(/atome|noyau|electron|proton/.test(t))return 0;
- return 7;
+ if(/courant|thermohaline|ocean|gulf/.test(t))return 7;
+ return 8;
 }
 function directory(lessons,batch=[]){
  const map=new Map(lessons.filter(l=>l.subject==='Physique-chimie'&&!l.timEntBatch).map(l=>[l.id,l]));

@@ -4,7 +4,7 @@
    Même disposition et classes que l’Espagnol, une question à la fois. */
 (function(){
 'use strict';
-const RE=/^PCQ_L0[1-7]_0[1-3]$/;
+const RE=/^PCQ_L0[1-8]_0[1-3]$/;
 const E=(tag,cls,txt)=>{
  const a=document.createElement(tag);if(cls)a.className=cls;
  if(txt!==undefined)a.textContent=String(txt);return a;
@@ -121,13 +121,14 @@ function showCorrection(slot,report){
   slot.append(box);
  });
  slot.append(E('p','',parentPractice?'Vous pouvez recommencer cet essai sans toucher aux résultats de Tim.':'L’exercice n’est plus rejouable. Revois la méthode avant la prochaine activité.'));
- const lessonId=/^PC_BIS0[1-7]$/.test(String(report.lessonId||''))?report.lessonId:
-  /^PCQ_L0[1-7]_0[1-3]$/.test(String(report.id||''))?'PC_BIS'+String(report.id).slice(5,7):null;
+ const lessonId=/^PC_BIS0[1-8]$/.test(String(report.lessonId||''))?report.lessonId:
+  /^PCQ_L0[1-8]_0[1-3]$/.test(String(report.id||''))?'PC_BIS'+String(report.id).slice(5,7):null;
  const reviewTitles={
   PC_BIS01:'Comprendre les lettres Z, A et N',PC_BIS02:'Les ions positifs et négatifs',
   PC_BIS03:'Lire les petits chiffres des formules',PC_BIS04:'Les axes et les échelles',
   PC_BIS05:'La méthode des tests d’identification',PC_BIS06:'Les réactifs et les produits',
-  PC_BIS07:'Compter les atomes de chaque côté de la flèche'
+  PC_BIS07:'Compter les atomes de chaque côté de la flèche',
+  PC_BIS08:'Vent en surface, eau froide et salée en profondeur'
  };
  if(lessonId){
   if(count)slot.append(E('p','','Partie conseillée à revoir : '+(reviewTitles[lessonId]||'la règle et les exemples')+'.'));
@@ -270,7 +271,7 @@ async function renderProgress(where){
  try{
   const r=await bridge().physicsTrainingProgress();
   const rows=r?.attempts||[];
-  where.replaceChildren(E('p','',rows.length+' / 21 exercices BIS validés. Une seule tentative par exercice.'));
+  where.replaceChildren(E('p','',rows.length+' / 24 exercices BIS validés. Une seule tentative par exercice.'));
   if(!rows.length){where.append(E('p','','Aucune note de physique-chimie enregistrée pour le moment.'));return;}
   for(const item of rows){
    const block=E('details','pc-progress-item');block.style.cssText=st.group;

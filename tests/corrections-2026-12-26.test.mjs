@@ -28,7 +28,7 @@ test('compteurs : une seule source, entraînements ENT importés inclus', () => 
     window: {
       TIM_EXERCISE: { challenge: () => false },
       TIM_FR_PACK: { bis: Array.from({ length: 13 }) },
-      TIM_SPANISH_SIMPLIFIED: { lessons: Array.from({ length: 14 }) },
+      TIM_SPANISH_SIMPLIFIED: { lessons: Array.from({ length: 15 }) },
     },
     visibleEntExercise: () => true,
     attemptFor: () => null,
@@ -37,9 +37,9 @@ test('compteurs : une seule source, entraînements ENT importés inclus', () => 
   vm.createContext(ctx);
   vm.runInContext(code + ';this.catalogExerciseCount=catalogExerciseCount;this.spanishLessonTrainingCount=spanishLessonTrainingCount;', ctx);
   assert.equal(ctx.catalogExerciseCount('Français'), 26 + 17);
-  assert.equal(ctx.catalogExerciseCount('Physique-chimie'), 23 + 3);
+  assert.equal(ctx.catalogExerciseCount('Physique-chimie'), 26 + 3);
   assert.equal(ctx.catalogExerciseCount('Espagnol'), 20);
-  assert.equal(ctx.spanishLessonTrainingCount(), 45);
+  assert.equal(ctx.spanishLessonTrainingCount(), 48);
   assert.equal(ctx.catalogExerciseCount('Mathématiques'), 2 + 27);
   // Les deux écrans utilisent le même compteur.
   assert.ok(app.includes('const count=catalogExerciseCount(name)'));
@@ -153,4 +153,48 @@ test('défis : dimanche 40 questions, devoirs passés accessibles',()=>{
  assert.match(next,/Défis passés/);
  assert.match(next,/PASSÉ · toujours accessible/);
  assert.match(next,/daysUntil\(x\.due,today\)<0/);
+});
+
+test('mise à jour ENT décembre : courants marins, thermohaline, cámara oculta', async () => {
+  const pack = fs.readFileSync(new URL('../physique-chimie-pack.js', import.meta.url), 'utf8');
+  const data = JSON.parse(pack.slice(pack.indexOf('=') + 1).replace(/;\s*$/, ''));
+  const byId = Object.fromEntries(data.lessons.map(l => [l.id, l]));
+  for (const id of ['PCENT20261215', 'PCENT20261217']) {
+    assert.ok(byId[id], id + ' présent');
+    assert.equal(byId[id].source, 'Cahier de textes ENT (relevé du 26/12/2026)');
+  }
+  assert.match(byId.PCENT20261215.summary, /Gulf Stream/);
+  assert.match(byId.PCENT20261217.summary, /vent/);
+  assert.equal(byId.PC_BIS08.kind, 'bis');
+  assert.match(byId.PC_BIS08.teaching.rule, /thermohaline/);
+  assert.match(byId.PC_BIS08.teaching.remember, /izquierda|Gulf Stream/);
+  const { physicsTask, physicsPublicTask, gradePhysicsTask, PHYSICS_BANK_VERSION } =
+    await import('../worker/physics-training.mjs');
+  for (const series of [1, 2, 3]) {
+    const id = 'PCQ_L08_0' + series;
+    const task = physicsTask(id);
+    assert.equal(task.questions.length, 10, id);
+    assert.equal(task.lessonId, 'PC_BIS08');
+    const pub = JSON.stringify(physicsPublicTask(id));
+    assert.ok(!pub.includes('"expected"') && !pub.includes('"right"'), 'invité sans corrigé ' + id);
+    const answers = task.questions.map(q => q.kind === 'qcm' ? q.right : q.expected);
+    assert.equal(gradePhysicsTask(id, answers, PHYSICS_BANK_VERSION).score, 10, id);
+  }
+  const es = fs.readFileSync(new URL('../espagnol-simplifie.js', import.meta.url), 'utf8');
+  assert.match(es, /La cámara oculta : izquierda, derecha/);
+  assert.match(es, /9, 10, 16 et 17 décembre 2026/);
+  const bis = fs.readFileSync(new URL('../espagnol-bis-ent-data.js', import.meta.url), 'utf8');
+  assert.match(bis, /a la izquierda/);
+  assert.match(bis, /todo recto/);
+  const { spanishEntTask, spanishEntPublicTask, gradeSpanishEntTask } =
+    await import('../worker/spanish-ent-training.mjs');
+  for (const series of [1, 2, 3]) {
+    const id = 'ESE_L15_0' + series;
+    const task = spanishEntTask(id);
+    assert.equal(task.questions.length, 10, id);
+    const pub = JSON.stringify(spanishEntPublicTask(id));
+    assert.ok(!pub.includes('"right"'), 'invité sans corrigé ' + id);
+    const answers = task.questions.map(q => q.right);
+    assert.equal(gradeSpanishEntTask(id, answers, Array(10).fill(false)).score, 10, id);
+  }
 });

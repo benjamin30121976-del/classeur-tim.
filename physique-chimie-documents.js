@@ -21,7 +21,8 @@ const ASSOCIATION={
  PC_BIS04:[],
  PC_BIS05:[],
  PC_BIS06:[],
- PC_BIS07:[]
+ PC_BIS07:[],
+ PC_BIS08:[]
 };
 const E=(tag,cls,text)=>{
  const x=document.createElement(tag);if(cls)x.className=cls;

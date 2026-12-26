@@ -14,7 +14,7 @@ function subjectOf(id,ex){
  if(/^ESE_L|^SP[QW]_L/.test(id))return 'Espagnol';
  if(/^MT\d\d$/.test(id))return 'Mathématiques';
  if(/^ME_ENT_(PROGRAMMES|THALES3)$/.test(id))return 'Mathématiques';
- if(/^PCQ_L0[1-7]_0[1-3]$/.test(id))return 'Physique-chimie';
+ if(/^PCQ_L0[1-8]_0[1-3]$/.test(id))return 'Physique-chimie';
  if(/^ENQ_L0[1-7]_0[1-3]$/.test(id))return 'Anglais';
   if(/^SVQ_L0[1-7]_0[1-2]$/.test(id))return 'SVT';
   if(/^HGQ_L0[1-8]_0[1-2]$/.test(id))return 'Histoire-géographie';
@@ -37,7 +37,7 @@ function lessonOf(id,record,ex){
   const ref=record?.lessonId||'MBIS'+id.slice(2);
   return window.__TIM_DATA?.lessons?.find(x=>x.id===ref)?.title||'Sous-leçon '+id.slice(2);
  }
- if(/^PCQ_L0[1-7]_0[1-3]$/.test(id)){
+ if(/^PCQ_L0[1-8]_0[1-3]$/.test(id)){
   const ref=record?.lessonId||('PC_BIS'+id.slice(5,7));
   return window.__TIM_DATA?.lessons?.find(x=>x.id===ref)?.title||'Leçon '+id.slice(5,7);
  }

@@ -27,10 +27,10 @@ function sampleDb(){
   }
  };
 }
-test('210 questions : 7 leçons, chacune avec 3 exercices de 10 questions',()=>{
+test('240 questions : 8 leçons, chacune avec 3 exercices de 10 questions',()=>{
  const ids=PHYSICS_BANK_TEST.allIds();
- assert.equal(ids.length,21);
- assert.equal(new Set(ids).size,21);
+ assert.equal(ids.length,24);
+ assert.equal(new Set(ids).size,24);
  for(const id of ids){
   assert.equal(physicsTrainingId(id),true);
   const q=physicsTask(id),pub=physicsPublicTask(id);
@@ -56,11 +56,12 @@ test('210 questions : 7 leçons, chacune avec 3 exercices de 10 questions',()=>{
    }
   }
  }
- assert.equal(physicsTrainingId('PCQ_L08_01'),false);
+ assert.equal(physicsTrainingId('PCQ_L08_01'),true);
+  assert.equal(physicsTrainingId('PCQ_L09_01'),false);
  assert.equal(physicsTrainingId('PCQ_L01_04'),false);
  assert.equal(physicsPublicTask('PCQ_L99_01'),null);
 });
-test('Les 21 notes sont correctes de 0/10 à 10/10 et les explications sont présentes',()=>{
+test('Les 24 notes sont correctes de 0/10 à 10/10 et les explications sont présentes',()=>{
  for(const id of PHYSICS_BANK_TEST.allIds()){
   const task=physicsTask(id);
   const correct=task.questions.map(q=>q.kind==='qcm'?q.right:q.expected);
