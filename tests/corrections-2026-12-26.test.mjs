@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const app = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+const geometry = fs.readFileSync(new URL('../maths-geometry-general.js', import.meta.url), 'utf8');
+const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const mathsCss = fs.readFileSync(new URL('../maths-parcours.css', import.meta.url), 'utf8');
+
+function extract(startMarker, endMarker) {
+  const start = app.indexOf(startMarker);
+  const end = app.indexOf(endMarker, start);
+  assert.ok(start >= 0 && end > start, `segment introuvable : ${startMarker}`);
+  return app.slice(start, end);
+}
+
+test('compteurs : une seule source, entraînements ENT importés inclus', () => {
+  const code = extract('function catalogBases()', 'function quizLabel');
+  const exercises = [
+    ...Array.from({ length: 17 }, (_, i) => ({ id: 'FR_BATCH_' + i, subject: 'Français', kind: 'training', timEntBatch: true })),
+    ...Array.from({ length: 3 }, (_, i) => ({ id: 'PC_BATCH_' + i, subject: 'Physique-chimie', kind: 'training', timEntBatch: true })),
+    ...Array.from({ length: 20 }, (_, i) => ({ id: 'ES_' + i, subject: 'Espagnol', kind: 'training' })),
+    ...Array.from({ length: 27 }, (_, i) => ({ id: 'MA_' + i, subject: 'Mathématiques', kind: 'training' })),
+  ];
+  const ctx = {
+    DATA: { exercises },
+    window: {
+      TIM_EXERCISE: { challenge: () => false },
+      TIM_FR_PACK: { bis: Array.from({ length: 13 }) },
+      TIM_SPANISH_SIMPLIFIED: { lessons: Array.from({ length: 14 }) },
+    },
+    visibleEntExercise: () => true,
+    attemptFor: () => null,
+    englishSeriesFor: () => ['a'],
+  };
+  vm.createContext(ctx);
+  vm.runInContext(code + ';this.catalogExerciseCount=catalogExerciseCount;this.spanishLessonTrainingCount=spanishLessonTrainingCount;', ctx);
+  assert.equal(ctx.catalogExerciseCount('Français'), 26 + 17);
+  assert.equal(ctx.catalogExerciseCount('Physique-chimie'), 23 + 3);
+  assert.equal(ctx.catalogExerciseCount('Espagnol'), 20);
+  assert.equal(ctx.spanishLessonTrainingCount(), 45);
+  assert.equal(ctx.catalogExerciseCount('Mathématiques'), 2 + 27);
+  // Les deux écrans utilisent le même compteur.
+  assert.ok(app.includes('const count=catalogExerciseCount(name)'));
+  assert.ok(app.includes(',ex=catalogExerciseCount(name)'));
+});
+
+test('bonus espagnol : la tuile affiche les exercices qu’elle compte', () => {
+  assert.ok(!app.includes('bonusMissionPanel(false,exerciseSubject)'));
+  assert.ok(app.includes("const bonusList=bySubject.filter(e=>window.TIM_EXERCISE.mode(e)==='bonus')"));
+  assert.ok(app.includes("available.length+' exercice'"));
+});
+
+test('carnet des erreurs : aucun JSON brut, libellés lisibles, lien par erreur', () => {
+  const code = extract('function parseStoredAnswer', 'function renderDifficulties()');
+  const ctx = {
+    exerciseBy: () => null,
+    lessonBy: () => null,
+    subjectOf: () => 'Espagnol',
+    button: (label, handler) => ({ label, handler }),
+    window: { TIM_PEDAGOGY_NAVIGATE: () => {} },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(code + ';this.storedAnswerText=storedAnswerText;this.difficultyGroupLabel=difficultyGroupLabel;this.difficultyAnswerLines=difficultyAnswerLines;', ctx);
+  assert.equal(ctx.storedAnswerText('{"type":"fill","answer":"parallèles"}'), 'parallèles');
+  assert.equal(ctx.storedAnswerText('{"c":"22","why":"protons et neutrons"}'), '22');
+  assert.ok(!ctx.storedAnswerText('{"m":"Thalès","c":"parallèles","s":"2/5=4/10"}').includes('{'));
+  assert.equal(ctx.difficultyGroupLabel('Physique-chimie : short', []), 'Physique-chimie · Réponse courte');
+  assert.equal(ctx.difficultyGroupLabel('Mathématiques : reason', []), 'Mathématiques · Raisonnement');
+  const lines = ctx.difficultyAnswerLines(
+    { fieldResults: [{ label: 'Cadre 1', response: '2', expected: '3' }] }, { id: 'X' }, 0);
+  assert.deepEqual([...lines], ['Cadre 1 — réponse donnée : 2 · attendue : 3']);
+  assert.ok(app.includes('const review=difficultyLessonButton(t,x,i);'));
+});
+
+class FakeElement {
+  constructor(tag) {
+    this.tag = tag; this.children = []; this.attrs = {}; this.dataset = {};
+    this.style = {}; this.className = ''; this._text = '';
+  }
+  append(...nodes) { this.children.push(...nodes); }
+  setAttribute(k, v) { this.attrs[k] = v; }
+  set textContent(v) { this._text = String(v); }
+  get textContent() { return this._text + this.children.map(c => c.textContent || '').join(' '); }
+}
+
+function loadGeometry() {
+  const ctx = {
+    window: {},
+    document: {
+      createElement: tag => new FakeElement(tag),
+      createElementNS: (ns, tag) => new FakeElement(tag),
+    },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(geometry, ctx);
+  return ctx.window.TIM_GEOMETRY_DIAGRAMS;
+}
+
+test('Thalès : ordre M, A, B dessiné en papillon, légende neutre si non donné', () => {
+  const diagrams = loadGeometry();
+  const fig = diagrams.renderPrompt(
+    'Thalès : M, A, B et N, A, C sont alignés dans cet ordre. AM/AB = 2/5 et AN/AC = 3/5. Aucun parallélisme n’est indiqué : (MN) est-elle parallèle à (BC) ?');
+  assert.ok(fig, 'un schéma doit être produit');
+  assert.match(fig.children[0].attrs['aria-label'], /croisée/);
+  assert.match(fig.children[1].textContent, /doit être justifié par le calcul/);
+  assert.doesNotMatch(fig.children[1].textContent, /Le parallélisme est donné/);
+});
+
+test('Thalès : parallélisme affirmé toujours reconnu comme donné', () => {
+  const diagrams = loadGeometry();
+  const fig = diagrams.renderPrompt(
+    'Thalès : A, M, B et A, N, C sont alignés dans cet ordre. (MN) est parallèle à (BC). AM = 2, AB = 6, AN = 3, AC = 9. Calculer MN.');
+  assert.ok(fig);
+  assert.match(fig.children[0].attrs['aria-label'], /emboîtée/);
+  assert.match(fig.children[1].textContent, /Le parallélisme est donné/);
+});
+
+test('affichage : contraste, félicitation par matière, étiquette du dimanche', () => {
+  assert.ok(index.includes('.ent-free-daily-panel h2{color:#ffe0a2!important'));
+  assert.ok(mathsCss.includes('overflow-wrap:anywhere'));
+  assert.ok(mathsCss.includes('.math-path .spx-quick-link{background:#dcebfb!important'));
+  assert.ok(app.includes("subject==='Espagnol'?'¡Perfecto !':'Parfait !'"));
+  assert.ok(app.includes('🎯 40/40 · note 20/20 : +20 XP'));
+  assert.ok(app.includes('FRQ_L(?:0[1-9]|1[0-3])'));
+});
