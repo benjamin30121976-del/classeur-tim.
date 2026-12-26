@@ -175,5 +175,78 @@ function renderTeaser(root,data,open){
  b.append(E('span','future-home-icon','▣'),textBox,E('span','future-home-arrow','→'));
  b.addEventListener('click',open);root.append(b);
 }
-window.TIM_NEXT_MISSIONS={collect,render,renderTeaser,parisToday,daysUntil};
+
+/* Carte « Tes devoirs pour demain » (Benjamin, 26/12/2026).
+ * Même source que les défis à venir. Les exercices ouverts sont les bonus
+ * devoirs comparables déjà rattachés à la consigne ENT, jamais l'exercice
+ * du professeur lui-même. Correction immédiate et lien leçon : moteur
+ * d'exercice existant, barème XP inchangé. */
+const SCHOOL_HOLIDAYS=[['2026-12-19','2027-01-03']]; // Noël zone C, même règle que défis/XP
+const isSchoolHoliday=d=>SCHOOL_HOLIDAYS.some(([a,b])=>d>=a&&d<=b);
+function addDays(date,n){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+function tomorrowPlan(data,now=new Date()){
+ const today=parisToday(now),assignments=packAssignments(data),allBonuses=bonuses(data);
+ const holiday=isSchoolHoliday(today);
+ let target=addDays(today,1);
+ if(holiday){
+  const next=assignments.find(x=>x.due>today);
+  if(next)target=next.due;
+ }
+ const tasks=assignments.filter(x=>x.due===target)
+  .map(task=>({...task,exercises:allBonuses.filter(ex=>linked(ex,task))}));
+ const used=new Set(tasks.flatMap(t=>t.exercises.map(ex=>String(ex.id))));
+ const extra=allBonuses.filter(ex=>String(ex.homeworkDue)===target&&!used.has(String(ex.id)));
+ return {today,target,holiday,tasks,extra,
+  title:holiday?'Tes devoirs des vacances — rentrée '+formatDate(target):'Tes devoirs pour demain',
+  exerciseCount:tasks.reduce((n,t)=>n+t.exercises.length,0)+extra.length};
+}
+function renderTomorrow(root,opts={}){
+ if(!root)return;
+ const data=opts.data||window.__TIM_DATA||{},plan=tomorrowPlan(data,opts.now||new Date());
+ const done=new Set((opts.attempts||[]).map(a=>String(a.id)));
+ const section=E('section','tomorrow-homework');
+ section.setAttribute('aria-label',plan.title);
+ const head=E('div','tomorrow-head');
+ head.append(E('span','future-home-kicker',plan.holiday?'VACANCES · À PRÉPARER':'À FAIRE CE SOIR'),
+  E('h2','tomorrow-title',cap(plan.title)),
+  E('p','tomorrow-intro','Exercices comparables à ceux du professeur, sur la même leçon — pas les mêmes. Correction immédiate après validation, avec l’explication et le retour à la leçon.'));
+ section.append(head);
+ const exerciseButton=ex=>{
+  const completed=done.has(String(ex.id));
+  const label=(window.__TIM_GUEST?'Consulter l’exercice':completed?'Voir la correction':'Faire l’exercice')+' · '+text(ex.title||'Révision comparable');
+  return makeButton(label,()=>opts.openBonus?.(ex.id),completed?'secondary':'primary');
+ };
+ if(!plan.tasks.length&&!plan.extra.length){
+  section.append(E('p','tomorrow-empty',plan.holiday?'Aucun devoir de rentrée annoncé dans les données ENT importées.':'Aucun devoir annoncé pour demain dans les données ENT importées.'));
+ }
+ const list=E('div','tomorrow-list');
+ for(const task of plan.tasks){
+  const row=E('article','tomorrow-task future-'+subjectClass(task.subject));
+  const top=E('div','future-card-head');
+  top.append(E('span','future-subject',task.subject),pill(cap(formatDate(task.due)),'urgent'));
+  row.append(top,E('h3','tomorrow-task-title',task.title));
+  if(task.description)row.append(E('p','future-description',task.description));
+  row.append(E('p','future-source','Consigne issue de l’ENT · exercice du classeur comparable, correction immédiate · jusqu’à +2 XP'));
+  const actions=E('div','future-actions');
+  for(const ex of task.exercises)actions.append(exerciseButton(ex));
+  if(!task.exercises.length){
+   row.append(E('p','future-no-bonus','Exercice comparable à préparer pour ce devoir.'));
+   if(opts.openSubject)actions.append(makeButton('Voir la matière',()=>opts.openSubject(task.subject),'secondary'));
+  }
+  if(actions.children.length)row.append(actions);
+  list.append(row);
+ }
+ for(const ex of plan.extra){
+  const row=E('article','tomorrow-task future-'+subjectClass(ex.subject||''));
+  row.append(E('span','future-subject',text(ex.subject||'Révision')),E('h3','tomorrow-task-title',text(ex.title||'Exercice comparable')));
+  row.append(E('p','future-source','Exercice comparable du classeur · correction immédiate · jusqu’à +2 XP'));
+  const actions=E('div','future-actions');actions.append(exerciseButton(ex));row.append(actions);list.append(row);
+ }
+ if(list.children.length)section.append(list);
+ if(opts.openAll)section.append(makeButton('Voir tous les devoirs et contrôles',opts.openAll,'secondary tomorrow-all'));
+ root.append(section);
+ return plan;
+}
+window.TIM_NEXT_MISSIONS={collect,render,renderTeaser,renderTomorrow,tomorrowPlan,isSchoolHoliday,parisToday,daysUntil};
+
 })();

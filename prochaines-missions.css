@@ -64,3 +64,14 @@
  .future-card{padding:15px}.future-action{font-size:12px}
  .future-home-copy strong{font-size:18px}
 }
+
+/* Carte devoirs pour demain / rentrée, en haut de l'accueil */
+.tomorrow-homework{border:2px solid #d9fb79;border-radius:22px;padding:17px;background:linear-gradient(155deg,#1d3350,#16243c);box-shadow:0 12px 32px #02081955}
+.tomorrow-head .future-home-kicker{color:#d9fb79}
+.tomorrow-title{font-size:clamp(22px,5vw,32px);line-height:1.15;color:#fff;margin:5px 0 7px}
+.tomorrow-intro{color:#dbe7f5;font-size:13px;line-height:1.5;margin:0 0 13px}
+.tomorrow-list{display:grid;gap:11px}
+.tomorrow-task{--future-accent:#99a9fb;border:1px solid #4c5c7d;border-top:4px solid var(--future-accent);border-radius:17px;background:#22334f;padding:14px;min-width:0}
+.tomorrow-task-title{font-size:18px;line-height:1.25;color:#fff;margin:0 0 7px;overflow-wrap:anywhere}
+.tomorrow-empty{color:#dbe7f5;font-size:14px;margin:0}
+.tomorrow-all{margin-top:13px;width:100%}
