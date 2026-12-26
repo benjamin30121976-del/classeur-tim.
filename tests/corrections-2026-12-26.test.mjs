@@ -198,3 +198,49 @@ test('mise à jour ENT décembre : courants marins, thermohaline, cámara oculta
     assert.equal(gradeSpanishEntTask(id, answers, Array(10).fill(false)).score, 10, id);
   }
 });
+
+test('défis : nouvelles leçons de décembre dans quotidien, samedi et dimanche', async () => {
+  const { mixedMission, gradeMixedMission, publicMixedMission } =
+    await import('../worker/mixed-challenges.mjs');
+  const right = q => q.type === 'mc' ? String(q.right)
+    : q.type === 'reason' ? JSON.stringify({ m: String(q.right), c: q.why, s: 'Le résultat est ' + q.answer + ' ' + q.unit + '.' })
+    : q.right;
+  const themes = x => ({
+    es: x.questions.some(q => q.lessonId === 'L15'),
+    pc: x.questions.some(q => q.lessonId === 'PC_BIS08'),
+  });
+  // Avant le 28/12/2026 : questionnaires déjà attribués inchangés.
+  assert.deepEqual(themes(mixedMission('DAY_20261225_01')), { es: false, pc: false });
+  assert.deepEqual(themes(mixedMission('WEEK_2026W52')), { es: false, pc: false });
+  assert.deepEqual(themes(mixedMission('SUNDAY40_20261220')), { es: false, pc: false });
+  // Défi du jour : les deux nouvelles leçons, totaux et formats inchangés.
+  for (const id of ['DAY_20261228_01', 'DAY_20261228_02', 'DAY_20261228_03',
+                    'DAY_20270104_01', 'DAY_20270105_02', 'DAY_20270108_03']) {
+    const x = mixedMission(id);
+    assert.equal(x.questions.length, 10, id);
+    assert.deepEqual(themes(x), { es: true, pc: true }, id);
+    assert.equal(gradeMixedMission(x, x.questions.map(right)).score, 10, id);
+  }
+  // Défi du samedi : 20 questions, les deux leçons de la semaine présentes.
+  for (const id of ['WEEK_2026W53', 'WEEK_2027W01']) {
+    const x = mixedMission(id);
+    assert.equal(x.questions.length, 20, id);
+    assert.deepEqual(themes(x), { es: true, pc: true }, id);
+    assert.ok(gradeMixedMission(x, x.questions.map(right)).score >= 19.75, id);
+  }
+  // Défi du dimanche : 40 questions, 5 par matière, 10/20/10, deux thèmes.
+  for (const id of ['SUNDAY40_20261227', 'SUNDAY40_20270103', 'SUNDAY40_20270704']) {
+    const x = mixedMission(id);
+    assert.equal(x.questions.length, 40, id);
+    assert.deepEqual(themes(x), { es: true, pc: true }, id);
+    for (const subject of new Set(x.questions.map(q => q.subject)))
+      assert.equal(x.questions.filter(q => q.subject === subject).length, 5, id + ' ' + subject);
+    assert.deepEqual(['facile', 'moyenne', 'difficile'].map(d =>
+      x.questions.filter(q => q.difficulty === d).length), [10, 20, 10], id);
+    assert.equal(new Set(x.questions.map(q => q.q)).size, 40, id);
+    assert.equal(gradeMixedMission(x, x.questions.map(right)).score, 40, id);
+    const pub = publicMixedMission(x);
+    assert.ok(pub.questions.every(q => ['right', 'why', 'also', 'answer', 'parts']
+      .every(k => !Object.hasOwn(q, k))), 'invité sans corrigé ' + id);
+  }
+});
