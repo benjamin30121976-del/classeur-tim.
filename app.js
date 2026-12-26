@@ -1566,6 +1566,7 @@ function difficultyAnswerLines(x,t,i){
   let given=x.response;
   const question=exerciseBy(t.id)?.questions?.[i];
   if(question&&Array.isArray(question.options)&&/^\d+$/.test(String(given??''))&&question.options[Number(given)]!==undefined)given=question.options[Number(given)];
+  else if(/^\d+$/.test(String(given??''))&&x.expected!==undefined&&!/^\d+$/.test(String(x.expected)))given='Choix n°'+(Number(given)+1)+' (libellé non conservé dans la copie)';
   lines.push('Réponse donnée : '+storedAnswerText(given));
  }
  if(x.expected!==undefined&&x.expected!=='')lines.push('Réponse attendue : '+storedAnswerText(x.expected));
