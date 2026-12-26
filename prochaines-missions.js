@@ -209,7 +209,7 @@ function renderTomorrow(root,opts={}){
  const head=E('div','tomorrow-head');
  head.append(E('span','future-home-kicker',plan.holiday?'VACANCES · À PRÉPARER':'À FAIRE CE SOIR'),
   E('h2','tomorrow-title',cap(plan.title)),
-  E('p','tomorrow-intro','Exercices comparables à ceux du professeur, sur la même leçon — pas les mêmes. Correction immédiate après validation, avec l’explication et le retour à la leçon.'));
+  E('p','tomorrow-intro','Exercices comparables, pas les mêmes. Correction immédiate après validation.'));
  section.append(head);
  const exerciseButton=(ex,taskTitle)=>{
   const completed=done.has(String(ex.id));
@@ -229,8 +229,13 @@ function renderTomorrow(root,opts={}){
   const top=E('div','future-card-head');
   top.append(E('span','future-subject',task.subject),pill(cap(formatDate(task.due)),'urgent'));
   row.append(top,E('h3','tomorrow-task-title',task.title));
-  if(task.description)row.append(E('p','future-description',task.description));
-  row.append(E('p','future-source','Consigne issue de l’ENT · exercice du classeur comparable, correction immédiate · jusqu’à +2 XP'));
+  // Présentation courte sur la carte : le détail complet reste dans À venir.
+  if(task.description){
+   let short=text(task.description).replace(/\s+/g,' ').trim();
+   if(short.length>140)short=short.slice(0,139).trimEnd()+'…';
+   row.append(E('p','future-description',short));
+  }
+  row.append(E('p','future-source','Consigne ENT · jusqu’à +2 XP'));
   const actions=E('div','future-actions');
   for(const ex of task.exercises)actions.append(exerciseButton(ex,task.title));
   if(!task.exercises.length){

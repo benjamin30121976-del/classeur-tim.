@@ -80,7 +80,7 @@
 .tomorrow-homework .tomorrow-task .future-subject{font-size:22px}
 .tomorrow-homework .tomorrow-task .future-pill{font-size:19px;padding:12px 17px}
 .tomorrow-homework .tomorrow-task-title{font-size:32px;line-height:1.3;color:#fff;margin:0 0 15px;overflow-wrap:anywhere}
-.tomorrow-homework .tomorrow-task .future-description{font-size:23px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.tomorrow-homework .tomorrow-task .future-description{font-size:23px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tomorrow-homework .tomorrow-task .future-source,.tomorrow-homework .tomorrow-task .future-no-bonus{font-size:20px;line-height:1.55;margin:0 0 16px}
 .tomorrow-homework .tomorrow-task .future-actions{display:grid;grid-template-columns:1fr;gap:16px}
 .tomorrow-homework .tomorrow-task .future-action,.tomorrow-homework .tomorrow-all{min-height:84px;padding:20px;font-size:23px;font-weight:900;line-height:1.35;border-radius:18px;width:100%}
