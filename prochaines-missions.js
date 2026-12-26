@@ -21,6 +21,20 @@ function formatDate(value){
  return new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,d)));
 }
 const cap=x=>x.charAt(0).toLocaleUpperCase('fr')+x.slice(1);
+/* Une consigne qui n'ajoute rien à l'intitulé (remplissage technique du type
+ * « Aucun texte de consigne publié en plus de l'intitulé : … » ou simple
+ * répétition du titre) ne doit pas être affichée à Tim. */
+const normWords=s=>text(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function meaningfulDescription(title,description){
+ const desc=text(description);
+ if(!desc)return '';
+ if(/^(aucun texte|aucune consigne|pas de consigne|consigne non|sans consigne)/i.test(desc))return '';
+ const d=normWords(desc),t=normWords(title);
+ if(!d||d===t)return '';
+ if(t&&d.includes(t)&&d.replace(t,'').trim().split(' ').filter(Boolean).length<=4)return '';
+ if(t&&t.includes(d))return '';
+ return desc;
+}
 function packAssignments(data){
  const sources=[
   ['Anglais',window.TIM_ANGLAIS_PACK?.homework],
@@ -85,7 +99,8 @@ function card(task,opts,done,today,unlinked=false){
  const title=E('h3','future-task-title',task.title);node.append(title);
  node.append(E('p','future-task-date',cap(formatDate(task.due))));
  node.append(pill(unlinked?'Entraînement créé dans le classeur':task.isExam?'Évaluation annoncée dans l’ENT':'Devoir indiqué dans l’ENT','type'));
- if(task.description)node.append(E('p','future-description',task.description));
+ const meaningful=meaningfulDescription(task.title,task.description);
+ if(meaningful)node.append(E('p','future-description',meaningful));
  if(!unlinked){
   node.append(E('p','future-source','Consigne issue de l’ENT · Travail officiel'));
  }
@@ -214,10 +229,9 @@ function renderTomorrow(root,opts={}){
  const exerciseButton=(ex,taskTitle)=>{
   const completed=done.has(String(ex.id));
   const action=window.__TIM_GUEST?'Consulter l’exercice':completed?'Voir la correction':'Faire l’exercice';
-  // Libellé court : le titre du devoir est déjà juste au-dessus du bouton.
-  let short=text(ex.title||'').replace(/^Bonus devoir\s*[—-]\s*/i,'').trim();
-  if(short.length>44)short=short.slice(0,43).trimEnd()+'…';
-  const label=short&&short!==text(taskTitle||'')?action+' · '+short:action;
+  // Libellé court : le titre du devoir est déjà juste au-dessus du bouton,
+  // le répéter (même tronqué) n'apporte rien.
+  const label=action;
   return makeButton(label,()=>opts.openBonus?.(ex.id),completed?'secondary':'primary');
  };
  if(!plan.tasks.length&&!plan.extra.length){
@@ -230,8 +244,10 @@ function renderTomorrow(root,opts={}){
   top.append(E('span','future-subject',task.subject),pill(cap(formatDate(task.due)),'urgent'));
   row.append(top,E('h3','tomorrow-task-title',task.title));
   // Présentation courte sur la carte : le détail complet reste dans À venir.
-  if(task.description){
-   let short=text(task.description).replace(/\s+/g,' ').trim();
+  // Rien du tout si la consigne n'ajoute rien à l'intitulé.
+  const meaningful=meaningfulDescription(task.title,task.description);
+  if(meaningful){
+   let short=meaningful.replace(/\s+/g,' ').trim();
    if(short.length>140)short=short.slice(0,139).trimEnd()+'…';
    row.append(E('p','future-description',short));
   }
@@ -256,6 +272,6 @@ function renderTomorrow(root,opts={}){
  root.append(section);
  return plan;
 }
-window.TIM_NEXT_MISSIONS={collect,render,renderTeaser,renderTomorrow,tomorrowPlan,isSchoolHoliday,parisToday,daysUntil};
+window.TIM_NEXT_MISSIONS={collect,render,renderTeaser,renderTomorrow,tomorrowPlan,isSchoolHoliday,parisToday,daysUntil,meaningfulDescription};
 
 })();

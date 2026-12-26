@@ -346,4 +346,13 @@ test('carte devoirs pour demain : rentrée en vacances, demain en période scola
   assert.match(app, /Réponse attendue : /);
   assert.match(app, /Explication : '\+explanation/);
   assert.match(app, /Revoir la leçon : '\+lesson\.title/);
+  // Remplissage technique retiré : consigne sans info = pas de paragraphe.
+  const md = ctx.window.TIM_NEXT_MISSIONS.meaningfulDescription;
+  assert.equal(md('Correction « Parler du passé » pour les absents',
+    'Aucun texte de consigne publié en plus de l’intitulé : Correction de la leçon'), '');
+  assert.equal(md('Lire le roman', 'Lire le roman'), '');
+  assert.equal(md('Lire le roman', 'Lire les chapitres 3 et 4, puis répondre aux questions p. 42'),
+    'Lire les chapitres 3 et 4, puis répondre aux questions p. 42');
+  // Bouton court : pas de répétition du titre au-dessus.
+  assert.match(src, /const label=action;/);
 });
