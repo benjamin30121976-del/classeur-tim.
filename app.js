@@ -1642,7 +1642,7 @@ function bestDifficultyLesson(t,x,subject,storedLesson){
  if(!subject)return null;
  const tokens=difficultyTokens([t.title,x.question||x.prompt,x.skill,x.expected].filter(Boolean).join(' '));
  for(const w of difficultyTokens(subject))tokens.delete(w);
- if(tokens.has('perimetre')||tokens.has('bord')){tokens.delete('rectangle');tokens.delete('rectangulaire');}
+ if(tokens.has('perimetre')||tokens.has('bord')){tokens.delete('rectangle');tokens.delete('rectangulaire');tokens.delete('longueur');tokens.delete('totale');}
  if(!tokens.size)return null;
  let best=null,bestScore=0;
  for(const lesson of difficultyLessonCatalog(subject)){
