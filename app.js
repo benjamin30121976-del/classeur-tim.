@@ -889,7 +889,7 @@ function renderExerciseIndex(){
   const entries=[
    ['school-all','📚','Devoirs de l’école','Consulter les devoirs et exercices ENT'],
    ['homework-bonus','📝','Bonus devoirs','Réviser les devoirs du collège'],
-   ['daily-free','⚡','Défis quotidiens',dailyCount+' séries · 10 questions · jusqu’à +3 XP'],
+   ['daily-free','⚡','Défis quotidiens',dailyCount+' séries · 10 questions · jusqu’à +5 XP'],
    ['bonus-mission','⭐','Défis bonus','Choisir une matière puis un défi']
   ];
   if(window.__TIM_PARENT&&!window.__TIM_GUEST)entries.unshift(['parent-all','✓','Essais Parent — questionnaires','Tous les questionnaires généraux et défis, sans note ni XP de Tim']);
@@ -1988,30 +1988,30 @@ function makeXPPanel(){
   return placeholder;
  }
  const guest=Boolean(window.__TIM_GUEST),st=guest?null:xpInfo(),week=Math.max(0,Number(st?.week)||0);
- const cap=Math.min(75,week),value=week.toLocaleString('fr-FR');
+ const cap=Math.min(80,week),value=week.toLocaleString('fr-FR');
  const carry=window.TIM_XP.xpCarryActive(parisDay(new Date()));
  const xpNotice=xpBarExceptionNotice();
  const wrapper=E('section','xp-showcase');
  const top=E('div','xp-showcase-top');
- top.append(E('div','xp-showcase-title',carry?'MES XP CONSERVÉS':'MES XP DE LA SEMAINE'),E('strong','xp-current-count',guest?'OBJECTIF : 75 XP':value+' / 75 XP'));
+ top.append(E('div','xp-showcase-title',carry?'MES XP CONSERVÉS':'MES XP DE LA SEMAINE'),E('strong','xp-current-count',guest?'OBJECTIF : 80 XP':value+' / 80 XP'));
  wrapper.append(top);
  if(xpNotice)wrapper.append(E('p','xp-explainer',xpNotice));
  const art=E('div','xp-illustration');
  const picture=E('img','xp-illustration-img');
  picture.src='./assets/barre-xp-original.png';
- picture.alt='Illustration du loup allongé devant une jauge de 0 à 75 XP, dans une bibliothèque bleue et dorée.';
+ picture.alt='Illustration du loup allongé devant une jauge de 0 à 80 XP, dans une bibliothèque bleue et dorée.';
  picture.width=2172;picture.height=724;picture.loading='eager';picture.decoding='async';
  art.append(picture);
  const track=E('div','xp-art-track');
  if(guest)track.setAttribute('aria-hidden','true');else {track.setAttribute('role','progressbar');track.setAttribute('aria-label','XP de la semaine');
- track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','75');
+ track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','80');
  track.setAttribute('aria-valuenow',String(cap));}
- const fill=E('div','xp-art-fill');fill.style.transform='scaleX('+cap/75+')';
+ const fill=E('div','xp-art-fill');fill.style.transform='scaleX('+cap/80+')';
  track.append(fill);art.append(track);
  const meter=E('div','xp-art-meter',guest?'Aperçu des XP':value+(carry?' XP conservés':' XP cette semaine'));
  art.append(meter);wrapper.append(art);
  const tierRow=E('div','xp-reward-tiers');
- for(const [threshold,euros] of [[19,2],[38,5],[75,10]]){
+ for(const [threshold,euros] of [[20,2],[40,5],[80,10]]){
   const reached=!guest&&week>=threshold;
   const tile=E('div','xp-reward-tier'+(reached?' achieved':''));
   tile.append(E('strong','',threshold+' XP'),E('span','',euros+' €'));
@@ -2019,10 +2019,10 @@ function makeXPPanel(){
   tierRow.append(tile);
  }
  wrapper.append(tierRow);
- const next=week<19?19:week<38?38:week<75?75:null;
+ const next=week<20?20:week<40?40:week<80?80:null;
  wrapper.append(E('p','xp-explainer',guest?'Mode invité : les paliers sont présentés à titre informatif. Aucun solde ni récompense personnelle affiché.':next===null?
-  'Objectif de 75 XP atteint. Récompense de 10 € à valider par le parent.':
-  'Encore '+(next-week).toLocaleString('fr-FR')+' XP pour atteindre le palier de '+(next===19?'2 €':next===38?'5 €':'10 €')+'.'));
+  'Objectif de 80 XP atteint. Récompense de 10 € à valider par le parent.':
+  'Encore '+(next-week).toLocaleString('fr-FR')+' XP pour atteindre le palier de '+(next===20?'2 €':next===40?'5 €':'10 €')+'.'));
  wrapper.append(E('p','xp-level-caption','Remise à zéro chaque lundi à 0 h, heure de Paris. Aucun report des XP sur la semaine suivante.'));
  return wrapper;
 }
@@ -2058,7 +2058,7 @@ function makeRewardsTile(){
   const st=guest?null:xpInfo();
   const week=Math.max(0,Number(st?.week)||0);
   const reward=Number(st?.reward)||0;
-  const next=week<19?19:week<38?38:week<75?75:null;
+  const next=week<20?20:week<40?40:week<80?80:null;
   if(!guest){
    const status=E('section','rewards-status');
    const main=E('div','rewards-status-main');
@@ -2067,12 +2067,12 @@ function makeRewardsTile(){
    const cash=E('div','rewards-status-cash');
    cash.append(E('small','','Récompense à valider'),E('strong','',reward+' €'));
    main.append(xp,cash);status.append(main);
-   status.append(E('p','rewards-next',next===null?'Objectif de 75 XP atteint.':'Encore '+(next-week).toLocaleString('fr-FR')+' XP pour le prochain palier.'));
+   status.append(E('p','rewards-next',next===null?'Objectif de 80 XP atteint.':'Encore '+(next-week).toLocaleString('fr-FR')+' XP pour le prochain palier.'));
    body.append(status);
   }
   const tiers=E('div','rewards-tier-list');
   tiers.setAttribute('aria-label','Paliers des récompenses');
-  for(const [threshold,amount] of [[19,2],[38,5],[75,10]]){
+  for(const [threshold,amount] of [[20,2],[40,5],[80,10]]){
    const tier=E('div','rewards-tier'+(!guest&&week>=threshold?' reached':''));
    tier.append(E('strong','',threshold+' XP'),E('span','',amount+' €'));
    tiers.append(tier);
@@ -2094,28 +2094,30 @@ function makeRewardsTile(){
    if(extra)details.append(E('p','',extra));
    body.append(details);
   };
-  addDetails('Missions du lundi au vendredi · 10 questions',[
-   ['9–10 bonnes réponses','+3 XP'],['7–8 bonnes réponses','+2 XP'],
-   ['5–6 bonnes réponses','+1 XP'],['2–4 bonnes réponses','0 XP'],
-   ['0–1 bonne réponse','−1 XP']
-  ],'Ces paliers concernent les missions quotidiennes lorsqu’elles sont proposées.');
+  addDetails('Défi du jour · 10 questions',[
+   ['9–10 bonnes réponses','+5 XP'],['7–8 bonnes réponses','+4 XP'],
+   ['5–6 bonnes réponses','+2 XP'],['2–4 bonnes réponses','+1 XP'],
+   ['0–1 bonne réponse','0 XP']
+  ],'Une mission officielle par jour. Les défis passés restent accessibles avec des XP, plafond commun avec les défis bonus : +5 XP comptés par jour.');
   addDetails('Grand défi du samedi · 20 questions',[
-   ['0 à moins de 8/20','−1 XP'],['8 à moins de 10/20','0 XP'],['10 à moins de 12/20','+1 XP'],
+   ['0 à moins de 10/20','0 XP'],['10 à moins de 12/20','+1 XP'],
    ...Array.from({length:9},(_,i)=>[String(i+12)+'/20','+'+(i+2)+' XP'])
   ],'Les points partiels sont conservés dans la note ; le seuil entier inférieur détermine les XP.');
   addDetails('Grand défi du dimanche · 40 questions',[
-   ['0 à moins de 8/20','−2 XP'],['8 à moins de 10/20','0 XP'],['10 à moins de 11/20','+1 XP'],
+   ['0 à moins de 10/20','0 XP'],['10 à moins de 11/20','+1 XP'],
    ...Array.from({length:19},(_,i)=>[Number((i+22)/2).toLocaleString('fr-FR')+'/20','+'+(i+2)+' XP'])
   ],'40 points possibles, note ramenée sur 20. Chaque seuil suivant (0,5 point de note) donne 1 XP supplémentaire. Les anciennes copies ne sont pas recalculées.');
   addDetails('Devoirs, entraînements et bonus',[
    ['Devoirs scolaires ENT','0 XP'],
-   ['Bonus devoirs : 7–10/10','+1 XP'],
-   ['Bonus devoirs : 5–6/10','+0,5 XP'],
+   ['Bonus devoirs : 9–10/10','+2 XP'],
+   ['Bonus devoirs : 7–8/10','+1,5 XP'],
+   ['Bonus devoirs : 5–6/10','+1 XP'],
    ['Bonus devoirs : 0–4/10','0 XP'],
-   ['Entraînement de leçon : 7–10/10','+1 XP'],
-   ['Entraînement de leçon : 5–6/10','+0,5 XP'],
-   ['Entraînement de leçon : 0–4/10','0 XP']
-  ],'Bonus devoirs : même barème XP que les entraînements dans les leçons, sans plafond quotidien. Les autres bonus et les défis ont des barèmes distincts.');
+   ['Exercice de leçon : 9–10/10','+2 XP'],
+   ['Exercice de leçon : 7–8/10','+1,5 XP'],
+   ['Exercice de leçon : 5–6/10','+1 XP'],
+   ['Exercice de leçon : 0–4/10','0 XP']
+  ],'Bonus devoirs : même barème que les exercices des leçons. Deux exercices de leçons comptés par jour. Défis passés et défis bonus : plafond commun de +5 XP comptés par jour, toujours accessibles.');
   addDetails('Validation et conservation des résultats',null,
    'Une seule validation par défi. Les notes, les copies et les trophées restent consultables. Seuls les XP de la semaine en cours comptent pour la récompense. Chaque lundi à 0 h, heure de Paris, le compteur repart à zéro. Aucun XP n’est reporté.');
   dialog.setAttribute('tabindex','-1');
@@ -2150,13 +2152,13 @@ function freeEntDailyPanel(compact=false){
   wolf.alt='Le loup du défi quotidien';wolf.loading='lazy';wolf.width=358;wolf.height=356;
   scene.append(wolf);section.append(scene);
   const copy=E('div','tim-home-mission-copy');
-  copy.append(E('p','',all.length+' séries'+(window.__TIM_GUEST?'':' · '+done+' terminée(s)')),E('p','tim-home-award','10 questions · jusqu’à +3 XP'));
+  copy.append(E('p','',all.length+' séries'+(window.__TIM_GUEST?'':' · '+done+' terminée(s)')),E('p','tim-home-award','10 questions · jusqu’à +5 XP'));
   copy.append(button('Choisir un défi →',()=>{exerciseSubject='';exerciseGroup='';exerciseMode='daily-free';page('exercices');},'lobo-go'));
   section.append(copy);return section;
  }
  const section=E('section','panel ent-free-daily-panel');
  section.append(E('h2','','DÉFIS QUOTIDIENS LIBRES'));
- section.append(E('p','intro',all.length+' séries de 10 questions disponibles dès maintenant · '+(window.__TIM_GUEST?'jusqu’à +3 XP par série. Consultation seule, sans validation ni corrigé.':done+' terminée(s) · jusqu’à +3 XP par série. Une seule tentative, puis copie et correction consultables.')));
+ section.append(E('p','intro',all.length+' séries de 10 questions disponibles dès maintenant · '+(window.__TIM_GUEST?'jusqu’à +5 XP par série. Consultation seule, sans validation ni corrigé.':done+' terminée(s) · jusqu’à +5 XP par série. Une seule tentative, puis copie et correction consultables.')));
  section.append(E('p','small','Les anciennes dates des séries sont uniquement des repères. Aucun déblocage quotidien et aucune expiration. Les grands défis du samedi et du dimanche restent verrouillés jusqu’à leur jour.'));
  const pending=all.filter(ex=>!attemptFor(ex.id));
  const shown=compact?(pending.length?pending:all).slice(0,3):all;
@@ -2165,7 +2167,7 @@ function freeEntDailyPanel(compact=false){
   const index=all.findIndex(item=>item.id===ex.id)+1;
   const subjects=[...new Set(ex.questions.map(q=>String(q.subject||'').trim()).filter(Boolean))];
   list.append(cardAction('Défi quotidien libre — Série '+index,
-   '10 questions · jusqu’à +3 XP · '+(subjects.join(' / ')||'Matières mélangées'),
+   '10 questions · jusqu’à +5 XP · '+(subjects.join(' / ')||'Matières mélangées'),
    'Révision libre · aucune date à attendre',()=>openExercise(ex.id),window.__TIM_GUEST?'Consulter':window.__TIM_PARENT?'Essai Parent':attemptFor(ex.id)?'Voir la copie':'Faire le défi'));
  }
  section.append(list);
@@ -2210,7 +2212,7 @@ function dailyMissionPanel(){
  if(!mixed&&meta.today>='2026-11-11'&&ids.length)content.append(
   E('p','daily-loup-unavailable','Les nouveaux défis à réponses écrites sont momentanément indisponibles ; les défis classiques restent accessibles.'));
  const scores=E('div','daily-xp-scale');
- for(const [grade,award] of [['9–10/10','+3 XP'],['7–8/10','+2 XP'],['5–6/10','+1 XP'],['2–4/10','0 XP'],['0–1/10','−1 XP']]){
+ for(const [grade,award] of [['9–10/10','+5 XP'],['7–8/10','+4 XP'],['5–6/10','+2 XP'],['2–4/10','+1 XP'],['0–1/10','0 XP']]){
   const row=E('div','daily-xp-rule'+(award.startsWith('−')?' daily-xp-loss':''));
   row.append(E('span','',grade),E('strong','',award));scores.append(row);
  }
@@ -2392,7 +2394,7 @@ function renderHome(){
   wolf.onerror=()=>{wolf.onerror=null;wolf.src='./assets/animations/Tim_Defi_Bonus_5XP.gif';};
   wolf.alt='Loup animé avec casque, assis devant une fenêtre';wolf.loading='lazy';wolf.width=307;wolf.height=309;
   scene.append(wolf);
-  freeBonus.append(head,scene,E('p','bonus-lead','Jusqu’à +5 XP par exercice'),button('Choisir un bonus →',()=>{bonusCatalogSubject='';exerciseSubject='';exerciseGroup='';exerciseMode='bonus-mission';page('exercices');},'lobo-go'));
+  freeBonus.append(head,scene,E('p','bonus-lead','Jusqu’à +1 XP par exercice · plafond bonus et défis passés +5 XP par jour'),button('Choisir un bonus →',()=>{bonusCatalogSubject='';exerciseSubject='';exerciseGroup='';exerciseMode='bonus-mission';page('exercices');},'lobo-go'));
   root.append(freeBonus,makeRewardsTile(),makeSoundSettings());
  }else root.append(dailyMissionPanel(),...(window.__TIM_GUEST?[]:[makeXPPanel()]),makeRewardsTile(),makeSoundSettings(),missionCard('weekly'),missionCard('sunday'));
  root.append(E('h2','home-section-title','Que veux-tu travailler ?'));
@@ -2885,7 +2887,7 @@ function __timRefreshCalendar(){
   const el=document.getElementById('exercices');if(el?.classList.contains('active')){
    renderExerciseIndex();
    const tip=document.getElementById('tim-exercise-mode-info');const ex=exerciseBy(window.__TIM_OPEN_EXERCISE_ID);
-   if(tip&&ex){const mode=window.TIM_EXERCISE.mode(ex);tip.textContent=mode==='bonus'?'⭐ EXERCICE BONUS · 100 % = +2 XP ; dès 60 % = +1 XP ; sinon 0. Maximum +3 XP par jour.':mode==='school'?'📚 DEVOIR DE L’ÉCOLE · 0 XP.':'Pas encore disponible.';}
+   if(tip&&ex){const mode=window.TIM_EXERCISE.mode(ex);tip.textContent=mode==='bonus'?'⭐ DÉFI BONUS · 100 % = +1 XP ; dès 60 % = +0,5 XP ; sinon 0. Plafond commun défis passés et bonus : +5 XP comptés par jour.':mode==='school'?'📚 DEVOIR DE L’ÉCOLE · 0 XP.':'Pas encore disponible.';}
   }
   if(document.getElementById('home')?.classList.contains('active'))renderHome();
  }

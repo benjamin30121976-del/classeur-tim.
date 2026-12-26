@@ -238,16 +238,20 @@ async function submitExercise(db,uid,payload){
  const weekEarned=state.week===week?Number(state.weekEarned||0):0;
  const weekXp=state.week===week?Number(state.weekXp??state.weekEarned??0):0;
  const category=exercise.kind==='bonus-day'?'challenge':exercise.category||'school';
+ const dueDate=String(exercise.homeworkDue||exercise.period||'').slice(0,10);
+ const isPast=/^\d{4}-\d{2}-\d{2}$/.test(dueDate)&&dueDate<today;
+ const bucket=(exercise.kind==='training'||exercise.homeworkBonus===true)?'lesson':(category==='bonus'||isPast)?'bonus-past':'official';
  let raw,points;
  try{
   raw=rawPoints({kind:exercise.kind,missionId:exercise.id,period:exercise.period,category,homeworkBonus:exercise.homeworkBonus===true,score:evaluated.score,total:evaluated.total,needsReview:evaluated.needsReview});
-  points=cappedPoints(raw,Number(current.earned||0),Number(current.lost||0),weekEarned,Number(current.bonus||0),category);
+  points=cappedPoints(raw,Number(current.lesson||0),Number(current.lost||0),weekEarned,Number(current.bonus||0),category,bucket);
  }catch{throw new ApiFault(400,'invalid-category');}
  const stateAfter={
   date:today,week,
   earned:Number(current.earned||0)+Math.max(0,points),
   lost:Number(current.lost||0)+Math.max(0,-points),
-  bonus:Number(current.bonus||0)+(category==='bonus'?Math.max(0,points):0),
+  bonus:Number(current.bonus||0)+(bucket==='bonus-past'?Math.max(0,points):0),
+  lesson:Number(current.lesson||0)+(bucket==='lesson'?Math.max(0,points):0),
   weekEarned:weekEarned+Math.max(0,points),weekXp:Math.max(0,weekXp+points),policyVersion:18
  };
  const details={

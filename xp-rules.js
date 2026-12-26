@@ -11,8 +11,8 @@ const xpPeriodStart=s=>{const ordinary=monday(s);return ordinary==='2026-11-16'?
 const xpCarryActive=s=>monday(s)==='2026-11-16';
 const isChallenge=ex=>['daily','weekly','sunday','bonus-parent','bonus-day'].includes(ex?.kind);
 function exercisePoints(a){if(a.needsReview||!a.total)return 0;const p=Math.max(0,Math.min(1,(a.score||0)/a.total));return p===1?3:p>=.8?2:p>=.6?1:p>=.4?-1:-2;}
-function bonusPoints(a){if(a.needsReview||!a.total)return 0;const p=Math.max(0,Math.min(1,(a.score||0)/a.total));return p===1?2:p>=.6?1:0;}
-function homeworkBonusPoints(a){if(a.needsReview||!a.total)return 0;const p=Math.max(0,Math.min(1,(a.score||0)/a.total));return p>=.7?1:p>=.5?0.5:0;}
+function bonusPoints(a){if(a.needsReview||!a.total)return 0;const p=Math.max(0,Math.min(1,(a.score||0)/a.total));return p===1?1:p>=.6?0.5:0;}
+function homeworkBonusPoints(a){if(a.needsReview||!a.total)return 0;const p=Math.max(0,Math.min(1,(a.score||0)/a.total));return p>=.9?2:p>=.7?1.5:p>=.5?1:0;}
 function canSubmit(ex,time){if(!ex)return false;const d=day(time);const dow=new Date(d+'T12:00:00Z').getUTCDay();
  // Les défis quotidiens importés sont ouverts en permanence : seule la tentative reste unique.
  if(ex.timEntBatch===true&&ex.kind==='daily')return true;
@@ -52,16 +52,16 @@ function contribution(a,ex){if(!ex)return 0;
  if(isChallenge(ex)&&a.policyVersion>=18){
   if(Number.isFinite(a.xp))return a.xp;
   const p=a.total>0?a.score/a.total:0;if(a.needsReview||!a.total)return 0;
-  if(ex.kind==='bonus-day')return p>=.7?5:p>=.5?2.5:0;
-   if(ex.kind==='bonus-parent')return p>=.85?5:0;
-  return ex.kind==='daily'?(p>=.9?3:p>=.7?2:p>=.5?1:p>=.2?0:-1):ex.kind==='weekly'?(p>=.85?10:p>=.75?7:p>=.6?4:p>=.5?1:p>=.4?0:-1):(p>=.85?20:p>=.75?14:p>=.6?8:p>=.5?2:p>=.4?0:-2);
+  if(ex.kind==='bonus-day')return p>=.7?3:p>=.5?1.5:0;
+   if(ex.kind==='bonus-parent')return p>=.85?3:0;
+  return ex.kind==='daily'?(p>=.9?5:p>=.7?4:p>=.5?2:p>=.2?1:0):ex.kind==='weekly'?(p>=.85?10:p>=.75?7:p>=.6?4:p>=.5?1:0):(p>=.85?20:p>=.75?14:p>=.6?8:p>=.5?2:0);
  }
  // Le bonus +5 est ajouté aux points de l’épreuve (-2 à +3), comme avant V12.
  if(isChallenge(ex))return contributionV9(a,ex);
  // Une leçon d'entraînement suit exclusivement les XP réellement attribués
  // lors de sa validation, sans recalculer ni augmenter les anciennes copies.
  if(ex.kind==='training'&&(ex.category==='school'||ex.category==='training'))
-  return Number.isFinite(a.xp)?Math.max(0,Math.min(1,a.xp)):0;
+  return Number.isFinite(a.xp)?Math.max(0,Math.min(2,a.xp)):0;
  if(window.TIM_EXERCISE?.mode(ex,a.date)==='upcoming')return 0;
  // Le serveur attribue le barème Bonus devoirs d'après le marqueur explicite.
  if(ex.homeworkBonus===true)return Number.isFinite(a.xp)?a.xp:0;
@@ -70,6 +70,6 @@ function contribution(a,ex){if(!ex)return 0;
  if(a.policyVersion>=18&&Number.isFinite(a.xp))return a.xp;
  return bonusPoints(a);
 }
-function reward(xp){return xp>=75?10:xp>=38?5:xp>=19?2:0;}
+function reward(xp){return xp>=80?10:xp>=40?5:xp>=20?2:0;}
 window.TIM_XP={day,monday,xpPeriodStart,xpCarryActive,exercisePoints,bonusPoints,homeworkBonusPoints,isBonus,contribution,contributionV9,contributionV10,reward,canSubmit};
 })();
