@@ -244,3 +244,30 @@ test('défis : nouvelles leçons de décembre dans quotidien, samedi et dimanche
       .every(k => !Object.hasOwn(q, k))), 'invité sans corrigé ' + id);
   }
 });
+
+test('vacances : samedi et dimanche ouverts tous les jours, verrou inchangé hors vacances', async () => {
+  const {isMissionOpen, isSchoolHoliday, weekId} = await import('../functions/missions-v18.mjs');
+  // Vacances de Noël zone C : 19/12/2026 au 03/01/2027 inclus, rentrée 04/01.
+  assert.equal(isSchoolHoliday('2026-12-28'), true);  // lundi de vacances
+  assert.equal(isSchoolHoliday('2027-01-03'), true);  // dernier dimanche
+  assert.equal(isSchoolHoliday('2027-01-04'), false); // rentrée
+  assert.equal(isSchoolHoliday('2026-12-18'), false); // dernier jour de cours
+  const weekly = d => ({id: weekId(d), kind: 'weekly'});
+  const sunday = id => ({id, kind: 'sunday'});
+  // Jour de semaine en vacances : ouverts, mêmes identifiants de période.
+  assert.equal(isMissionOpen(weekly('2026-12-28'), '2026-12-28'), true);
+  assert.equal(isMissionOpen(sunday('SUNDAY40_20270103'), '2026-12-28'), true);
+  assert.equal(isMissionOpen(sunday('SUNDAY40_20261227'), '2026-12-26'), true); // samedi, veille du dimanche
+  // Jour de semaine hors vacances : verrouillés.
+  assert.equal(isMissionOpen(weekly('2027-01-06'), '2027-01-06'), false);
+  assert.equal(isMissionOpen(sunday('SUNDAY40_20270110'), '2027-01-06'), false);
+  // Samedi / dimanche hors vacances : ouverts comme avant.
+  assert.equal(isMissionOpen(weekly('2027-01-09'), '2027-01-09'), true);
+  assert.equal(isMissionOpen(sunday('SUNDAY40_20270110'), '2027-01-10'), true);
+  // Pas d'ouverture d'un autre dimanche que celui de la semaine en cours :
+  // pas de doublon, un défi déjà validé ne se rouvre pas via une autre date.
+  assert.equal(isMissionOpen(sunday('SUNDAY40_20261227'), '2026-12-28'), false);
+  assert.equal(isMissionOpen(sunday('SUNDAY40_20270110'), '2026-12-28'), false);
+  // Libellé vacances présent côté client, même règle serveur/client.
+  assert.match(app, /Vacances : défi ouvert tous les jours/);
+});

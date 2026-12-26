@@ -2159,7 +2159,7 @@ function freeEntDailyPanel(compact=false){
  const section=E('section','panel ent-free-daily-panel');
  section.append(E('h2','','DÉFIS QUOTIDIENS LIBRES'));
  section.append(E('p','intro',all.length+' séries de 10 questions disponibles dès maintenant · '+(window.__TIM_GUEST?'jusqu’à +5 XP par série. Consultation seule, sans validation ni corrigé.':done+' terminée(s) · jusqu’à +5 XP par série. Une seule tentative, puis copie et correction consultables.')));
- section.append(E('p','small','Les anciennes dates des séries sont uniquement des repères. Aucun déblocage quotidien et aucune expiration. Les grands défis du samedi et du dimanche restent verrouillés jusqu’à leur jour.'));
+ section.append(E('p','small','Les anciennes dates des séries sont uniquement des repères. Aucun déblocage quotidien et aucune expiration. Les grands défis du samedi et du dimanche restent verrouillés jusqu’à leur jour, sauf pendant les vacances scolaires où ils sont ouverts tous les jours.'));
  const pending=all.filter(ex=>!attemptFor(ex.id));
  const shown=compact?(pending.length?pending:all).slice(0,3):all;
  const list=E('div','clicklist');
@@ -2264,7 +2264,11 @@ function missionCard(kind){
  else window.TIM_ANIMATIONS?.setCardImage?.(img,'sundayCard',previousArt);
  img.alt=sunday?'Loup animé au casque dans son bureau pour le défi du dimanche':'Loup victorieux avec une coupe';img.loading='lazy';img.width=sunday?356:126;img.height=sunday?358:100;
  wolfWrap.append(img);body.append(wolfWrap);c.append(body);
- const dow=new Date((meta.today||'2026-11-08')+'T12:00:00Z').getUTCDay(),open=sunday?dow===0:dow===6;
+ const dow=new Date((meta.today||'2026-11-08')+'T12:00:00Z').getUTCDay();
+ // Vacances scolaires zone C : défis du samedi et du dimanche ouverts tous les
+ // jours (même règle que le serveur, functions/missions-v18.mjs).
+ const holiday=(meta.today>='2026-12-19'&&meta.today<='2027-01-03');
+ const open=holiday||(sunday?dow===0:dow===6);
  const actions=E('div','challenge-card-actions');
  if(!ex)actions.append(badge('À venir'));
  else if(sunday&&!upgraded&&meta.today>='2026-12-20'&&!done)actions.append(badge('Nouveau défi en attente de confirmation'));
@@ -2272,9 +2276,9 @@ function missionCard(kind){
  else if(done&&legacySundayDone){actions.append(badge('✓ Défi du dimanche déjà validé · copie conservée','green'));if(exerciseBy(legacySundayDone.id))actions.append(button('Voir ma copie d’origine',()=>openExercise(legacySundayDone.id,{skipOpening:true}),'small-cta'));}
  else if(done)actions.append(badge('✓ Déjà validé · '+(done.score===null?'correction en attente':(done.total===40?Number(done.score/2).toLocaleString('fr-FR')+'/20':done.score+'/'+done.total)),'green'),button('Voir ma validation',()=>openExercise(ex.id),'small-cta'));
  else if(sunday&&!upgraded&&meta.today>='2026-12-20')actions.append(badge('Nouveau défi en attente de confirmation'));
- else if(window.__TIM_GUEST){if(!open)actions.append(badge(sunday?'Validation le dimanche':'Validation le samedi'));actions.append(button('Consulter les questions',()=>openExercise(ex.id),'mission-launch'));}
+ else if(window.__TIM_GUEST){if(!open)actions.append(badge(sunday?'Validation le dimanche':'Validation le samedi'));else if(holiday)actions.append(badge('Vacances : défi ouvert tous les jours'));actions.append(button('Consulter les questions',()=>openExercise(ex.id),'mission-launch'));}
  else if(!open)actions.append(badge(sunday?'Disponible dimanche':'Disponible samedi'));
- else actions.append(button(window.__TIM_PARENT?(ex?.questionBank==='mixed-202611-v1'?'Essai Parent (sans XP)':'Prévisualiser le défi'):'LANCER LE DÉFI',async()=>{if(!sunday)await window.TIM_ANIMATIONS?.play?.('saturday');openExercise(ex.id);},'mission-launch'));
+ else{if(holiday&&!(sunday?dow===0:dow===6))actions.append(badge('Vacances : défi ouvert tous les jours'));actions.append(button(window.__TIM_PARENT?(ex?.questionBank==='mixed-202611-v1'?'Essai Parent (sans XP)':'Prévisualiser le défi'):'LANCER LE DÉFI',async()=>{if(!sunday)await window.TIM_ANIMATIONS?.play?.('saturday');openExercise(ex.id);},'mission-launch'));}
  c.append(actions);
  if(upgraded&&Array.isArray(meta.sundayArchive)&&meta.sundayArchive.length){
   const archive=E('details','panel'),summary=E('summary','','Tous les défis du dimanche · '+meta.sundayArchive.length+' dates');

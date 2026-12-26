@@ -9,6 +9,7 @@ const monday=s=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-((
 // À compter du lundi 23 novembre, les périodes normales reprennent.
 const xpPeriodStart=s=>{const ordinary=monday(s);return ordinary==='2026-11-16'?'2026-11-09':ordinary;};
 const xpCarryActive=s=>monday(s)==='2026-11-16';
+const isHoliday=d=>d>='2026-12-19'&&d<='2027-01-03'; // Vacances de Noël zone C, même règle que le serveur
 const isChallenge=ex=>['daily','weekly','sunday','bonus-parent','bonus-day'].includes(ex?.kind);
 function exercisePoints(a){if(a.needsReview||!a.total)return 0;const p=Math.max(0,Math.min(1,(a.score||0)/a.total));return p===1?3:p>=.8?2:p>=.6?1:p>=.4?-1:-2;}
 function bonusPoints(a){if(a.needsReview||!a.total)return 0;const p=Math.max(0,Math.min(1,(a.score||0)/a.total));return p===1?1:p>=.6?0.5:0;}
@@ -16,18 +17,18 @@ function homeworkBonusPoints(a){if(a.needsReview||!a.total)return 0;const p=Math
 function canSubmit(ex,time){if(!ex)return false;const d=day(time);const dow=new Date(d+'T12:00:00Z').getUTCDay();
  // Les défis quotidiens importés sont ouverts en permanence : seule la tentative reste unique.
  if(ex.timEntBatch===true&&ex.kind==='daily')return true;
- if(ex.timEntBatch===true&&(ex.kind==='weekly'||ex.kind==='sunday'))return ex.period===d&&(ex.kind==='weekly'?dow===6:dow===0);
+ if(ex.timEntBatch===true&&(ex.kind==='weekly'||ex.kind==='sunday'))return (ex.period===d&&(ex.kind==='weekly'?dow===6:dow===0))||(isHoliday(d)&&ex.period>=monday(d)&&ex.period<=new Date(new Date(monday(d)+'T12:00:00Z').getTime()+6*86400000).toISOString().slice(0,10));
  if(ex.kind==='daily')return window.__TIM_CHALLENGES?.dailyIds?.includes(ex.id)===true&&dow>=1&&dow<=5&&ex.id.startsWith('DAY_'+d.replace(/-/g,'')+'_');
- if(ex.kind==='sunday')return dow===0&&ex.id==='SUNDAY_'+d.replace(/-/g,'')&&window.__TIM_CHALLENGES?.sunday===ex.id;
- if(ex.kind==='weekly')return dow===6&&window.__TIM_CHALLENGES?.weekly===ex.id;
+ if(ex.kind==='sunday')return (dow===0||isHoliday(d))&&window.__TIM_CHALLENGES?.sunday===ex.id;
+ if(ex.kind==='weekly')return (dow===6||isHoliday(d))&&window.__TIM_CHALLENGES?.weekly===ex.id;
  if(window.TIM_EXERCISE?.mode(ex,time)==='upcoming')return false;
  return true;
 }
 function challengeDateValid(ex,achieved){
  if(ex?.kind==='daily')return ex.id==='DAY_'+achieved.replace(/-/g,'');
- if(ex?.kind==='sunday')return new Date(achieved+'T12:00:00Z').getUTCDay()===0&&ex.id==='SUNDAY_'+achieved.replace(/-/g,'');
+ if(ex?.kind==='sunday'){const sun=new Date(new Date(monday(achieved)+'T12:00:00Z').getTime()+6*86400000).toISOString().slice(0,10);return (new Date(achieved+'T12:00:00Z').getUTCDay()===0||isHoliday(achieved))&&ex.id==='SUNDAY_'+sun.replace(/-/g,'');}
  if(ex?.kind==='weekly'){
-  const date=new Date(achieved+'T12:00:00Z'),w=date.getUTCDay();if(w!==5&&w!==6&&w!==0)return false;
+  const date=new Date(achieved+'T12:00:00Z'),w=date.getUTCDay();if(w!==5&&w!==6&&w!==0&&!isHoliday(achieved))return false;
   const mondayWeek=monday(achieved),stamp=ex.weekStart;const wm=String(ex.id).match(/^WEEK_(20\d{2})W(\d{2})$/);if(!wm)return false;
   const first=new Date(Date.UTC(+wm[1],0,4,12));first.setUTCDate(first.getUTCDate()-((first.getUTCDay()+6)%7)+(+wm[2]-1)*7);
   const expectedWeek=first.toISOString().slice(0,10);

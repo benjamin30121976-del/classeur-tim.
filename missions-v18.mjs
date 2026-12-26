@@ -112,12 +112,26 @@ export function buildMission(id,content,curriculum=null){
   subject:'Défis',lesson:chosen[0].lesson.id,kind,category:'challenge',period,
   realLessons:[...new Set(chosen.map(x=>x.lesson.title))],questions:q};
 }
+// Vacances scolaires zone C (Montpellier), dates inclusives, demande de Benjamin
+// du 26/12/2026 : pendant les vacances, les défis du samedi et du dimanche de
+// la semaine en cours sont ouverts tous les jours, sans attendre le week-end.
+// Hors vacances, verrouillage inchangé. Ajouter ici les prochaines vacances
+// zone C quand leurs dates officielles sont confirmées.
+export const SCHOOL_HOLIDAYS=[{label:'Vacances de Noël 2026',from:'2026-12-19',to:'2027-01-03'}];
+export function isSchoolHoliday(today){
+ return validDate(today)&&SCHOOL_HOLIDAYS.some(h=>today>=h.from&&today<=h.to);
+}
 export function isMissionOpen(ex,today=parisDay(new Date())){
  if(!ex||!isMissionId(ex.id)||!validDate(today))return false;
- const dow=dateUTC(today).getUTCDay();
+ const dow=dateUTC(today).getUTCDay(),holiday=isSchoolHoliday(today);
  if(ex.kind==='daily')return dow>=1&&dow<=5&&ex.id.startsWith('DAY_'+today.replace(/-/g,'')+'_');
- if(ex.kind==='weekly')return dow===6&&ex.id===weekId(today);
- if(ex.kind==='sunday')return dow===0&&(ex.id==='SUNDAY_'+today.replace(/-/g,'')||ex.id==='SUNDAY40_'+today.replace(/-/g,''));
+ // Même identifiant de période qu'en temps normal : pas de doublon, et un
+ // défi déjà validé reste validé (tentative unique côté serveur).
+ if(ex.kind==='weekly')return (dow===6||holiday)&&ex.id===weekId(today);
+ if(ex.kind==='sunday'){
+  const sunday=addDays(monday(today),6).replace(/-/g,'');
+  return (dow===0||holiday)&&(ex.id==='SUNDAY_'+sunday||ex.id==='SUNDAY40_'+sunday);
+ }
  return false;
 }
 export function setupMissions(content,now=new Date(),curriculum=null){

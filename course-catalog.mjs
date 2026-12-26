@@ -1,4 +1,4 @@
-import {setupMissions} from './missions-v18.mjs?v=defi-du-jour-20261110-sun40-v1';
+import {setupMissions} from './missions-v18.mjs?v=defis-vacances-20261226';
 const syntheticId=id=>/^(TLM|TQM)(0[1-9]|1[0-7])$/.test(String(id));
 const validRevision=id=>/^[A-Za-z][A-Za-z0-9_-]{1,35}$/.test(String(id||''));
 const order=(a,b)=>String(a.savedAt||a.publishedAt||'').localeCompare(String(b.savedAt||b.publishedAt||''))||String(a.id).localeCompare(String(b.id));
