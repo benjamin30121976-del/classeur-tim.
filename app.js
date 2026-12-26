@@ -2367,7 +2367,7 @@ function renderHome(){
  copy.append(button('Ouvrir mes exercices bonus →',()=>{exerciseSubject='';exerciseGroup='';exerciseMode='homework-bonus';page('exercices');},'lobo-go'));hero.append(copy);const wolf=E('img','mission-wolf');wolf.src='./assets/loup-accueil.webp';wolf.alt='Le loup jongleur du classeur';hero.append(wolf);// Défis quotidiens rétablis avec les images originales du parent.
  // Tim voit d'abord les devoirs à venir, puis les Bonus devoirs.
  // Ne modifie ni les défis, ni les règles de correction, ni les XP.
- window.TIM_NEXT_MISSIONS?.renderTeaser(root,DATA,()=>page('prochaines'));
+ window.TIM_NEXT_MISSIONS?.renderTomorrow(root,{data:DATA,attempts:attempts(),openBonus:id=>{page('exercices');openExercise(id);},openSubject:subject=>{page('matieres');renderMatiere(subject);},openAll:()=>page('prochaines')});
  if(student){
   const card=E('section','tim-home-large-mission tim-home-homework');
   card.append(E('h2','tim-home-large-title','MES DEVOIRS EN BONUS'));

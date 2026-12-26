@@ -296,3 +296,64 @@ test('vérification 26/12 : badge vacances toutes vues, recherche sans undefined
   // Compteur physique explicite : séances ENT + leçons BIS.
   assert.match(app, /Physique-chimie'\?n\+' cours et leçons \(séances ENT \+ BIS\)'/);
 });
+
+test('carte devoirs pour demain : rentrée en vacances, demain en période scolaire, exercices comparables', () => {
+  const src = fs.readFileSync(new URL('../prochaines-missions.js', import.meta.url), 'utf8');
+  const homework = [
+    { id: 'HW_EN', due: '2027-01-04', title: 'Correction « Parler du passé »' },
+    { id: 'HW_FR', due: '2027-01-04', title: 'Lire le roman L’Attrape-cœurs' },
+    { id: 'HW_HG', due: '2027-01-05', title: 'Évaluation espaces productifs' },
+  ];
+  const bonus = (id, due, linkedHomework, subject) => ({
+    id, subject, homeworkBonus: true, homeworkDue: due, linkedHomework,
+    title: 'Exercice comparable ' + id,
+    questions: Array.from({ length: 10 }, (_, i) => ({ q: 'Q' + i, right: 'R', why: 'Parce que.' })),
+  });
+  const data = { exercises: [
+    bonus('B_EN', '2027-01-04', ['HW_EN'], 'Anglais'),
+    bonus('B_FR', '2027-01-04', ['HW_FR'], 'Français'),
+    bonus('B_SVT', '2027-01-04', [], 'SVT'),
+  ] };
+  const ctx = { window: {
+    TIM_ANGLAIS_PACK: { homework: [homework[0]] },
+    TIM_FR_PACK: { homework: [homework[1]] },
+    TIM_HG_PACK: { homework: [homework[2]] },
+  }, document: { createElement: () => ({}) } };
+  vm.createContext(ctx);
+  vm.runInContext(src, ctx);
+  const plan = ctx.window.TIM_NEXT_MISSIONS.tomorrowPlan;
+  // Vacances (26/12) : cible automatique = rentrée lundi 04/01, pas de date codée en dur.
+  const holidays = plan(data, new Date('2026-12-26T12:00:00Z'));
+  assert.equal(holidays.holiday, true);
+  assert.equal(holidays.target, '2027-01-04');
+  assert.match(holidays.title, /Tes devoirs des vacances — rentrée lundi 4 janvier/);
+  assert.deepEqual([...holidays.tasks.map(t => t.subject)], ['Anglais', 'Français']);
+  assert.ok(holidays.tasks.every(t => t.exercises.length === 1 && t.exercises[0].questions.length === 10));
+  assert.equal(holidays.extra.length, 1); // bonus SVT du même jour, non rattaché, quand même proposé
+  assert.equal(holidays.exerciseCount, 3);
+  // Période scolaire (04/01) : cible = demain 05/01.
+  const school = plan(data, new Date('2027-01-04T12:00:00Z'));
+  assert.equal(school.holiday, false);
+  assert.equal(school.target, '2027-01-05');
+  assert.equal(school.title, 'Tes devoirs pour demain');
+  assert.deepEqual([...school.tasks.map(t => t.subject)], ['Histoire-géographie']);
+  // Carte en haut de l'accueil, avant les défis ; simple : matière, titre, XP, bouton.
+  const homeAt = app.indexOf('renderTomorrow(root');
+  assert.ok(homeAt > 0 && homeAt < app.indexOf("root.append(dailyMissionPanel()"));
+  assert.doesNotMatch(src, /tomorrow-intro/);
+  assert.doesNotMatch(src, /Consigne ENT/);
+  assert.match(src, /Jusqu’à \+2 XP/);
+  // Flux correction existant : explication + retour leçon après validation.
+  assert.match(app, /Réponse attendue : /);
+  assert.match(app, /Explication : '\+explanation/);
+  assert.match(app, /Revoir la leçon : '\+lesson\.title/);
+  // Remplissage technique retiré : consigne sans info = pas de paragraphe.
+  const md = ctx.window.TIM_NEXT_MISSIONS.meaningfulDescription;
+  assert.equal(md('Correction « Parler du passé » pour les absents',
+    'Aucun texte de consigne publié en plus de l’intitulé : Correction de la leçon'), '');
+  assert.equal(md('Lire le roman', 'Lire le roman'), '');
+  assert.equal(md('Lire le roman', 'Lire les chapitres 3 et 4, puis répondre aux questions p. 42'),
+    'Lire les chapitres 3 et 4, puis répondre aux questions p. 42');
+  // Bouton court : pas de répétition du titre au-dessus.
+  assert.match(src, /const label=action;/);
+});
