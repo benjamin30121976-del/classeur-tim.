@@ -1588,7 +1588,7 @@ const DIFFICULTY_SYNONYMS={
  nucleons:['atome','noyau'],nucleon:['atome','noyau'],protons:['atome','ions'],electrons:['atome','ions'],
  cation:['ions'],anion:['ions'],ion:['ions'],charge:['ions'],
  reactifs:['reaction'],produits:['reaction'],bulles:['reaction','acide'],solide:['ions','test'],solution:['ions','test'],
- perimetre:['aires','aire'],rectangle:['aires','aire'],rectangulaire:['aires','aire'],
+ perimetre:['aires','aire'],bord:['perimetre','aires','aire'],cadre:['perimetre','aires','aire'],rectangle:['aires','aire'],rectangulaire:['aires','aire'],
  hablar:['conjugaison','present'],presente:['conjugaison','present'],present:['conjugaison'],
  lunes:['negations','saisons'],martes:['negations','saisons'],estudio:['negations'],
  espanol:['conjugaison'],comprends:['present'],vais:['present'],college:['present']
@@ -1629,7 +1629,7 @@ function bestDifficultyLesson(t,x,subject,storedLesson){
  if(!subject)return null;
  const tokens=difficultyTokens([t.title,x.question||x.prompt,x.skill,x.expected].filter(Boolean).join(' '));
  for(const w of difficultyTokens(subject))tokens.delete(w);
- if(tokens.has('perimetre')){tokens.delete('rectangle');tokens.delete('rectangulaire');}
+ if(tokens.has('perimetre')||tokens.has('bord')){tokens.delete('rectangle');tokens.delete('rectangulaire');}
  if(!tokens.size)return null;
  let best=null,bestScore=0;
  for(const lesson of difficultyLessonCatalog(subject)){
@@ -1640,7 +1640,7 @@ function bestDifficultyLesson(t,x,subject,storedLesson){
  const storedScore=storedLesson?difficultyLessonScore(storedLesson,tokens):0;
  const genericReview=/methode de controle|methode generale|revision generale|trace ent/i.test(norm(x.lessonReview||''));
  if(genericReview||!storedLesson)return bestScore>=3?best:null;
- return bestScore>=6&&bestScore>storedScore+2?best:null;
+ return bestScore>=3&&bestScore>storedScore?best:null;
 }
 function difficultyLessonButton(t,x,i){
  let lessonId=x.lessonId||exerciseBy(t.id)?.questions?.[i]?.lessonId||t.lesson;
