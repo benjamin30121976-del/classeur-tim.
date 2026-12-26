@@ -14,7 +14,7 @@ import {retrySchoolHomework,schoolHomeworkRetakeStatus} from './school-homework-
 import {mathNov12ForParentImport,mathNov12Score} from '../maths-12nov-training.mjs';
 import {rawPoints,cappedPoints} from '../functions/xp.mjs';
 import {xpPeriodStart} from '../functions/xp-week-exception.mjs';
-import {buildMission,isMissionId,isMissionOpen} from '../functions/missions-v18.mjs';
+import {buildMission,isMissionId,isMissionOpen,isSchoolHoliday,monday} from '../functions/missions-v18.mjs';
 import {SPANISH_COURSE} from '../functions/spanish-training-curriculum.mjs';
 import {isMixedMissionId,mixedMission,mixedPlan,publicMixedMission,gradeMixedMission} from './mixed-challenges.mjs';
 import {sunday40Id,legacySundayIds,isSupersededSunday,SUNDAY40_ROLLOUT} from './sunday-40.mjs';
@@ -153,9 +153,12 @@ async function submitExercise(db,uid,payload){
  // Les défis quotidiens ENT importés sont des entraînements libres dès publication.
  if(exercise.timEntBatch===true&&['weekly','sunday'].includes(exercise.kind)){
   const today=parisDate(new Date()),dow=new Date(today+'T12:00:00Z').getUTCDay();
-  const due=exercise.period===today;
+  // Vacances scolaires : le défi du samedi/dimanche de la semaine en cours
+  // est validable n'importe quel jour (même identifiant, tentative unique).
+  const weekEnd=new Date(new Date(monday(today)+'T12:00:00Z').getTime()+6*86400000).toISOString().slice(0,10);
+  const due=exercise.period===today||(isSchoolHoliday(today)&&exercise.period>=monday(today)&&exercise.period<=weekEnd);
   const correctDay=exercise.kind==='daily'?(dow>=1&&dow<=5):
-   exercise.kind==='weekly'?dow===6:dow===0;
+   isSchoolHoliday(today)||(exercise.kind==='weekly'?dow===6:dow===0);
   const count=exercise.kind==='daily'?10:20;
   if(!due||!correctDay||!(exercise.publishedAt&&parisDate(new Date(exercise.publishedAt))<today)||exercise.category!=='challenge'||
       exercise.questions?.length!==count)
