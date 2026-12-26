@@ -271,3 +271,28 @@ test('vacances : samedi et dimanche ouverts tous les jours, verrou inchangé hor
   // Libellé vacances présent côté client, même règle serveur/client.
   assert.match(app, /Vacances : défi ouvert tous les jours/);
 });
+
+test('vérification 26/12 : badge vacances toutes vues, recherche sans undefined, entraînement courants marins, compteur physique', async () => {
+  // Badge ajouté avant les branches Parent/Tim/Invité : visible partout.
+  const badgeAt = app.indexOf("if(holiday&&ex)actions.append(badge('Vacances : défi ouvert tous les jours'))");
+  const parentAt = app.indexOf("else if(window.__TIM_PARENT&&!window.__TIM_GUEST)actions.append(button('Essai Parent");
+  assert.ok(badgeAt > 0 && parentAt > badgeAt);
+  assert.equal(app.match(/Vacances : défi ouvert tous les jours/g).length, 1);
+  // Recherche de notion : champs protégés, jamais d'undefined affiché.
+  assert.match(app, /description:\[l\.date,l\.summary\]\.filter\(Boolean\)\.join\(' · '\)/);
+  assert.doesNotMatch(app, /description:l\.date\+' · '\+l\.summary/);
+  // Entraînement libre PC_BIS08 : thème dédié + corrigés alignés.
+  globalThis.window = {};
+  await import('../tim-study-topics.js');
+  const topics = globalThis.window.TIM_STUDY_TOPICS;
+  const { STUDY_CORRECTIONS } = await import('../worker/study-corrections.mjs');
+  assert.equal(topics.length, STUDY_CORRECTIONS.length);
+  topics.forEach((t, i) => assert.equal(t.questions.length, STUDY_CORRECTIONS[i].length, t.title));
+  const ocean = topics.at(-1);
+  assert.equal(ocean.title, 'Courants marins et circulation thermohaline');
+  assert.ok(ocean.questions.length >= 10);
+  assert.ok(ocean.questions.every(([q]) => /courant|gulf|thermohaline|eau|océan|dense|vent|rotation/i.test(q)));
+  assert.ok(new RegExp(ocean.match, 'i').test('courants marins et circulation thermohaline'));
+  // Compteur physique explicite : séances ENT + leçons BIS.
+  assert.match(app, /Physique-chimie'\?n\+' cours et leçons \(séances ENT \+ BIS\)'/);
+});

@@ -1116,4 +1116,73 @@ window.TIM_STUDY_TOPICS=[
    ]
   ]
  }
+,
+ {
+ "subject": "Physique-chimie",
+ "match": "courants? marins?|circulations? (oceaniques?|thermohalines?)|thermohaline|gulf stream",
+ "title": "Courants marins et circulation thermohaline",
+ "terms": [
+  [
+   "Courant marin",
+   "Déplacement d'une masse d'eau dans l'océan."
+  ],
+  [
+   "Circulation thermohaline",
+   "Circulation profonde liée à la température (thermo) et au sel (haline)."
+  ],
+  [
+   "Gulf Stream",
+   "Courant de surface chaud qui remonte vers le Nord puis plonge en se refroidissant."
+  ],
+  [
+   "Densité de l'eau",
+   "L'eau froide et salée est plus dense et plonge ; l'eau chaude et peu salée reste en surface."
+  ]
+ ],
+ "method": [
+  "Surface : le vent produit les courants, la rotation de la Terre les dévie.",
+  "Profondeur : l'eau froide et salée, plus dense, plonge.",
+  "Gulf Stream : chaud en surface, il se refroidit vers le Nord et plonge.",
+  "Eau douce en excès : plongée ralentie, risque de refroidissement en Europe."
+ ],
+ "example": "Le Gulf Stream transporte l'eau chaude des tropiques vers le Nord ; refroidie et salée, cette eau plonge et alimente la circulation thermohaline profonde.",
+ "questions": [
+  [
+   "Qu'est-ce qui produit principalement les courants océaniques de surface ?"
+  ],
+  [
+   "Qu'est-ce qui dévie les courants marins de leur trajectoire ?"
+  ],
+  [
+   "Que transportent les courants marins entre les tropiques et les pôles ?"
+  ],
+  [
+   "Le Gulf Stream est-il un courant de surface ou de profondeur ?"
+  ],
+  [
+   "Que devient l'eau du Gulf Stream quand elle se refroidit en remontant vers le Nord ?"
+  ],
+  [
+   "Que signifie « thermo » dans circulation thermohaline ?"
+  ],
+  [
+   "Que signifie « haline » dans circulation thermohaline ?"
+  ],
+  [
+   "Pourquoi l'eau froide et salée plonge-t-elle au fond des océans ?"
+  ],
+  [
+   "Quel rôle joue la circulation thermohaline pour les eaux profondes ?"
+  ],
+  [
+   "Que peut provoquer un apport important d'eau douce sur la plongée des eaux du Gulf Stream ?"
+  ],
+  [
+   "Quelle conséquence possible en Europe si la plongée du Gulf Stream se bloque ?"
+  ],
+  [
+   "Une eau chaude et peu salée est-elle plus ou moins dense qu'une eau froide et salée ?"
+  ]
+ ]
+}
 ];
