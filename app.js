@@ -1604,7 +1604,19 @@ function difficultyLessonScore(lesson,tokens){
  for(const w of difficultyTokens((lesson.chapter||'')+' '+(lesson.topic||'')+' '+(lesson.group||'')))if(tokens.has(w))score+=1;
  return score;
 }
+function canonicalDifficultySubject(subject){
+ const key=norm(subject||'');
+ if(key.startsWith('math'))return 'Mathématiques';
+ if(key.startsWith('physique'))return 'Physique-chimie';
+ if(key.startsWith('histoire'))return 'Histoire-géographie';
+ if(key.startsWith('francais'))return 'Français';
+ if(key.startsWith('anglais'))return 'Anglais';
+ if(key.startsWith('espagnol'))return 'Espagnol';
+ if(key==='svt')return 'SVT';
+ return subject;
+}
 function difficultyLessonCatalog(subject){
+ subject=canonicalDifficultySubject(subject);
  const rows=[...(DATA.lessons||[])];
  const packs=[
   ['Mathématiques',window.TIM_MATHS_BIS_PACK?.lessons],
@@ -1619,13 +1631,14 @@ function difficultyLessonCatalog(subject){
  if(subject==='Espagnol'&&Array.isArray(window.TIM_SPANISH_SIMPLIFIED?.lessons))
   rows.push(...window.TIM_SPANISH_SIMPLIFIED.lessons.map(l=>({id:l.id,subject:'Espagnol',title:l.name})));
  const seen=new Set();
- return rows.filter(l=>l&&l.id&&subjectOf(l)===subject&&!/trace ent|seance ent sans contenu/i.test(norm(l.title||l.name||''))&&!seen.has(l.id)&&seen.add(l.id));
+ return rows.filter(l=>l&&l.id&&canonicalDifficultySubject(subjectOf(l))===subject&&!/trace ent|seance ent sans contenu/i.test(norm(l.title||l.name||''))&&!seen.has(l.id)&&seen.add(l.id));
 }
 /* Anciennes copies : le rattachement de leçon stocké est parfois générique
    ou décalé. Si une leçon de la même matière correspond nettement mieux au
    titre de l'exercice et à la question, on vise celle-là, en affichage
    seul, sans réécrire la copie. */
 function bestDifficultyLesson(t,x,subject,storedLesson){
+ subject=canonicalDifficultySubject(subject);
  if(!subject)return null;
  const tokens=difficultyTokens([t.title,x.question||x.prompt,x.skill,x.expected].filter(Boolean).join(' '));
  for(const w of difficultyTokens(subject))tokens.delete(w);
