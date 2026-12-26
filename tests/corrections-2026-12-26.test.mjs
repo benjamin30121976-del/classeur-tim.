@@ -337,11 +337,12 @@ test('carte devoirs pour demain : rentrée en vacances, demain en période scola
   assert.equal(school.target, '2027-01-05');
   assert.equal(school.title, 'Tes devoirs pour demain');
   assert.deepEqual([...school.tasks.map(t => t.subject)], ['Histoire-géographie']);
-  // Carte en haut de l'accueil, avant les défis ; correction immédiate annoncée.
+  // Carte en haut de l'accueil, avant les défis ; simple : matière, titre, XP, bouton.
   const homeAt = app.indexOf('renderTomorrow(root');
   assert.ok(homeAt > 0 && homeAt < app.indexOf("root.append(dailyMissionPanel()"));
-  assert.match(src, /Correction immédiate après validation/);
-  assert.match(src, /pas les mêmes/);
+  assert.doesNotMatch(src, /tomorrow-intro/);
+  assert.doesNotMatch(src, /Consigne ENT/);
+  assert.match(src, /Jusqu’à \+2 XP/);
   // Flux correction existant : explication + retour leçon après validation.
   assert.match(app, /Réponse attendue : /);
   assert.match(app, /Explication : '\+explanation/);

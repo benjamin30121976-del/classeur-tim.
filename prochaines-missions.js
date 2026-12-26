@@ -101,9 +101,6 @@ function card(task,opts,done,today,unlinked=false){
  node.append(pill(unlinked?'Entraînement créé dans le classeur':task.isExam?'Évaluation annoncée dans l’ENT':'Devoir indiqué dans l’ENT','type'));
  const meaningful=meaningfulDescription(task.title,task.description);
  if(meaningful)node.append(E('p','future-description',meaningful));
- if(!unlinked){
-  node.append(E('p','future-source','Consigne issue de l’ENT · Travail officiel'));
- }
  const matched=opts.bonuses.filter(ex=>linked(ex,task));
  const available=unlinked?(task.ex?[task.ex]:[]):matched;
  if(available.length&&!window.__TIM_GUEST){
@@ -223,8 +220,7 @@ function renderTomorrow(root,opts={}){
  section.setAttribute('aria-label',plan.title);
  const head=E('div','tomorrow-head');
  head.append(E('span','future-home-kicker',plan.holiday?'VACANCES · À PRÉPARER':'À FAIRE CE SOIR'),
-  E('h2','tomorrow-title',cap(plan.title)),
-  E('p','tomorrow-intro','Exercices comparables, pas les mêmes. Correction immédiate après validation.'));
+  E('h2','tomorrow-title',cap(plan.title)));
  section.append(head);
  const exerciseButton=(ex,taskTitle)=>{
   const completed=done.has(String(ex.id));
@@ -235,7 +231,7 @@ function renderTomorrow(root,opts={}){
   return makeButton(label,()=>opts.openBonus?.(ex.id),completed?'secondary':'primary');
  };
  if(!plan.tasks.length&&!plan.extra.length){
-  section.append(E('p','tomorrow-empty',plan.holiday?'Aucun devoir de rentrée annoncé dans les données ENT importées.':'Aucun devoir annoncé pour demain dans les données ENT importées.'));
+  section.append(E('p','tomorrow-empty',plan.holiday?'Aucun devoir pour la rentrée.':'Aucun devoir pour demain.'));
  }
  const list=E('div','tomorrow-list');
  for(const task of plan.tasks){
@@ -243,19 +239,13 @@ function renderTomorrow(root,opts={}){
   const top=E('div','future-card-head');
   top.append(E('span','future-subject',task.subject),pill(cap(formatDate(task.due)),'urgent'));
   row.append(top,E('h3','tomorrow-task-title',task.title));
-  // Présentation courte sur la carte : le détail complet reste dans À venir.
-  // Rien du tout si la consigne n'ajoute rien à l'intitulé.
-  const meaningful=meaningfulDescription(task.title,task.description);
-  if(meaningful){
-   let short=meaningful.replace(/\s+/g,' ').trim();
-   if(short.length>140)short=short.slice(0,139).trimEnd()+'…';
-   row.append(E('p','future-description',short));
-  }
-  row.append(E('p','future-source','Consigne ENT · jusqu’à +2 XP'));
+  // Carte simple (Benjamin) : matière, date, titre, XP, bouton. Le détail
+  // de la consigne reste dans la page À venir.
+  row.append(E('p','future-source','Jusqu’à +2 XP'));
   const actions=E('div','future-actions');
   for(const ex of task.exercises)actions.append(exerciseButton(ex,task.title));
   if(!task.exercises.length){
-   row.append(E('p','future-no-bonus','Exercice comparable à préparer pour ce devoir.'));
+   row.append(E('p','future-no-bonus','Pas encore d’exercice pour ce devoir.'));
    if(opts.openSubject)actions.append(makeButton('Voir la matière',()=>opts.openSubject(task.subject),'secondary'));
   }
   if(actions.children.length)row.append(actions);
@@ -264,7 +254,7 @@ function renderTomorrow(root,opts={}){
  for(const ex of plan.extra){
   const row=E('article','tomorrow-task future-'+subjectClass(ex.subject||''));
   row.append(E('span','future-subject',text(ex.subject||'Révision')),E('h3','tomorrow-task-title',text(ex.title||'Exercice comparable')));
-  row.append(E('p','future-source','Exercice comparable du classeur · correction immédiate · jusqu’à +2 XP'));
+  row.append(E('p','future-source','Jusqu’à +2 XP'));
   const actions=E('div','future-actions');actions.append(exerciseButton(ex,ex.title));row.append(actions);list.append(row);
  }
  if(list.children.length)section.append(list);
