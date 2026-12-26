@@ -1583,10 +1583,85 @@ function difficultyGroupLabel(skill,items){
  const first=items[0];
  return first?.x.subject||exerciseBy(first?.t.id)?.subject||'Autres notions';
 }
+const DIFFICULTY_STOPWORDS=new Set(['avec','dans','pour','sans','sous','chez','vers','exercice','exercices','question','questions','reponse','reponses','lecon','cours','methode','controle','entrainement','evaluation','bonus','devoir','devoirs','tim','quel','quelle','quels','quelles','comment','pourquoi','donner','calculer','ecrire','choisir','defi','jour','mission','grand','samedi','matieres','complete','completa','traduce','choose']);
+const DIFFICULTY_SYNONYMS={
+ nucleons:['atome','noyau'],nucleon:['atome','noyau'],protons:['atome','ions'],electrons:['atome','ions'],
+ cation:['ions'],anion:['ions'],ion:['ions'],charge:['ions'],
+ reactifs:['reaction'],produits:['reaction'],bulles:['reaction','acide'],solide:['ions','test'],solution:['ions','test'],
+ perimetre:['aires','aire'],bord:['perimetre','aires','aire'],cadre:['perimetre','aires','aire'],rectangle:['aires','aire'],rectangulaire:['aires','aire'],
+ hablar:['conjugaison','present'],presente:['conjugaison','present'],present:['conjugaison'],
+ lunes:['negations','saisons'],martes:['negations','saisons'],estudio:['negations'],
+ espanol:['conjugaison'],comprends:['present'],vais:['present'],college:['present']
+};
+function difficultyTokens(text,expandSynonyms=true){
+ const tokens=new Set(norm(text).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!DIFFICULTY_STOPWORDS.has(w)));
+ if(expandSynonyms)for(const w of [...tokens])for(const syn of DIFFICULTY_SYNONYMS[w]||[])tokens.add(syn);
+ return tokens;
+}
+function difficultyLessonScore(lesson,tokens){
+ let score=0;
+ for(const w of difficultyTokens(lesson.title||lesson.name,false))if(tokens.has(w))score+=3;
+ for(const w of difficultyTokens((lesson.chapter||'')+' '+(lesson.topic||'')+' '+(lesson.group||''),false))if(tokens.has(w))score+=1;
+ return score;
+}
+function canonicalDifficultySubject(subject){
+ const key=norm(subject||'');
+ if(key.startsWith('math'))return 'Mathématiques';
+ if(key.startsWith('physique'))return 'Physique-chimie';
+ if(key.startsWith('histoire'))return 'Histoire-géographie';
+ if(key.startsWith('francais'))return 'Français';
+ if(key.startsWith('anglais'))return 'Anglais';
+ if(key.startsWith('espagnol'))return 'Espagnol';
+ if(key==='svt')return 'SVT';
+ return subject;
+}
+function difficultyLessonCatalog(subject){
+ subject=canonicalDifficultySubject(subject);
+ const rows=[...(DATA.lessons||[])];
+ const packs=[
+  ['Mathématiques',window.TIM_MATHS_BIS_PACK?.lessons],
+  ['Physique-chimie',window.TIM_PHYSIQUE_PACK?.lessons],
+  ['Physique-chimie',window.TIM_PHYSIQUE_PACK?.bis],
+  ['Français',window.TIM_FR_PACK?.bis],['Français',window.TIM_FR_PACK?.lessons],
+  ['SVT',window.TIM_SVT_PACK?.bis],['SVT',window.TIM_SVT_PACK?.lessons],
+  ['Histoire-géographie',window.TIM_HG_PACK?.bis],['Histoire-géographie',window.TIM_HG_PACK?.lessons],
+  ['Anglais',window.TIM_ANGLAIS_PACK?.bis],['Anglais',window.TIM_ANGLAIS_PACK?.lessons]
+ ];
+ for(const [packSubject,list] of packs)if(packSubject===subject&&Array.isArray(list))rows.push(...list);
+ if(subject==='Espagnol'&&Array.isArray(window.TIM_SPANISH_SIMPLIFIED?.lessons))
+  rows.push(...window.TIM_SPANISH_SIMPLIFIED.lessons.map(l=>({id:l.id,subject:'Espagnol',title:l.name})));
+ const seen=new Set();
+ return rows.filter(l=>l&&l.id&&canonicalDifficultySubject(subjectOf(l))===subject&&!/trace ent|seance ent sans contenu/i.test(norm(l.title||l.name||''))&&!seen.has(l.id)&&seen.add(l.id));
+}
+/* Anciennes copies : le rattachement de leçon stocké est parfois générique
+   ou décalé. Si une leçon de la même matière correspond nettement mieux au
+   titre de l'exercice et à la question, on vise celle-là, en affichage
+   seul, sans réécrire la copie. */
+function bestDifficultyLesson(t,x,subject,storedLesson){
+ subject=canonicalDifficultySubject(subject);
+ if(!subject)return null;
+ const tokens=difficultyTokens([t.title,x.question||x.prompt,x.skill,x.expected].filter(Boolean).join(' '));
+ for(const w of difficultyTokens(subject))tokens.delete(w);
+ if(tokens.has('perimetre')||tokens.has('bord')){tokens.delete('rectangle');tokens.delete('rectangulaire');tokens.delete('longueur');tokens.delete('totale');}
+ if(!tokens.size)return null;
+ let best=null,bestScore=0;
+ for(const lesson of difficultyLessonCatalog(subject)){
+  const score=difficultyLessonScore(lesson,tokens);
+  if(score>bestScore){best=lesson;bestScore=score;}
+ }
+ if(!best)return null;
+ const storedScore=storedLesson?difficultyLessonScore(storedLesson,tokens):0;
+ const genericReview=/methode de controle|methode generale|revision generale|trace ent/i.test(norm(x.lessonReview||''));
+ if(genericReview||!storedLesson)return bestScore>=3?best:null;
+ return bestScore>=3&&bestScore>storedScore?best:null;
+}
 function difficultyLessonButton(t,x,i){
- const lessonId=x.lessonId||exerciseBy(t.id)?.questions?.[i]?.lessonId||t.lesson;
+ let lessonId=x.lessonId||exerciseBy(t.id)?.questions?.[i]?.lessonId||t.lesson;
  const subject=x.subject||exerciseBy(t.id)?.subject||(lessonId?subjectOf(lessonBy(lessonId)):null);
- const label='Revoir la leçon'+(x.lessonReview?' — '+x.lessonReview:(lessonId&&lessonBy(lessonId)?' — '+lessonBy(lessonId).title:''));
+ const better=bestDifficultyLesson(t,x,subject,lessonId?lessonBy(lessonId):null);
+ if(better)lessonId=better.id;
+ const lessonTitle=better?(better.title||better.name):(x.lessonReview||(lessonId&&lessonBy(lessonId)?lessonBy(lessonId).title:''));
+ const label='Revoir la leçon'+(lessonTitle?' — '+lessonTitle:'');
  if(subject&&typeof lessonId==='string'&&lessonId&&window.TIM_PEDAGOGY_NAVIGATE)
   return button(label,()=>window.TIM_PEDAGOGY_NAVIGATE(subject,lessonId),'plain');
  if(lessonId&&lessonBy(lessonId))return button(label,()=>openLesson(lessonId),'plain');
