@@ -750,4 +750,55 @@ export const STUDY_CORRECTIONS=[
    "why": "Cette distinction évite de conclure sans indice ou preuve suffisante."
   }
  ]
+,
+ [
+ {
+  "answer": "Le vent.",
+  "why": "Les courants de surface sont produits par le vent qui pousse l'eau en surface."
+ },
+ {
+  "answer": "La rotation de la Terre.",
+  "why": "La rotation de la Terre dévie les courants de surface."
+ },
+ {
+  "answer": "D'énormes quantités d'eau chaude et d'eau froide.",
+  "why": "Ils redistribuent l'énergie solaire reçue par la Terre."
+ },
+ {
+  "answer": "Un courant de surface, chaud.",
+  "why": "Le Gulf Stream est un courant de surface chaud qui remonte vers le Nord."
+ },
+ {
+  "answer": "Elle plonge en profondeur.",
+  "why": "Refroidie et salée, elle devient plus dense et plonge."
+ },
+ {
+  "answer": "La température.",
+  "why": "Thermo renvoie à la température, haline au sel."
+ },
+ {
+  "answer": "Le sel (la salinité).",
+  "why": "Haline renvoie à la teneur en sel de l'eau."
+ },
+ {
+  "answer": "Parce qu'elle est plus dense.",
+  "why": "Le froid et le sel augmentent la densité de l'eau."
+ },
+ {
+  "answer": "Elle assure leur renouvellement.",
+  "why": "Elle transfère l'eau froide et salée vers le fond et renouvelle les eaux profondes."
+ },
+ {
+  "answer": "La ralentir, voire la bloquer.",
+  "why": "L'eau douce diminue la salinité donc la densité : la plongée ralentit."
+ },
+ {
+  "answer": "Une forte baisse de la température.",
+  "why": "Moins d'eau chaude transportée vers le Nord refroidirait l'Europe."
+ },
+ {
+  "answer": "Moins dense.",
+  "why": "Chaleur et faible salinité diminuent la densité : elle reste en surface."
+ }
+]
 ];
