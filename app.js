@@ -1583,10 +1583,43 @@ function difficultyGroupLabel(skill,items){
  const first=items[0];
  return first?.x.subject||exerciseBy(first?.t.id)?.subject||'Autres notions';
 }
+const DIFFICULTY_STOPWORDS=new Set(['avec','dans','pour','sans','sous','chez','vers','exercice','exercices','question','questions','reponse','reponses','lecon','cours','methode','controle','entrainement','evaluation','bonus','devoir','devoirs','tim','quel','quelle','quels','quelles','comment','pourquoi','donner','calculer','ecrire','choisir']);
+function difficultyTokens(text){
+ return new Set(norm(text).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!DIFFICULTY_STOPWORDS.has(w)));
+}
+function difficultyLessonScore(lesson,tokens){
+ let score=0;
+ for(const w of difficultyTokens(lesson.title))if(tokens.has(w))score+=3;
+ for(const w of difficultyTokens((lesson.chapter||'')+' '+(lesson.topic||'')))if(tokens.has(w))score+=1;
+ return score;
+}
+/* Anciennes copies : le rattachement de leçon stocké est parfois générique
+   ou décalé. Si une leçon de la même matière correspond nettement mieux au
+   titre de l'exercice et à la question, on vise celle-là, en affichage
+   seul, sans réécrire la copie. */
+function bestDifficultyLesson(t,x,subject,storedLesson){
+ if(!subject||!Array.isArray(DATA.lessons))return null;
+ const tokens=difficultyTokens([t.title,x.question||x.prompt,x.skill].filter(Boolean).join(' '));
+ if(!tokens.size)return null;
+ let best=null,bestScore=0;
+ for(const lesson of DATA.lessons){
+  if(subjectOf(lesson)!==subject)continue;
+  const score=difficultyLessonScore(lesson,tokens);
+  if(score>bestScore){best=lesson;bestScore=score;}
+ }
+ if(!best||bestScore<6)return null;
+ const storedScore=storedLesson?difficultyLessonScore(storedLesson,tokens):0;
+ const genericReview=/methode de controle|methode generale|revision generale/i.test(norm(x.lessonReview||''));
+ if(storedLesson&&!genericReview&&bestScore<=storedScore+2)return null;
+ return best;
+}
 function difficultyLessonButton(t,x,i){
- const lessonId=x.lessonId||exerciseBy(t.id)?.questions?.[i]?.lessonId||t.lesson;
+ let lessonId=x.lessonId||exerciseBy(t.id)?.questions?.[i]?.lessonId||t.lesson;
  const subject=x.subject||exerciseBy(t.id)?.subject||(lessonId?subjectOf(lessonBy(lessonId)):null);
- const label='Revoir la leçon'+(x.lessonReview?' — '+x.lessonReview:(lessonId&&lessonBy(lessonId)?' — '+lessonBy(lessonId).title:''));
+ const better=bestDifficultyLesson(t,x,subject,lessonId?lessonBy(lessonId):null);
+ if(better)lessonId=better.id;
+ const lessonTitle=better?better.title:(x.lessonReview||(lessonId&&lessonBy(lessonId)?lessonBy(lessonId).title:''));
+ const label='Revoir la leçon'+(lessonTitle?' — '+lessonTitle:'');
  if(subject&&typeof lessonId==='string'&&lessonId&&window.TIM_PEDAGOGY_NAVIGATE)
   return button(label,()=>window.TIM_PEDAGOGY_NAVIGATE(subject,lessonId),'plain');
  if(lessonId&&lessonBy(lessonId))return button(label,()=>openLesson(lessonId),'plain');

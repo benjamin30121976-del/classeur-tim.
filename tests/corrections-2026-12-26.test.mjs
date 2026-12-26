@@ -57,12 +57,17 @@ test('carnet des erreurs : aucun JSON brut, libellés lisibles, lien par erreur'
   const ctx = {
     exerciseBy: () => null,
     lessonBy: () => null,
-    subjectOf: () => 'Espagnol',
+    subjectOf: item => item?.subject || 'Espagnol',
     button: (label, handler) => ({ label, handler }),
+    norm: v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(),
+    DATA: { lessons: [
+      { id: 'MA_PERIM', subject: 'Mathématiques', title: 'Périmètre et aire du rectangle', chapter: 'Géométrie' },
+      { id: 'MA_PROG', subject: 'Mathématiques', title: 'Programmes de calcul : écrire une formule', chapter: 'Calcul littéral' },
+    ] },
     window: { TIM_PEDAGOGY_NAVIGATE: () => {} },
   };
   vm.createContext(ctx);
-  vm.runInContext(code + ';this.storedAnswerText=storedAnswerText;this.difficultyGroupLabel=difficultyGroupLabel;this.difficultyAnswerLines=difficultyAnswerLines;', ctx);
+  vm.runInContext(code + ';this.storedAnswerText=storedAnswerText;this.difficultyGroupLabel=difficultyGroupLabel;this.difficultyAnswerLines=difficultyAnswerLines;this.bestDifficultyLesson=bestDifficultyLesson;', ctx);
   assert.equal(ctx.storedAnswerText('{"type":"fill","answer":"parallèles"}'), 'parallèles');
   assert.equal(ctx.storedAnswerText('{"c":"22","why":"protons et neutrons"}'), '22');
   assert.ok(!ctx.storedAnswerText('{"m":"Thalès","c":"parallèles","s":"2/5=4/10"}').includes('{'));
@@ -72,6 +77,12 @@ test('carnet des erreurs : aucun JSON brut, libellés lisibles, lien par erreur'
     { fieldResults: [{ label: 'Cadre 1', response: '2', expected: '3' }] }, { id: 'X' }, 0);
   assert.deepEqual([...lines], ['Cadre 1 — réponse donnée : 2 · attendue : 3']);
   assert.ok(app.includes('const review=difficultyLessonButton(t,x,i);'));
+  const better = ctx.bestDifficultyLesson(
+    { title: 'Périmètre du rectangle' },
+    { question: 'Calcule le périmètre du rectangle de longueur 8 cm et de largeur 5 cm', lessonReview: 'Programmes de calcul' },
+    'Mathématiques',
+    { id: 'MA_PROG', subject: 'Mathématiques', title: 'Programmes de calcul : écrire une formule', chapter: 'Calcul littéral' });
+  assert.equal(better?.id, 'MA_PERIM');
 });
 
 class FakeElement {
