@@ -1,6 +1,6 @@
-/* Physique-chimie — 21 exercices, 210 questions pédagogiques.
+/* Physique-chimie — 24 exercices, 240 questions pédagogiques.
    Ne jamais importer ce module dans le navigateur : les clés de réponse restent au serveur.
-   Les 7 leçons fournissent chacune 2 QCM et 1 exercice de réponses écrites. */
+   Les 8 leçons fournissent chacune 2 QCM et 1 exercice de réponses écrites. */
 import {QUESTIONS as Q1} from './physics-quiz-01.mjs';
 import {QUESTIONS as Q2} from './physics-quiz-02.mjs';
 import {QUESTIONS as Q3} from './physics-quiz-03.mjs';
@@ -8,12 +8,13 @@ import {QUESTIONS as Q4} from './physics-quiz-04.mjs';
 import {QUESTIONS as Q5} from './physics-quiz-05.mjs';
 import {QUESTIONS as Q6} from './physics-quiz-06.mjs';
 import {QUESTIONS as Q7} from './physics-quiz-07.mjs';
+import {QUESTIONS as Q8} from './physics-quiz-08.mjs';
 import {sameShortAnswer} from './short-answer-equivalence.mjs';
 
-export const PHYSICS_BANK_VERSION='pc-20261112-v1';
-const LESSONS=[Q1,Q2,Q3,Q4,Q5,Q6,Q7];
+export const PHYSICS_BANK_VERSION='pc-20261226-v2';
+const LESSONS=[Q1,Q2,Q3,Q4,Q5,Q6,Q7,Q8];
 const NAMES=['Je comprends les mots','J’applique la leçon','Je réponds seul'];
-const RE=/^PCQ_L(0[1-7])_0([1-3])$/;
+const RE=/^PCQ_L(0[1-8])_0([1-3])$/;
 export function physicsTrainingId(id){return typeof id==='string'&&RE.test(id);}
 function context(id){
  const m=RE.exec(String(id||''));if(!m)return null;
@@ -83,5 +84,5 @@ export function gradePhysicsTask(id,answers,bankVersion){
   xp:0,items,errorCounts:wrong.length?{[task.lessonId]:wrong.length}:{},
   lessonToReview:wrong.length?task.lessonId:null,bankVersion:PHYSICS_BANK_VERSION};
 }
-export const PHYSICS_BANK_TEST={validate:validQuestions,allIds:()=>Array.from({length:7},(_,i)=>
+export const PHYSICS_BANK_TEST={validate:validQuestions,allIds:()=>Array.from({length:8},(_,i)=>
  Array.from({length:3},(_,s)=>'PCQ_L0'+(i+1)+'_0'+(s+1))).flat()};

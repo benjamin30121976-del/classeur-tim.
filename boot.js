@@ -943,7 +943,7 @@ async function openSession(user){
    return r.data;
   },
   physicsTrainingTask:async(id)=>{
-   if(!/^PCQ_L0[1-7]_0[1-3]$/.test(String(id||'')))throw Error('Exercice de physique inconnu.');
+   if(!/^PCQ_L0[1-8]_0[1-3]$/.test(String(id||'')))throw Error('Exercice de physique inconnu.');
    const r=await cloudCallable('getPhysicsTrainingTask')({id});
    if(!r.data?.task||r.data.task.questions?.length!==10||
       r.data.task.questions.some(q=>!['qcm','text'].includes(q.kind)))
@@ -952,7 +952,7 @@ async function openSession(user){
   },
   physicsTrainingSubmit:async(id,answers,bankVersion)=>{
    if(activeUser?.uid!==TIM_UID)throw Error('Seul Tim peut valider un exercice.');
-   if(!/^PCQ_L0[1-7]_0[1-3]$/.test(String(id||''))||
+   if(!/^PCQ_L0[1-8]_0[1-3]$/.test(String(id||''))||
       !Array.isArray(answers)||answers.length!==10||
       answers.some(x=>!((Number.isInteger(x)&&x>=0&&x<=3)||
         (typeof x==='string'&&x.trim()&&x.length<=80))))
@@ -969,7 +969,7 @@ async function openSession(user){
   /* Un essai sur le compte Parent ne crée aucun résultat dans le dossier de Tim. */
   physicsTrainingPreviewSubmit:async(id,answers,bankVersion)=>{
    if(activeUser?.uid!==PARENT_UID)throw Error('Mode essai réservé au compte Parent.');
-   if(!/^PCQ_L0[1-7]_0[1-3]$/.test(String(id||''))||
+   if(!/^PCQ_L0[1-8]_0[1-3]$/.test(String(id||''))||
       !Array.isArray(answers)||answers.length!==10||
       answers.some(x=>!((Number.isInteger(x)&&x>=0&&x<=3)||
         (typeof x==='string'&&x.trim()&&x.length<=80))))
@@ -1270,7 +1270,7 @@ async function openSession(user){
    return {attempt:null,completed:Boolean(official)};
   },
   spanishEntTrainingTask:async(id)=>{
-   if(!/^ESE_L(?:0[1-9]|1[0-4]|16)_0[1-3]$/.test(String(id||'')))throw Error('Exercice espagnol inconnu.');
+   if(!/^ESE_L(?:0[1-9]|1[0-5]|16)_0[1-3]$/.test(String(id||'')))throw Error('Exercice espagnol inconnu.');
    if(window.TIM_ES12_STUDY?.isId(id)){
     const exercise=window.__TIM_DATA?.exercises?.find(x=>x.id===id);
     const task=window.TIM_ES12_STUDY.task(id,exercise);
@@ -1283,7 +1283,7 @@ async function openSession(user){
   },
   spanishEntTrainingPreview:async(id,answers,translationsUsed)=>{
    if(activeUser?.uid!==PARENT_UID)throw Error('Essai espagnol réservé au compte Parent.');
-   if(!/^ESE_L(?:0[1-9]|1[0-4]|16)_0[1-3]$/.test(String(id||''))||
+   if(!/^ESE_L(?:0[1-9]|1[0-5]|16)_0[1-3]$/.test(String(id||''))||
       !Array.isArray(answers)||answers.length!==10||
       !Array.isArray(translationsUsed)||translationsUsed.length!==10||
       translationsUsed.some(v=>typeof v!=='boolean')||
@@ -1304,7 +1304,7 @@ async function openSession(user){
   },
   spanishEntTrainingSubmit:async(id,answers,translationsUsed)=>{
    if(activeUser?.uid!==TIM_UID)throw Error('Seul Tim peut valider.');
-   if(!/^ESE_L(?:0[1-9]|1[0-4]|16)_0[1-3]$/.test(String(id||''))||
+   if(!/^ESE_L(?:0[1-9]|1[0-5]|16)_0[1-3]$/.test(String(id||''))||
       !Array.isArray(answers)||answers.length!==10||
       !Array.isArray(translationsUsed)||translationsUsed.length!==10||
       translationsUsed.some(v=>typeof v!=='boolean')||
@@ -2006,7 +2006,7 @@ async function openSession(user){
  }
  document.querySelectorAll('[data-nav="parent"]').forEach(el=>el.hidden=!isParent);
  document.getElementById('logout-button').onclick=()=>{try{sessionStorage.removeItem(TIM_CATALOGUE_KEY);}catch{}return signOut(auth);};
- const sc=document.createElement('script');sc.src='./app.js?v=notation-xp-20261226&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2&es=espagnol-rangement-20261208&access=stable-20261208&pc=physique-rangement-20261208&en=anglais-rangement-20261208&free=anglais-libre-20261208&exmenu=mobile-20261208&study=20261214-v6&parentPractice=20261219-v2&sun40=20261220-v1';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
+ const sc=document.createElement('script');sc.src='./app.js?v=ent-decembre-20261226&ui=lecons4-20261204&lecture=unique-20261204&exercices=maths-20261204&accueil=compact-20261204&xp=semaine-20261204&defis=grand-format-20261204&defis-fluides=20261204&invite=accueil-commun-20261204&ent-revision=20261207-v3&maths=maths-rangement-20261208&parent=parent-commun-20261208&layout=parent-pages-v2&es=espagnol-rangement-20261208&access=stable-20261208&pc=physique-rangement-20261208&en=anglais-rangement-20261208&free=anglais-libre-20261208&exmenu=mobile-20261208&study=20261214-v6&parentPractice=20261219-v2&sun40=20261220-v1';sc.onerror=()=>{stopApp();message('Le module pédagogique du classeur n’a pas chargé.');};
  sc.addEventListener('load',()=>{try{if(document.querySelector('.mission-hero'))window.TIM_INTRO_SHOW?.();}catch(e){console.warn('Animation d’ouverture indisponible :',e);}});
  document.body.append(sc);appLoaded=true;
 }

@@ -868,7 +868,7 @@ function appendChronologicalSpanish(root){
 }
 /* Sommaire unique : fiches historiques, séances spéciales et lots ENT dans les mêmes chapitres. */
 const SPANISH_GROUPS=['Se présenter, parler de ses goûts','La lettre et les correspondants','Horoscope et caractère','Articles, accords et possessifs','Conjugaison et révisions','Négations, saisons et calendrier','Compréhension orale et écrite','Archives ENT — séances à classer'];
-const SPANISH_LEGACY_GROUPS=[0,0,1,1,2,3,2,6,3,3,4,4,4,5];
+const SPANISH_LEGACY_GROUPS=[0,0,1,1,2,3,2,6,3,3,4,4,4,5,6];
 function spanishGroup(title){
  const t=String(title||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  if(/negation|hemisfer|hemispher|saison|septiembre|uniforme|calendrier/.test(t))return 5;
@@ -1004,6 +1004,12 @@ async function renderLessonOriginal(root,lessonId,section='course'){
  }
  if(String(lessonId)==='10099~6400554'&&window.TIM_SPANISH_NOV12?.renderOriginal){
   await window.TIM_SPANISH_NOV12.renderOriginal(root,section);
+  return;
+ }
+ if(String(lessonId)==='ENT-ES-20261209-CAMARA-OCULTA'){
+  const summary=window.TIM_SPANISH_SIMPLIFIED?.sourceSummary?.(String(lessonId));
+  root.append($('h4','','Séances ENT de décembre — relevé du 26/12/2026'),$('p','',summary||''));
+  root.append($('p','','Le texte original complet de ces séances n’a pas encore été importé dans la collecte ENT du classeur ; la leçon BIS et les exercices sont disponibles.'));
   return;
  }
  const pack=window.__TIM_DATA?.metadata?.spanishEnt;

@@ -17,7 +17,8 @@ const LESSONS=[
  ['10099~6400536','3 novembre','Tutoiement, politesse et contrôle'],
  ['10099~6400506','4 novembre','Réviser la conjugaison'],
  ['10099~6400487','5 novembre','Dix verbes au présent'],
- ['10099~6400554','12 novembre','12 novembre — No empiezo en septiembre : négations et saisons']
+ ['10099~6400554','12 novembre','12 novembre — No empiezo en septiembre : négations et saisons'],
+ ['ENT-ES-20261209-CAMARA-OCULTA','9–17 décembre','La cámara oculta : izquierda, derecha et les directions']
 ];
 const titles=['Je comprends les mots','Je complète les phrases','J’écris seul'];
 const ST={
@@ -59,10 +60,16 @@ const ENT_WHAT_WAS_DONE={
  '10099~6400536':'Réviser su et usted, puis préparer l’évaluation de compréhension et d’expression écrite.',
  '10099~6400506':'Évaluation de fin de séquence ; travail de conjugaison Práctica (photocopie du professeur).',
  '10099~6400487':'Réviser les dix verbes au présent pour l’évaluation de conjugaison et préparer la carte Plickers.',
- '10099~6400554':'Évaluation de conjugaison, compréhension écrite « No empiezo en septiembre » (groupe A) : no… sino, nunca, nada et hemisferio sur ; Plickers. Photocopie à finir pour mardi 17 novembre.'
+ '10099~6400554':'Évaluation de conjugaison, compréhension écrite « No empiezo en septiembre » (groupe A) : no… sino, nunca, nada et hemisferio sur ; Plickers. Photocopie à finir pour mardi 17 novembre.',
+ 'ENT-ES-20261209-CAMARA-OCULTA':'Séances ENT des 9, 10, 16 et 17 décembre 2026 (cahier de textes ENT, relevé du 26/12/2026) : « La cámara oculta », vocabulaire izquierda / derecha et directions. Exercice de la cámara oculta (izquierda/derecha) à corriger pour le mercredi 6 janvier 2027 ; fiche Frida Kahlo travaillée en classe, recherche de Tim à rendre le 6 janvier (déjà proposée en bonus devoirs).'
 };
-const LESSON_HELP_IDS=['L01','L04','L05','L05','L06','L07','L08','L07','L04','L11','L12','L10','L15','L15'];
+const LESSON_HELP_IDS=['L01','L04','L05','L05','L06','L07','L08','L07','L04','L11','L12','L10','L15','L15','L15'];
 const SPECIAL_HELP={
+ 'ENT-ES-20261209-CAMARA-OCULTA':[
+  ['Je confonds izquierda et derecha','a la izquierda = à gauche ; a la derecha = à droite. Astuce : « derecha » ressemble à « droit » — c’est le côté droit. Tout ce qui n’est pas derecha, c’est izquierda, la gauche.','Gira a la derecha. = Tourne à droite. Gira a la izquierda. = Tourne à gauche.'],
+  ['Comment donner un itinéraire complet ?','Enchaîne trois verbes : sigue todo recto (continue tout droit), gira (tourne), cruza la calle (traverse la rue). Ajoute en la esquina pour dire « au coin ».','Sigue todo recto, gira a la izquierda en la esquina y cruza la calle. = Continue tout droit, tourne à gauche au coin et traverse la rue.'],
+  ['Cerca de, lejos de : comment situer un lieu ?','cerca de = près de ; lejos de = loin de ; delante de = devant ; detrás de = derrière ; al lado de = à côté de. Après de + el, on contracte en del : cerca del colegio.','La tienda está cerca del colegio. = Le magasin est près du collège.']
+ ],
  '10099~6400534':[
   ['Pourquoi parle-t-on d’un anniversaire dans la lettre ?',
    'C’est une partie de la consigne d’expression écrite : tu écris à un correspondant, tu te présentes et tu l’invites. Ce n’est pas une leçon indépendante sur les fêtes.',
@@ -520,7 +527,7 @@ function summaryOf(attempts,where){
  const complete=attempts.length;
  const result=css(el('div'),ST.panel);
  const title=css(el('h3','Mes résultats' ),ST.title);result.append(title);
- p(result,complete+' / 45 exercices réalisés. Chaque exercice a 10 questions et ne peut être validé qu’une fois.','font-size:15px;color:#34445f;line-height:1.55');
+ p(result,complete+' / 48 exercices réalisés. Chaque exercice a 10 questions et ne peut être validé qu’une fois.','font-size:15px;color:#34445f;line-height:1.55');
  const totalXp=attempts.reduce((n,a)=>n+Number(a.xp||0),0);
  p(result,'XP gagnés avec les leçons d’espagnol : '+totalXp.toLocaleString('fr-FR')+' XP.','font-size:15px;font-weight:850;color:#263d89;line-height:1.55');
  if(complete>=3){

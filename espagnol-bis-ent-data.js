@@ -132,5 +132,133 @@ lessons['10099~6400554']={
  ],
  conjugations:['empezar']
 };
+/* Leçon BIS décembre — La cámara oculta, séances ENT des 9, 10, 16 et 17/12/2026
+   (relevé du 26/12/2026) ; directions de base, niveau 3e LV2. */
+verbs.girar={meaning:'tourner',forms:['giro','giras','gira','giramos','giráis','giran']};
+verbs.cruzar={meaning:'traverser',forms:['cruzo','cruzas','cruza','cruzamos','cruzáis','cruzan']};
+verbs.seguir={meaning:'suivre / continuer (e devient i)',forms:['sigo','sigues','sigue','seguimos','seguís','siguen']};
+lessons['ENT-ES-20261209-CAMARA-OCULTA']={
+ "id": "ENT-ES-20261209-CAMARA-OCULTA",
+ "title": "9–17 décembre — La cámara oculta : izquierda, derecha et les directions",
+ "goal": "Comprendre et donner des directions simples : a la izquierda, a la derecha, todo recto, girar, cruzar, et situer un lieu avec cerca de, lejos de, delante de, detrás de, al lado de.",
+ "steps": [
+  "D’abord, retiens le couple de base : a la izquierda = à gauche ; a la derecha = à droite. Ne les inverse pas : izquierda commence comme « i » de… rien du tout, alors imagine ta main gauche quand tu écris « izquierda ».",
+  "Pour continuer sans tourner : sigue todo recto (continue tout droit). Pour changer de direction : gira a la izquierda / gira a la derecha.",
+  "Pour traverser : cruza la calle (traverse la rue). Le coin de la rue se dit la esquina : en la esquina = au coin.",
+  "Pour situer : cerca de (près de), lejos de (loin de), delante de (devant), detrás de (derrière), al lado de (à côté de). Après de, on met le lieu : cerca del colegio.",
+  "Pour demander où se trouve quelque chose : ¿Dónde está…? — c’est la question de l’exercice de la cámara oculta à corriger pour le 6 janvier."
+ ],
+ "learn": [
+  "Distinguer a la izquierda et a la derecha sans les inverser.",
+  "Donner un itinéraire court avec todo recto, girar et cruzar.",
+  "Situer un lieu avec cerca de, lejos de, delante de, detrás de, al lado de.",
+  "Conjuguer girar, cruzar et seguir au présent."
+ ],
+ "examples": [
+  [
+   "Gira a la izquierda en la esquina.",
+   "Tourne à gauche au coin de la rue."
+  ],
+  [
+   "Sigue todo recto y cruza la calle.",
+   "Continue tout droit et traverse la rue."
+  ],
+  [
+   "La tienda está a la derecha, cerca de la esquina.",
+   "Le magasin est à droite, près du coin."
+  ],
+  [
+   "¿Dónde está la cámara oculta?",
+   "Où est la caméra cachée ?"
+  ],
+  [
+   "El parque está delante del colegio.",
+   "Le parc est devant le collège."
+  ],
+  [
+   "Cruza la calle en la esquina.",
+   "Traverse la rue au coin."
+  ],
+  [
+   "La biblioteca está al lado del parque.",
+   "La bibliothèque est à côté du parc."
+  ],
+  [
+   "Gira a la derecha y sigue todo recto.",
+   "Tourne à droite et continue tout droit."
+  ],
+  [
+   "Mi casa está lejos del colegio.",
+   "Ma maison est loin du collège."
+  ],
+  [
+   "El gato está detrás de la puerta.",
+   "Le chat est derrière la porte."
+  ]
+ ],
+ "vocab": [
+  [
+   "a la izquierda",
+   "à gauche"
+  ],
+  [
+   "a la derecha",
+   "à droite"
+  ],
+  [
+   "todo recto",
+   "tout droit"
+  ],
+  [
+   "girar",
+   "tourner"
+  ],
+  [
+   "cruzar",
+   "traverser"
+  ],
+  [
+   "la esquina",
+   "le coin (de la rue)"
+  ],
+  [
+   "la calle",
+   "la rue"
+  ],
+  [
+   "cerca de",
+   "près de"
+  ],
+  [
+   "lejos de",
+   "loin de"
+  ],
+  [
+   "delante de",
+   "devant"
+  ],
+  [
+   "detrás de",
+   "derrière"
+  ],
+  [
+   "al lado de",
+   "à côté de"
+  ],
+  [
+   "la cámara oculta",
+   "la caméra cachée"
+  ],
+  [
+   "¿Dónde está…?",
+   "Où est… ?"
+  ]
+ ],
+ "conjugations": [
+  "girar",
+  "cruzar",
+  "seguir"
+ ]
+};
 window.TIM_SPANISH_ENT_BIS={render,getLesson:id=>lessons[String(id)]||null,getVerb:id=>verbs[String(id)]||null,lessonIds:Object.keys(lessons),emptyIds:Object.keys(missing)};
 })();
