@@ -1593,15 +1593,15 @@ const DIFFICULTY_SYNONYMS={
  lunes:['negations','saisons'],martes:['negations','saisons'],estudio:['negations'],
  espanol:['conjugaison'],comprends:['present'],vais:['present'],college:['present']
 };
-function difficultyTokens(text){
+function difficultyTokens(text,expandSynonyms=true){
  const tokens=new Set(norm(text).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!DIFFICULTY_STOPWORDS.has(w)));
- for(const w of [...tokens])for(const syn of DIFFICULTY_SYNONYMS[w]||[])tokens.add(syn);
+ if(expandSynonyms)for(const w of [...tokens])for(const syn of DIFFICULTY_SYNONYMS[w]||[])tokens.add(syn);
  return tokens;
 }
 function difficultyLessonScore(lesson,tokens){
  let score=0;
- for(const w of difficultyTokens(lesson.title||lesson.name))if(tokens.has(w))score+=3;
- for(const w of difficultyTokens((lesson.chapter||'')+' '+(lesson.topic||'')+' '+(lesson.group||'')))if(tokens.has(w))score+=1;
+ for(const w of difficultyTokens(lesson.title||lesson.name,false))if(tokens.has(w))score+=3;
+ for(const w of difficultyTokens((lesson.chapter||'')+' '+(lesson.topic||'')+' '+(lesson.group||''),false))if(tokens.has(w))score+=1;
  return score;
 }
 function canonicalDifficultySubject(subject){
