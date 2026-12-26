@@ -80,7 +80,7 @@ function card(task,opts,done,today,unlinked=false){
  const diff=daysUntil(task.due,today);
  const node=E('article','future-card future-'+subjectClass(task.subject));
  const head=E('div','future-card-head');
- head.append(E('span','future-subject',task.subject),pill(diff===1?'DEMAIN':'J-'+diff,diff===1?'urgent':'countdown'));
+ head.append(E('span','future-subject',task.subject),pill(diff<0?'PASSÉ · toujours accessible':diff===0?'AUJOURD’HUI':diff===1?'DEMAIN':'J-'+diff,diff<0?'past':diff<=1?'urgent':'countdown'));
  node.append(head);
  const title=E('h3','future-task-title',task.title);node.append(title);
  node.append(E('p','future-task-date',cap(formatDate(task.due))));
@@ -120,10 +120,14 @@ function collect(data,now=new Date()){
  // Un devoir n'apparaît ici qu'à J-2 ou plus tôt.
  // À J-1, Tim le prépare dans les bonus déjà existants : pas de doublon.
  const today=parisToday(now);
- const all=packAssignments(data).filter(x=>daysUntil(x.due,today)>=2);
+ const assignments=packAssignments(data);
+ const all=assignments.filter(x=>daysUntil(x.due,today)>=2);
+ const pastAssignments=assignments.filter(x=>daysUntil(x.due,today)<0)
+  .sort((a,b)=>b.due.localeCompare(a.due)||a.subject.localeCompare(b.subject,'fr'));
  const allBonuses=bonuses(data);
  const later=all.map(task=>({...task,bonusCount:allBonuses.filter(ex=>linked(ex,task)).length}));
- return {today,all:later,later,examCount:later.filter(x=>x.isExam).length,
+ const past=pastAssignments.map(task=>({...task,bonusCount:allBonuses.filter(ex=>linked(ex,task)).length}));
+ return {today,all:later,later,past,examCount:later.filter(x=>x.isExam).length,
    withBonus:later.filter(x=>x.bonusCount>0).length,withoutBonus:later.filter(x=>x.bonusCount===0).length};
 }
 function render(root,opts={}){
@@ -148,7 +152,7 @@ function render(root,opts={}){
  }
  root.append(filters);
  const include=t=>selected==='all'||(selected==='exam'&&t.isExam)||(selected==='homework'&&!t.isExam);
- const sections=[['Les jours suivants','À partir d’après-demain : prépare tes devoirs et contrôles plusieurs jours à l’avance.',state.later]];
+ const sections=[['Les jours suivants','À partir d’après-demain : prépare tes devoirs et contrôles plusieurs jours à l’avance.',state.later],['Défis passés','Échéance dépassée, mais toujours accessibles : Tim peut encore les faire, rien n’est supprimé.',state.past||[]]];
  for(const [label,description,list] of sections){
   const section=E('section','future-section');
   section.append(E('h3','future-section-title',label),E('p','future-section-intro',description));
