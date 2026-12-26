@@ -117,7 +117,15 @@ export function buildMission(id,content,curriculum=null){
 // la semaine en cours sont ouverts tous les jours, sans attendre le week-end.
 // Hors vacances, verrouillage inchangé. Ajouter ici les prochaines vacances
 // zone C quand leurs dates officielles sont confirmées.
-export const SCHOOL_HOLIDAYS=[{label:'Vacances de Noël 2026',from:'2026-12-19',to:'2027-01-03'}];
+/* Dates officielles zone C (Montpellier) 2026-2027, service-public.gouv.fr
+   F31952 vérifié le 26/12/2026 : hiver du samedi 06/02/2027, reprise lundi
+   22/02 ; printemps du samedi 03/04/2027, reprise lundi 19/04. Bornes
+   inclusives ci-dessous = dernier jour sans classe. */
+export const SCHOOL_HOLIDAYS=[
+ {label:'Vacances de Noël 2026',from:'2026-12-19',to:'2027-01-03'},
+ {label:'Vacances d’hiver 2027',from:'2027-02-06',to:'2027-02-21'},
+ {label:'Vacances de printemps 2027',from:'2027-04-03',to:'2027-04-18'}
+];
 export function isSchoolHoliday(today){
  return validDate(today)&&SCHOOL_HOLIDAYS.some(h=>today>=h.from&&today<=h.to);
 }

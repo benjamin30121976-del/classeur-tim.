@@ -13,6 +13,7 @@ import {numericMathAnswerMatches} from './math-answer-equivalence.mjs';
 import {SUNDAY_BILAN_20261115} from './sunday-bilan-20261115.mjs';
 import {sunday40Id,buildSunday40,sundayDatesThrough,SUNDAY40_ROLLOUT} from './sunday-40.mjs';
 import {frozenSunday40} from './sunday40-frozen-20261220.mjs';
+import {EXTRA_BANKS} from './mixed-extra-banks.mjs';
 
 const n=(s)=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
  .replace(/[¿?¡!.,;:]/g,'').replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
@@ -272,7 +273,22 @@ for(const [i,rows] of FR_WRITTEN.entries()){
   B.fr[format].push(()=>txt(prompt,expected,why,format,alternatives,{lesson:'FR_BIS'+String(i+1).padStart(2,'0')}));
  }
 }
-const TITLES={es:'Espagnol',ma:'Mathématiques',pc:'Physique-chimie',en:'Anglais',sv:'SVT',hg:'Histoire-géographie',fr:'Français'};
+/* EMC (Benjamin, 26/12/2026) : l'EMC entre dans la rotation du défi du
+   jour à partir du 04/01/2027. Questions issues des leçons BIS EMC déjà au
+   classeur (HG_BIS06 Constitution/valeurs, HG_BIS07 Simone Veil/IVG,
+   HG_BIS08 Union européenne), mêmes questions serveur que l'histoire-géo. */
+B.em={mc:[],fill:[],short:[]};
+for(const i of [5,6,7]){
+ for(const [prompt,expected,wrong,why] of HG_QCM[i])B.em.mc.push(seed=>{
+  const pos=seed%4,choices=wrong.slice();choices.splice(pos,0,expected);
+  return mc(prompt,choices,pos,why,{lesson:'HG_BIS'+String(i+1).padStart(2,'0')});
+ });
+ for(const [j,[prompt,expected,why,alternatives]] of HG_WRITTEN[i].entries()){
+  const format=j%3===0?'fill':'short';
+  B.em[format].push(()=>txt(prompt,expected,why,format,alternatives,{lesson:'HG_BIS'+String(i+1).padStart(2,'0')}));
+ }
+}
+const TITLES={es:'Espagnol',ma:'Mathématiques',pc:'Physique-chimie',en:'Anglais',sv:'SVT',hg:'Histoire-géographie',fr:'Français',em:'EMC'};
 const BLUEPRINT=[
  [['es','mc'],['ma','reason'],['pc','short'],['es','fill'],['pc','mc'],['ma','fill'],['es','short'],['pc','reason'],['ma','short'],['es','fill']],
  [['ma','reason'],['pc','fill'],['es','short'],['pc','mc'],['ma','fill'],['es','mc'],['ma','reason'],['pc','short'],['es','fill'],['ma','short']],
@@ -295,7 +311,7 @@ function lessonFor(q,subject){
  }
  return subject==='es'?'L14':subject==='en'?'EN_BIS07':
   subject==='sv'?'SVT_BIS07':subject==='hg'?'HG_BIS08':
-  subject==='fr'?'FR_BIS07':'PC_BIS01';
+  subject==='fr'?'FR_BIS07':subject==='em'?'HG_BIS06':'PC_BIS01';
 }
 /* Deux questions d'anglais par défi quotidien à partir du 16 novembre.
    Préserver les questions et copies jusqu'au 15 novembre.
@@ -374,12 +390,31 @@ function withNewLessons(id,kind){
   kind==='weekly'?id>=weekId('2026-12-28'):
   id>='SUNDAY_20270103';
 }
-function selectQuestions(id,kind){
+/* Améliorations pédagogiques du 26/12/2026, entrée en vigueur le
+   04/01/2027 (rentrée) : banques élargies espagnol/maths/physique, EMC dans
+   le défi du jour, 2 questions ciblées carnet des erreurs. Les défis déjà
+   attribués (dont samedi 02/01 et dimanche 03/01 en vacances) ne changent pas. */
+const PEDAGO_ROLLOUT='20270104';
+function withPedago(id,kind){
+ return kind==='daily'?id.slice(4,12)>=PEDAGO_ROLLOUT:
+  kind==='weekly'?id>=weekId('2027-01-04'):
+  id>='SUNDAY_20270110';
+}
+const SUBJECT_CODES={Espagnol:'es','Mathématiques':'ma','Physique-chimie':'pc',Anglais:'en',SVT:'sv','Histoire-géographie':'hg','Français':'fr',EMC:'em'};
+function selectQuestions(id,kind,errorSeeds=[]){
  const missionNumber=kind==='daily'?Number(id.slice(-2))-(id.startsWith('DAY_20261113_')?3:0):0;
  const newLessons=withNewLessons(id,kind),newUsed={};
  const blueprint=withFr(id,kind)?SEVEN_BLUEPRINT:withHg(id,kind)?SIX_BLUEPRINT:withSvt(id,kind)?FIVE_BLUEPRINT:withEnglish(id,kind)?FOUR_BLUEPRINT:BLUEPRINT;
- const items=kind==='daily'?blueprint[missionNumber-1]:
+ let items=kind==='daily'?blueprint[missionNumber-1]:
   kind==='weekly'?[...blueprint[0],...blueprint[1]]:[...blueprint[1],...blueprint[2]];
+ const pedago=withPedago(id,kind);
+ if(pedago&&kind==='daily'){
+  // EMC : une question par mission, à la place d'une histoire-géographie
+  // (2 -> 1), format conservé. EMC 3/jour, histoire-géo 3/jour.
+  items=items.slice();
+  const hgAt=items.findIndex(([subject])=>subject==='hg');
+  if(hgAt>=0)items[hgAt]=['em',items[hgAt][1]];
+ }
  const dailyIndex=kind==='daily'?missionNumber-1:0;
  const rotationSeed=kind==='daily'?id.slice(0,12):id;
  const used={},selected=[];
@@ -387,22 +422,27 @@ function selectQuestions(id,kind){
   for(const [subject,format] of earlier)used[subject+'-'+format]=(used[subject+'-'+format]||0)+1;
  for(let i=0;i<items.length;i++){
   const [subject,format]=items[i],k=subject+'-'+format;
-  const options=B[subject][format];
+  const options=pedago&&EXTRA_BANKS[subject]?.[format]?[...B[subject][format],...EXTRA_BANKS[subject][format]]:B[subject][format];
   // En anglais, déplacer le point de départ chaque jour : 4 réponses
   // courtes, 1 QCM et 1 texte à trous. Les trois défis d'une journée
   // ne reprennent ainsi pas les mêmes questions, ni ceux de la veille.
-  const serial=['en','sv','hg','fr'].includes(subject)&&kind==='daily'?Math.floor(Date.parse(dayString(id.slice(4,12))+'T12:00:00Z')/86400000):0;
+  const serial=['en','sv','hg','fr','em'].includes(subject)&&kind==='daily'?Math.floor(Date.parse(dayString(id.slice(4,12))+'T12:00:00Z')/86400000):0;
   const index=subject==='en'&&kind==='daily'?
    serial*(format==='short'?4:1)+(used[k]||0):
    subject==='sv'&&kind==='daily'?serial*(format==='mc'?3:format==='short'?2:1)+(used[k]||0):
    subject==='hg'&&kind==='daily'?serial*(format==='mc'?3:format==='fill'?2:1)+(used[k]||0):
+   subject==='em'&&kind==='daily'?serial*3+missionNumber+(used[k]||0):
    subject==='fr'&&kind==='daily'?((serial-20787)*3+(Number(id.slice(-2))-1))*2+(used[k]||0):
    hash(rotationSeed+'|'+k)%options.length+(used[k]||0);
   used[k]=(used[k]||0)+1;
   const seed=hash(rotationSeed+'|'+k+'|'+index);
   // Première question d'espagnol et de physique-chimie du défi : elle porte
   // sur la nouvelle leçon de décembre, en rotation selon la date.
-  const fresh=newLessons&&NEW_LESSON_QUESTIONS[subject]?.[format]&&!newUsed[subject]?
+  // Dès le 04/01/2027, la nouvelle leçon de décembre ne force plus chaque
+  // jour la seule question d'espagnol/physique : lundi, mercredi, vendredi
+  // seulement, pour laisser tourner les banques élargies les autres jours.
+  const freshDays=!pedago||kind!=='daily'||[1,3,5].includes(new Date(dayString(id.slice(4,12))+'T12:00:00Z').getUTCDay());
+  const fresh=freshDays&&newLessons&&NEW_LESSON_QUESTIONS[subject]?.[format]&&!newUsed[subject]?
    NEW_LESSON_QUESTIONS[subject][format]:null;
   if(fresh)newUsed[subject]=true;
   const question=fresh?fresh[hash(rotationSeed+'|nouvelle-lecon|'+subject)%fresh.length](seed):
@@ -410,6 +450,31 @@ function selectQuestions(id,kind){
   selected.push({...question,subject:TITLES[subject],lessonId:lessonFor(question,subject),
    sourceId:'mix-'+subject+'-'+format+'-'+index,skill:TITLES[subject]+': '+format,
    difficulty:['facile','moyenne','difficile'][hash(id+'|diff|'+i)%3]});
+ }
+ /* Carnet des erreurs : 2 questions ciblées sur les notions récemment
+    ratées (errorSeeds fournis par le serveur pour Tim uniquement, erreurs
+    antérieures au jour du défi pour un questionnaire déterministe).
+    On remplace 2 questions de même format par une question de la matière
+    de l'erreur ; total et formats inchangés. Sans erreur exploitable,
+    questions normales. Invité/Parent : aucun errorSeed, rien de personnel. */
+ if(pedago&&kind==='daily'&&Array.isArray(errorSeeds)&&errorSeeds.length){
+  const seeds=errorSeeds.filter(e=>e&&SUBJECT_CODES[e.subject]).slice(0,2);
+  const replaced=new Set();
+  for(const seedError of seeds){
+   const code=SUBJECT_CODES[seedError.subject];
+   const usable=q=>q.format!=='reason'&&(B[code][q.format]?.length||EXTRA_BANKS[code]?.[q.format]?.length);
+   let at=selected.findIndex((q,i)=>!replaced.has(i)&&usable(q)&&TITLES[code]===q.subject);
+   if(at<0)at=selected.findIndex((q,i)=>!replaced.has(i)&&usable(q));
+   if(at<0)continue;
+   replaced.add(at);
+   const format=selected[at].format;
+   const bank=(EXTRA_BANKS[code]?.[format]?[...B[code][format],...EXTRA_BANKS[code][format]]:B[code][format])||[];
+   if(!bank.length)continue;
+   const pick=bank[hash(id+'|carnet|'+(seedError.skill||code))%bank.length](hash(id+'|carnet-seed|'+(seedError.skill||code)));
+   selected[at]={...pick,subject:TITLES[code],lessonId:seedError.lessonId||lessonFor(pick,code),
+    sourceId:'carnet-'+code+'-'+format,skill:seedError.skill||TITLES[code]+': '+format,
+    review:true,reviewSkill:seedError.skill||null,difficulty:selected[at].difficulty};
+  }
  }
  // Deux QCM, trois textes à compléter, trois réponses courtes,
  // deux raisonnements pour dix questions. Chaque série contient exactement
@@ -463,14 +528,14 @@ export function isMixedMissionId(id){
  return Boolean(sunday&&sunday[1]>='20261115'&&validDay(sunday[1])&&
   new Date(dayString(sunday[1])+'T12:00:00Z').getUTCDay()===0);
 }
-export function mixedMission(id){
+export function mixedMission(id,errorSeeds=[]){
  if(sunday40Id(id))return frozenSunday40(id)||buildSunday40(id,sundayBaseQuestions(id));
  if(id==='SUNDAY_BILAN_20261115')return SUNDAY_BILAN_20261115;
  if(!isMixedMissionId(id))return null;
  const daily=/^DAY_(20\d{6})_(0[1-6])$/.exec(id),sunday=/^SUNDAY_(20\d{6})$/.exec(id);
  const kind=daily?'daily':sunday?'sunday':'weekly';
  const period=daily?dayString(daily[1]):sunday?dayString(sunday[1]):id;
- const questions=selectQuestions(id,kind);
+ const questions=selectQuestions(id,kind,errorSeeds);
  const four=withEnglish(id,kind);
  const five=withSvt(id,kind);
  const six=withHg(id,kind);
@@ -479,14 +544,14 @@ export function mixedMission(id){
  if(questions.length!==count)throw Error('Défi incomplet');
  return {id,title:kind==='daily'?'Défi du jour · Mission '+(Number(daily[2])-(daily[1]==='20261113'?3:0))+' / 3':
    kind==='weekly'?'Grand défi du samedi · '+(seven?'Sept':six?'Six':five?'Cinq':four?'Quatre':'Trois')+' matières':'Grand défi du dimanche · Révisions depuis la rentrée',
-  description:count+' questions mélangées : espagnol, mathématiques, physique-chimie'+(four?', anglais':'')+(five?', SVT':'')+(six?', histoire-géographie':'')+(seven?', français':'')+'. Rédaction et raisonnement.',
+  description:count+' questions mélangées : espagnol, mathématiques, physique-chimie'+(four?', anglais':'')+(five?', SVT':'')+(six?', histoire-géographie':'')+(seven?', français':'')+(withPedago(id,kind)&&kind==='daily'?', EMC':'')+'. Rédaction et raisonnement.',
   level:kind==='daily'?'Mission quotidienne':kind==='weekly'?'Contrôle du samedi':'Grand contrôle du dimanche',
   subject:'Défis',lesson:questions[0].lessonId,kind,category:'challenge',period,
   questionBank:'mixed-202611-v1',
   realLessons:[...new Set(questions.map(q=>q.lessonId).filter(Boolean))],
   questions};
 }
-export function mixedPlan(now=new Date()){
+export function mixedPlan(now=new Date(),errorSeeds=[]){
  const today=parisDay(now),compact=today.replace(/-/g,''),dow=new Date(today+'T12:00:00Z').getUTCDay();
  // Les missions espagnoles _01 à _03 du 13 novembre ne doivent jamais
  // être remplacées par un questionnaire différent après validation.
@@ -499,7 +564,7 @@ export function mixedPlan(now=new Date()){
  const archive=today>=SUNDAY40_ROLLOUT?sundayDatesThrough(sundayDate).filter(id=>id!==sunday):[];
  const oldCurrent=sunday===proposed?legacy:null;
  const ids=[...dailyIds,weekly,sunday,...(oldCurrent?[oldCurrent]:[])];
- return {day:today,dailyIds,weekly,sunday,sundayArchive:[sunday,...archive].filter(sunday40Id),exercises:ids.map(mixedMission).filter(Boolean)};
+ return {day:today,dailyIds,weekly,sunday,sundayArchive:[sunday,...archive].filter(sunday40Id),exercises:ids.map(id=>mixedMission(id,id.startsWith('DAY_')?errorSeeds:[])).filter(Boolean)};
 }
 export function publicMixedMission(mission){
  if(!mission)return null;
@@ -674,8 +739,9 @@ export function gradeMixedMission(mission,responses,translationsUsed=[],{allowIn
   return {question:q.q,response:raw,correct:points===1,points,
    expected:q.type==='mc'?q.options[q.right]:q.right,subject:q.subject,
    skill:q.skill,lessonId:q.lessonId,
-   explanation:points===0.5?'Réponse proche : vérifie les accents et la lettre ñ. '+q.why:correct?q.why:
-     'La réponse « '+(!raw.trim()?'Sans réponse':q.type==='mc'?q.options[Number(raw)]??raw:raw)+' » ne correspond pas aux formes reconnues pour cette consigne. Réponse modèle : « '+(q.type==='mc'?q.options[q.right]:q.right)+' ». '+q.why};
+   review:q.review===true,reviewSuccess:q.review===true&&points===1,
+   explanation:(q.review===true&&points===1?'Bravo : notion du carnet des erreurs réussie. ':'')+(points===0.5?'Réponse proche : vérifie les accents et la lettre ñ. '+q.why:correct?q.why:
+     'La réponse « '+(!raw.trim()?'Sans réponse':q.type==='mc'?q.options[Number(raw)]??raw:raw)+' » ne correspond pas aux formes reconnues pour cette consigne. Réponse modèle : « '+(q.type==='mc'?q.options[q.right]:q.right)+' ». '+q.why)};
  });
  const count=translationsUsed.filter((v,i)=>v===true&&mission.questions[i]?.subject==='Espagnol').length;
  return {score,total:mission.questions.length,needsReview:false,answers,

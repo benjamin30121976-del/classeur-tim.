@@ -74,9 +74,48 @@ function checkOrigin(req){
  const fetchSite=req.headers.get('Sec-Fetch-Site');
  if(fetchSite==='cross-site')throw new ApiFault(403,'origin-denied');
 }
-async function resolveExercise(db,id,{parentPractice=false}={}){
+/* Carnet des erreurs dans le défi du jour (Benjamin, 26/12/2026).
+   Erreurs récentes de Tim, antérieures au jour du défi (questionnaire
+   déterministe entre l'affichage et la validation), notion pas encore
+   réussie 2 fois ensuite. Lecture seule, aucune copie modifiée.
+   Invité et Parent essai : jamais d'errorSeed, rien de personnel. */
+const ERROR_SUBJECTS=new Set(['Espagnol','Mathématiques','Physique-chimie','Anglais','SVT','Histoire-géographie','Français','EMC']);
+async function timErrorSeeds(db,missionDay){
+ try{
+  const [notes,attempts]=await Promise.all([
+   db.listEqual?db.listEqual('privateAttempts','authorUid',TIM_UID):db.list('privateAttempts',1000),
+   db.listEqual?db.listEqual('attempts','authorUid',TIM_UID):db.list('attempts',1000)]);
+  const meta=new Map(attempts.map(x=>[x.id,x.data||{}]));
+  const rows=notes.filter(x=>x.data?.authorUid===TIM_UID&&Array.isArray(x.data.answers))
+   .map(x=>({id:x.id,answers:x.data.answers,
+    day:String(meta.get(x.id)?.submittedAt||x.data.submittedAt||'').slice(0,10),
+    released:(meta.get(x.id)?.correctionStatus||'released')==='released'}))
+   .filter(r=>r.released&&/^\d{4}-\d{2}-\d{2}$/.test(r.day)&&r.day<missionDay)
+   .sort((a,b)=>a.day.localeCompare(b.day));
+  const successAfter=new Map(),errors=[];
+  for(const row of rows)for(const a of row.answers){
+   if(!a||!ERROR_SUBJECTS.has(a.subject)||!a.skill)continue;
+   if(a.correct===true)successAfter.set(a.skill,(successAfter.get(a.skill)||0)+1);
+   else if(a.correct===false)errors.push({subject:a.subject,skill:a.skill,lessonId:a.lessonId||null,day:row.day,
+    successesAtError:successAfter.get(a.skill)||0});
+  }
+  const seen=new Set(),seeds=[];
+  for(const e of errors.slice().reverse()){
+   if(seen.has(e.skill))continue;
+   // Sortie du carnet : notion réussie 2 fois après l'erreur.
+   if((successAfter.get(e.skill)||0)-e.successesAtError>=2)continue;
+   seen.add(e.skill);seeds.push(e);
+   if(seeds.length>=2)break;
+  }
+  return seeds;
+ }catch{return [];}
+}
+async function resolveExercise(db,id,{parentPractice=false,uid=null}={}){
  if(isMixedMissionId(id)){
-  const mission=mixedMission(id);
+  const daily=/^DAY_(\d{4})(\d{2})(\d{2})_/.exec(id);
+  const seeds=!parentPractice&&uid===TIM_UID&&daily?
+   await timErrorSeeds(db,daily[1]+'-'+daily[2]+'-'+daily[3]):[];
+  const mission=mixedMission(id,seeds);
   if(!mission)throw new ApiFault(404,'mission-not-found');
   if(!parentPractice&&!isMissionOpen(mission)&&!(id==='SUNDAY_BILAN_20261115'&&parisDate(new Date())==='2026-11-15'))throw new ApiFault(409,'mission-not-open');
   return {exercise:{...publicMixedMission(mission),enabled:true},key:null,mixedSource:mission};
@@ -145,7 +184,7 @@ async function submitExercise(db,uid,payload){
  if(!validId(id)||!Array.isArray(answers)||answers.length>(sunday40Id(id)?40:30)||
   answers.some(x=>!['string','number','boolean'].includes(typeof x)||String(x).length>2000))
   throw new ApiFault(400,'invalid-exercise');
- const {exercise,key,spanishSource,mixedSource}=await resolveExercise(db,id);
+ const {exercise,key,spanishSource,mixedSource}=await resolveExercise(db,id,{uid});
  if(exercise.enabled!==true)throw new ApiFault(409,'exercise-closed');
  // Un nouveau défi ENT daté ne peut être remis qu'à son jour prévu.
  // La date est revérifiée côté serveur, pas seulement cachée dans l'interface.
@@ -1185,7 +1224,8 @@ async function getSunday40Mission(db,uid,payload){
 }
 async function getMixedChallengePlan(db,uid){
  allowedFamily(uid);
- const plan=mixedPlan(new Date());
+ const seeds=uid===TIM_UID?await timErrorSeeds(db,parisDate(new Date())):[];
+ const plan=mixedPlan(new Date(),seeds);
  return {...plan,exercises:plan.exercises.map(publicMixedMission)};
 }
 async function getSpanishDailyMissions(db,uid){

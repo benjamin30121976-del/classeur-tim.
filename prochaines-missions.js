@@ -193,7 +193,7 @@ function renderTeaser(root,data,open){
  * devoirs comparables déjà rattachés à la consigne ENT, jamais l'exercice
  * du professeur lui-même. Correction immédiate et lien leçon : moteur
  * d'exercice existant, barème XP inchangé. */
-const SCHOOL_HOLIDAYS=[['2026-12-19','2027-01-03']]; // Noël zone C, même règle que défis/XP
+const SCHOOL_HOLIDAYS=[['2026-12-19','2027-01-03'],['2027-02-06','2027-02-21'],['2027-04-03','2027-04-18']]; // Zone C officiel 2026-2027, même règle que défis/XP
 const isSchoolHoliday=d=>SCHOOL_HOLIDAYS.some(([a,b])=>d>=a&&d<=b);
 function addDays(date,n){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 function tomorrowPlan(data,now=new Date()){

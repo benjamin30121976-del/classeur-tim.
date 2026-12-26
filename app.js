@@ -1670,13 +1670,27 @@ function difficultyLessonButton(t,x,i){
 function renderDifficulties(){
  const root=clear(document.getElementById('difficulties-content'));
  if(window.__TIM_GUEST){root.append(notice('Les erreurs et les résultats personnels sont réservés au compte Tim et au Parent.'));return;}
- const done=attempts().filter(t=>(t.correctionStatus==='released'&&Array.isArray(t.answers)&&t.answers.length>0));
- const errs=[];
- for(const t of done){for(const [i,x] of t.answers.entries())if(x.correct===false)errs.push({t,x,i});}
+ const done=attempts().filter(t=>(t.correctionStatus==='released'&&Array.isArray(t.answers)&&t.answers.length>0))
+  .slice().sort((a,b)=>String(a.submittedAt||a.date||a.id).localeCompare(String(b.submittedAt||b.date||b.id)));
+ /* Sortie du carnet (Benjamin, 26/12/2026) : une erreur disparaît du carnet
+    quand la même notion a été réussie 2 fois dans des exercices postérieurs.
+    Affichage seul : copies, notes et XP ne sont jamais effacés. */
+ const successes=new Map(),errs=[];let resolved=0;
+ for(const t of done)for(const [i,x] of t.answers.entries()){
+  if(x.correct===true&&x.skill)successes.set(x.skill,(successes.get(x.skill)||0)+1);
+  else if(x.correct===false)errs.push({t,x,i,successesAtError:x.skill?(successes.get(x.skill)||0):0});
+ }
+ const openErrs=errs.filter(e=>{
+  const later=e.x.skill?(successes.get(e.x.skill)||0)-e.successesAtError:0;
+  if(later>=2){resolved++;return false;}
+  return true;
+ });
+ errs.length=0;errs.push(...openErrs);
  const stats=E('div','mini-grid');
  stats.append(E('div','info-stat',done.length+' exercices'),E('div','info-stat',errs.length+' erreurs'),E('div','info-stat',getRelevantRemedials().length+' aides'));
  root.append(stats);
  if(!done.length){root.append(notice('Aucun exercice validé. Les difficultés apparaîtront après la première correction.'));return;}
+ if(resolved)root.append(notice(resolved+' erreur(s) corrigée(s) : notion réussie 2 fois ensuite, sortie(s) du carnet. Les copies restent conservées.','banner-good'));
  if(!errs.length){root.append(notice('Aucune erreur dans les exercices validés. Cela ne signifie pas que toutes les notions sont maîtrisées.','banner-good'));return;}
  const groups={};
  for(const e of errs){const s=e.x.skill||'autre';(groups[s]??=[]).push(e);}
