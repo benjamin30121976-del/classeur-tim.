@@ -211,9 +211,13 @@ function renderTomorrow(root,opts={}){
   E('h2','tomorrow-title',cap(plan.title)),
   E('p','tomorrow-intro','Exercices comparables à ceux du professeur, sur la même leçon — pas les mêmes. Correction immédiate après validation, avec l’explication et le retour à la leçon.'));
  section.append(head);
- const exerciseButton=ex=>{
+ const exerciseButton=(ex,taskTitle)=>{
   const completed=done.has(String(ex.id));
-  const label=(window.__TIM_GUEST?'Consulter l’exercice':completed?'Voir la correction':'Faire l’exercice')+' · '+text(ex.title||'Révision comparable');
+  const action=window.__TIM_GUEST?'Consulter l’exercice':completed?'Voir la correction':'Faire l’exercice';
+  // Libellé court : le titre du devoir est déjà juste au-dessus du bouton.
+  let short=text(ex.title||'').replace(/^Bonus devoir\s*[—-]\s*/i,'').trim();
+  if(short.length>44)short=short.slice(0,43).trimEnd()+'…';
+  const label=short&&short!==text(taskTitle||'')?action+' · '+short:action;
   return makeButton(label,()=>opts.openBonus?.(ex.id),completed?'secondary':'primary');
  };
  if(!plan.tasks.length&&!plan.extra.length){
@@ -228,7 +232,7 @@ function renderTomorrow(root,opts={}){
   if(task.description)row.append(E('p','future-description',task.description));
   row.append(E('p','future-source','Consigne issue de l’ENT · exercice du classeur comparable, correction immédiate · jusqu’à +2 XP'));
   const actions=E('div','future-actions');
-  for(const ex of task.exercises)actions.append(exerciseButton(ex));
+  for(const ex of task.exercises)actions.append(exerciseButton(ex,task.title));
   if(!task.exercises.length){
    row.append(E('p','future-no-bonus','Exercice comparable à préparer pour ce devoir.'));
    if(opts.openSubject)actions.append(makeButton('Voir la matière',()=>opts.openSubject(task.subject),'secondary'));
@@ -240,7 +244,7 @@ function renderTomorrow(root,opts={}){
   const row=E('article','tomorrow-task future-'+subjectClass(ex.subject||''));
   row.append(E('span','future-subject',text(ex.subject||'Révision')),E('h3','tomorrow-task-title',text(ex.title||'Exercice comparable')));
   row.append(E('p','future-source','Exercice comparable du classeur · correction immédiate · jusqu’à +2 XP'));
-  const actions=E('div','future-actions');actions.append(exerciseButton(ex));row.append(actions);list.append(row);
+  const actions=E('div','future-actions');actions.append(exerciseButton(ex,ex.title));row.append(actions);list.append(row);
  }
  if(list.children.length)section.append(list);
  if(opts.openAll)section.append(makeButton('Voir tous les devoirs et contrôles',opts.openAll,'secondary tomorrow-all'));
