@@ -2241,7 +2241,7 @@ function missionCard(kind){
  const ex=DATA.exercises.find(x=>x.id===id),sunday=kind==='sunday';
  const legacyIds=sunday?(ex?.legacySundayIds|| (id==='SUNDAY_BILAN_20261115'?['SUNDAY_20261115']:[])):[];
  const legacySundayDone=legacyIds.map(attemptFor).find(Boolean),done=ex&&(attemptFor(ex.id)||legacySundayDone);
- const upgraded=sunday&&ex?.sundayVersion==='40-20261220-v1';
+ const upgraded=sunday&&(ex?.sundayVersion==='40-20261220-v1'||ex?.questions?.length===40);
  const c=E('section',sunday?'sunday-card game-challenge':'weekly-card game-challenge');
  const head=E('div','challenge-top');
  head.append(E('strong','',sunday?'👑 GRAND DÉFI DU DIMANCHE':'🏆 DÉFI DU SAMEDI'),E('span','challenge-xp-tag',sunday?'JUSQU’À +20 XP':'JUSQU’À +10 XP'));
@@ -2249,7 +2249,7 @@ function missionCard(kind){
  const body=E('div','challenge-main'),copy=E('div','challenge-main-copy');
  if(!ex||sunday&&!upgraded&&meta.today>='2026-12-20'){copy.append(E('p','challenge-detail',sunday?'Le questionnaire de 40 questions doit être confirmé par le serveur. Actualise le classeur.':'Le grand contrôle nécessite au moins 20 questions issues des cours disponibles.'));}
  else{
-  copy.append(E('p','challenge-detail',id==='SUNDAY_BILAN_20261115'?'20 questions : 10 sur les cours de la semaine et 10 révisions depuis septembre. Réponses écrites en plusieurs cadres.':sunday?(upgraded?'40 questions sur les leçons depuis la rentrée : 10 faciles, 20 intermédiaires, 10 difficiles.':'20 questions de révision sur les leçons depuis la rentrée.'):'20 questions sur les leçons de la semaine et les révisions.'));
+  copy.append(E('p','challenge-detail',id==='SUNDAY_BILAN_20261115'?'20 questions : 10 sur les cours de la semaine et 10 révisions depuis septembre. Réponses écrites en plusieurs cadres.':sunday?(upgraded?'40 questions sur les leçons depuis le début de l’année : 10 faciles, 20 intermédiaires, 10 difficiles.':(ex.questions?.length||20)+' questions de révision sur les leçons depuis le début de l’année.'):'20 questions sur les leçons de la semaine et les révisions.'));
   copy.append(E('p','challenge-meta',ex.realLessons.length+' leçon'+(ex.realLessons.length>1?'s':'')+' · '+(sunday?'Depuis septembre':'Contrôle hebdomadaire')));
   copy.append(E('p','challenge-success',upgraded?'🎯 40/40 · note 20/20 : +20 XP':'🎯 20/20 : +'+(sunday?'20':'10')+' XP'));
  }

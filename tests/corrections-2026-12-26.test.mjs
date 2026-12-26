@@ -145,3 +145,12 @@ test('maths : bilan du dimanche 12 = 6 x 2, schéma MBIS17 aligné',()=>{
  assert.match(mbis17,/Soustraire 9/);
  assert.match(mbis17,/2\(x − 9\) \+ 3x = 5x − 18/);
 });
+
+test('défis : dimanche 40 questions, devoirs passés accessibles',()=>{
+ const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(app,/40 questions sur les leçons depuis le début de l’année/);
+ const next=fs.readFileSync(new URL('../prochaines-missions.js',import.meta.url),'utf8');
+ assert.match(next,/Défis passés/);
+ assert.match(next,/PASSÉ · toujours accessible/);
+ assert.match(next,/daysUntil\(x\.due,today\)<0/);
+});
