@@ -1619,7 +1619,7 @@ function difficultyLessonCatalog(subject){
  if(subject==='Espagnol'&&Array.isArray(window.TIM_SPANISH_SIMPLIFIED?.lessons))
   rows.push(...window.TIM_SPANISH_SIMPLIFIED.lessons.map(l=>({id:l.id,subject:'Espagnol',title:l.name})));
  const seen=new Set();
- return rows.filter(l=>l&&l.id&&subjectOf(l)===subject&&!seen.has(l.id)&&seen.add(l.id));
+ return rows.filter(l=>l&&l.id&&subjectOf(l)===subject&&!/trace ent|seance ent sans contenu/i.test(norm(l.title||l.name||''))&&!seen.has(l.id)&&seen.add(l.id));
 }
 /* Anciennes copies : le rattachement de leçon stocké est parfois générique
    ou décalé. Si une leçon de la même matière correspond nettement mieux au
@@ -1628,6 +1628,8 @@ function difficultyLessonCatalog(subject){
 function bestDifficultyLesson(t,x,subject,storedLesson){
  if(!subject)return null;
  const tokens=difficultyTokens([t.title,x.question||x.prompt,x.skill,x.expected].filter(Boolean).join(' '));
+ for(const w of difficultyTokens(subject))tokens.delete(w);
+ if(tokens.has('perimetre')){tokens.delete('rectangle');tokens.delete('rectangulaire');}
  if(!tokens.size)return null;
  let best=null,bestScore=0;
  for(const lesson of difficultyLessonCatalog(subject)){
