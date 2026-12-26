@@ -103,7 +103,7 @@ export const SUNDAY_BILAN_20261115={
           "points": 0.2,
           "instruction": "Complète : 12 = 6 × …",
           "accepted": [
-            "x"
+            "2"
           ]
         },
         {

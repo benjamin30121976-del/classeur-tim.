@@ -136,3 +136,12 @@ test('affichage : contraste, félicitation par matière, étiquette du dimanche'
   assert.ok(app.includes('🎯 40/40 · note 20/20 : +20 XP'));
   assert.ok(app.includes('FRQ_L(?:0[1-9]|1[0-3])'));
 });
+
+test('maths : bilan du dimanche 12 = 6 x 2, schéma MBIS17 aligné',()=>{
+ const bilan=fs.readFileSync(new URL('../worker/sunday-bilan-20261115.mjs',import.meta.url),'utf8');
+ assert.match(bilan,/Complète : 12 = 6 × …",\s*"accepted": \[\s*"2"/);
+ const data=fs.readFileSync(new URL('../maths-bis-data.js',import.meta.url),'utf8');
+ const mbis17=data.slice(data.indexOf('"MBIS17"'));
+ assert.match(mbis17,/Soustraire 9/);
+ assert.match(mbis17,/2\(x − 9\) \+ 3x = 5x − 18/);
+});
