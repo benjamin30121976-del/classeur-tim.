@@ -3,21 +3,18 @@
    Aucun repli silencieux vers l'ancien GIF : si la vidéo ne charge pas,
    un message visible propose Réessayer ou Passer l'animation.
    Lancée après l'entrée dans le classeur (Tim, Parent ou Invité),
-   seulement après un geste utilisateur (choix du son). */
+   Démarre directement à l'entrée, en muet, bouton son visible.
+   Aucune image d'accueil intermédiaire. */
 (()=>{
  'use strict';
  const overlay=document.getElementById('intro-screen');
- const img=document.getElementById('intro-animation');
  const video=document.getElementById('intro-video');
- const play=document.getElementById('intro-play');
- const silent=document.getElementById('intro-silent');
  const skip=document.getElementById('intro-skip');
- const gate=document.getElementById('intro-gate');
- const VERSION='correction-animation-entree-20261227';
+ const VERSION='ecran-entree-voiture-20261227';
  const VIDEO_B64='./assets/loup-gta6-entree.b64.txt?v='+VERSION;
  const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  let timer=null,lastFocus=null,started=false,withMusic=false;
- let runToken=0,videoUrl=null,videoPromise=null,status=null,retry=null;
+ let runToken=0,videoUrl=null,videoPromise=null,status=null,retry=null,soundBtn=null;
 
  function ensureStatus(){
   if(status)return status;
@@ -34,6 +31,23 @@
   status.append(document.createElement('span'),retry);
   overlay.append(status);
   return status;
+ }
+ function ensureSoundButton(){
+  if(soundBtn)return soundBtn;
+  soundBtn=document.createElement('button');
+  soundBtn.type='button';soundBtn.id='intro-sound';
+  soundBtn.textContent='\u{1F50A} Activer le son';
+  soundBtn.style.cssText='position:absolute;z-index:8;left:calc(14px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));border:0;border-radius:12px;min-height:50px;padding:12px 18px;background:#d1f96b;color:#152c34;font:900 16px system-ui;cursor:pointer;box-shadow:0 8px 24px #000a';
+  soundBtn.addEventListener('click',()=>{
+   withMusic=true;
+   window.TIM_SOUND?.setOn(true);
+   if(window.TIM_SOUND?.mode==='muet')window.TIM_SOUND.setMode('bulle');
+   window.TIM_SOUND?.unlock();
+   if(video&&!video.hidden){video.muted=false;video.play?.().catch(()=>{});}
+   soundBtn.hidden=true;
+  });
+  overlay.append(soundBtn);
+  return soundBtn;
  }
  function showStatus(message,canRetry){
   const box=ensureStatus();
@@ -55,6 +69,7 @@
   document.body.classList.remove('intro-open');
   if(timer!==null){clearTimeout(timer);timer=null;}
   hideStatus();
+  if(soundBtn)soundBtn.hidden=true;
   stopVideo();
   if(lastFocus?.isConnected)try{lastFocus.focus({preventScroll:true});}catch(e){}
  }
@@ -91,7 +106,6 @@
   if(token!==runToken||!overlay||overlay.hidden)return;
   started=false;
   stopVideo();
-  if(gate)gate.hidden=true;
   showStatus("L'animation de la voiture n'a pas pu se charger. Réessaie, ou passe l'animation.",true);
  }
  function start(withSound){
@@ -106,7 +120,6 @@
   }else{
    window.TIM_SOUND?.setOn(false);
   }
-  if(gate)gate.hidden=true;
   if(!video){failVisibly(token);return;}
   showStatus("Chargement de l'animation de la voiture…",false);
   // 30 s : sur mobile, les 4,1 Mo peuvent dépasser l'ancien délai de 8 s,
@@ -119,8 +132,8 @@
    video.loop=false;
    video.playsInline=true;
    video.hidden=false;
-   if(img)img.hidden=true;
-   hideStatus();
+    hideStatus();
+   ensureSoundButton().hidden=!!withSound;
    overlay.classList.add('intro-video-playing');
    setProgress(15);
    if(timer!==null)clearTimeout(timer);
@@ -130,29 +143,26 @@
   }).catch(()=>failVisibly(token));
  }
  function show(){
-  if(!overlay||!gate||reducedMotion)return;
+  if(!overlay||reducedMotion)return;
   if(!overlay.hidden)return; // déjà affichée : ne pas la relancer
   if(timer!==null){clearTimeout(timer);timer=null;}
   stopVideo();
   lastFocus=document.activeElement;
   started=false;withMusic=false;
   hideStatus();
-  gate.hidden=false;overlay.hidden=false;
+  overlay.hidden=false;
   document.body.classList.add('intro-open');
-  if(img){img.hidden=false;img.src='./assets/loup-accueil.webp?v='+VERSION;}
+  // Pas d'écran d'accueil : l'animation démarre directement, en muet
+  // (le navigateur exige un geste pour le son) avec bouton son visible.
+  start(false);
   const bar=overlay.querySelector('.intro-progress span');
   if(bar)bar.style.animation='none';
-  // Précharge la vidéo pendant le choix du son ; l'échec sera dit à l'écran
-  // au moment de lancer, jamais remplacé par l'ancienne animation.
-  loadVideoUrl().catch(()=>{});
-  play?.focus({preventScroll:true});
+  skip?.focus({preventScroll:true});
  }
  if(video){
   video.addEventListener('ended',()=>close(false));
   video.addEventListener('error',()=>{if(started)failVisibly(runToken);});
  }
- play?.addEventListener('click',()=>start(true));
- silent?.addEventListener('click',()=>start(false));
  skip?.addEventListener('click',skipAnimation);
  window.TIM_INTRO_SHOW=show;
 })();
