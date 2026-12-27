@@ -4,7 +4,7 @@ import {nov12Evaluate} from '../espagnol-12nov-correction.mjs';
 /* School backend for Cloudflare Pages + Firebase Spark.
    Every action verifies a signed Firebase ID token, then enforces the Tim/Parent role.
    No answer key, credential or student grade is served to anonymous visitors. */
-import {PROJECT,TIM_UID,PARENT_UID,ApiFault,verifyFirebaseToken} from './auth.mjs';
+import {PROJECT,TIM_UID,PARENT_UID,ApiFault,verifyFirebaseToken,serviceAccountConfigValid} from './auth.mjs';
 import {firestore,createWrite,upsertWrite,updateWrite,NOW} from './firestore.mjs';
 import {grade} from '../functions/grading.mjs';
 import {isSchoolHomework,schoolCorrectionNotBefore,schoolCorrectionIsOpen} from './school-homework-policy.mjs';
@@ -1755,7 +1755,7 @@ async function auditPublishedImport(db,uid,payload){
 export async function handleRequest(request,env){
  const url=new URL(request.url);
  if(url.pathname==='/api/status'&&request.method==='GET')
-  return respond({available:Boolean(env.FIREBASE_SERVICE_ACCOUNT),platform:'cloudflare-pages',lessonTrainingXpPolicy:'7-5-0-v1',mixedChallengesVersion:'mixed-202611-v1',sunday40Version:'40-20261220-v1',sunday40Rollout:SUNDAY40_ROLLOUT,mixedDailyRollout:'2026-11-13-separate-ids',features:{parentResultAnimation:true,parentExercisePreview:true,mathParentPreview:true,frTraining:true,frParentPreview:true,frLessons:11,frExercises:22,hgTraining:true,hgParentPreview:true,hgLessons:9,hgExercises:18,svtTraining:true,svtParentPreview:true,svtLessons:7,svtExercises:14,physicsParentPreview:true,physicsEntInteractive:true,physicsEntOriginalTasks:2,mathEntInteractive:true,mathEntOriginalTasks:2,spanishParentPreview:true,mixedParentPreview:true}});
+  return respond({available:Boolean(env.FIREBASE_SERVICE_ACCOUNT),credentialFormatValid:serviceAccountConfigValid(env),credentialFormatVersion:'normalized-json-v1',platform:'cloudflare-pages',lessonTrainingXpPolicy:'7-5-0-v1',mixedChallengesVersion:'mixed-202611-v1',sunday40Version:'40-20261220-v1',sunday40Rollout:SUNDAY40_ROLLOUT,mixedDailyRollout:'2026-11-13-separate-ids',features:{parentResultAnimation:true,parentExercisePreview:true,mathParentPreview:true,frTraining:true,frParentPreview:true,frLessons:11,frExercises:22,hgTraining:true,hgParentPreview:true,hgLessons:9,hgExercises:18,svtTraining:true,svtParentPreview:true,svtLessons:7,svtExercises:14,physicsParentPreview:true,physicsEntInteractive:true,physicsEntOriginalTasks:2,mathEntInteractive:true,mathEntOriginalTasks:2,spanishParentPreview:true,mixedParentPreview:true}});
  if(url.pathname!=='/api/tim')return respond({error:'not-found'},404);
  try{
   if(request.method!=='POST')throw new ApiFault(405,'method-not-allowed');
