@@ -6,14 +6,14 @@ const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8')
 const intro = fs.readFileSync(new URL('../intro.js', import.meta.url), 'utf8');
 const b64 = fs.readFileSync(new URL('../assets/loup-gta6-entree.b64.txt', import.meta.url), 'utf8');
 
-test('animation entrée GTA6 : vidéo plein écran, passer, repli GIF', () => {
+test('animation entrée GTA6 : vidéo plein écran, passer, échec visible', () => {
   assert.match(index, /id="intro-video"/);
-  assert.match(index, /intro\.js\?v=animation-entree-gta6-20261226/);
+  assert.match(index, /intro\.js\?v=correction-animation-entree-20261227/);
   assert.match(index, /#intro-video\{position:absolute;inset:0/);
   assert.match(intro, /loup-gta6-entree\.b64\.txt/);
   assert.match(intro, /video\.loop=false/);
   assert.match(intro, /addEventListener\('ended'/);
-  assert.match(intro, /loup-intro\.gif/); // repli
+  assert.doesNotMatch(intro, /loup-intro\.gif/); // plus de repli ancien GIF
   assert.match(intro, /prefers-reduced-motion/);
   assert.match(intro, /skip\?\.addEventListener/);
 });
