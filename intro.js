@@ -3,14 +3,15 @@
    Aucun repli silencieux vers l'ancien GIF : si la vidéo ne charge pas,
    un message visible propose Réessayer ou Passer l'animation.
    Lancée après l'entrée dans le classeur (Tim, Parent ou Invité),
-   Démarre directement à l'entrée, en muet, bouton son visible.
+   Démarre directement à l'entrée, son tenté d'emblée : si le navigateur
+   refuse l'autoplay sonore, repli muet immédiat + bouton son visible.
    Aucune image d'accueil intermédiaire. */
 (()=>{
  'use strict';
  const overlay=document.getElementById('intro-screen');
  const video=document.getElementById('intro-video');
  const skip=document.getElementById('intro-skip');
- const VERSION='ecran-entree-voiture-20261227';
+ const VERSION='son-direct-20261227';
  const VIDEO_B64='./assets/loup-gta6-entree.b64.txt?v='+VERSION;
  const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  let timer=null,lastFocus=null,started=false,withMusic=false;
@@ -138,8 +139,19 @@
    setProgress(15);
    if(timer!==null)clearTimeout(timer);
    timer=setTimeout(()=>close(false),16500);
+   // Son direct : on tente la lecture non muette. Si le navigateur refuse
+   // l'autoplay sonore (pas de geste récent), repli immédiat en muet avec
+   // le bouton « Activer le son », sans écran intermédiaire.
    const result=video.play();
-   if(result&&typeof result.catch==='function')result.catch(()=>failVisibly(token));
+   if(result&&typeof result.catch==='function')result.catch(err=>{
+    if(token!==runToken||overlay.hidden)return;
+    if(withSound&&err&&err.name==='NotAllowedError'){
+     withMusic=false;video.muted=true;
+     ensureSoundButton().hidden=false;
+     const retryPlay=video.play();
+     if(retryPlay&&typeof retryPlay.catch==='function')retryPlay.catch(()=>failVisibly(token));
+    }else failVisibly(token);
+   });
   }).catch(()=>failVisibly(token));
  }
  function show(){
@@ -152,9 +164,10 @@
   hideStatus();
   overlay.hidden=false;
   document.body.classList.add('intro-open');
-  // Pas d'écran d'accueil : l'animation démarre directement, en muet
-  // (le navigateur exige un geste pour le son) avec bouton son visible.
-  start(false);
+  // Pas d'écran d'accueil : l'animation démarre directement, son tenté
+  // d'emblée (le geste de connexion vient d'avoir lieu) ; repli muet
+  // automatique si le navigateur refuse, bouton son alors visible.
+  start(true);
   const bar=overlay.querySelector('.intro-progress span');
   if(bar)bar.style.animation='none';
   skip?.focus({preventScroll:true});
@@ -164,5 +177,37 @@
   video.addEventListener('error',()=>{if(started)failVisibly(runToken);});
  }
  skip?.addEventListener('click',skipAnimation);
+ // Précharger la vidéo dès l'arrivée sur la page d'accès : au moment de
+ // l'entrée, play() part sans attendre le téléchargement, dans la foulée
+ // du geste de connexion, ce qui maximise les chances de son direct.
+ if(!reducedMotion)loadVideoUrl().catch(()=>{});
+ // Déblocage pendant un geste réel (tap Invité/Tim/Parent, connexion) :
+ // un play() bref sur l'élément vidéo pendant le geste autorise ensuite
+ // la lecture sonore sur ce même élément (notamment Safari/iPhone).
+ let primed=false;
+ function primeOnGesture(){
+  if(primed||reducedMotion||!video)return;
+  primed=true;
+  loadVideoUrl().then(url=>{
+   if(started||!overlay||overlay.hidden===false)return;
+   if(!video.src)video.src=url;
+   video.muted=true;video.playsInline=true;
+   const p=video.play();
+   const pause=()=>{if(!started){video.pause();try{video.currentTime=0;}catch(e){}}};
+   if(p&&typeof p.then==='function')p.then(pause).catch(()=>{primed=false;});
+   else pause();
+  }).catch(()=>{primed=false;});
+ }
+ document.addEventListener('pointerdown',primeOnGesture,{capture:true,passive:true});
+ document.addEventListener('keydown',primeOnGesture,{capture:true});
+ // Si le son a été refusé et que la vidéo joue en muet, n'importe quel
+ // tap sur l'animation (hors Passer) active le son, pas seulement le bouton.
+ overlay?.addEventListener('pointerdown',e=>{
+  if(e.target===skip||!video||video.hidden||!video.muted)return;
+  withMusic=true;video.muted=false;
+  window.TIM_SOUND?.setOn(true);window.TIM_SOUND?.unlock();
+  video.play?.().catch(()=>{});
+  if(soundBtn)soundBtn.hidden=true;
+ });
  window.TIM_INTRO_SHOW=show;
 })();

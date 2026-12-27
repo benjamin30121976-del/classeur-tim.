@@ -26,9 +26,9 @@ test('animation entrée : aucun repli silencieux vers l’ancien GIF', () => {
 });
 
 test('animation entrée : cache forcé, passer, reduced-motion', () => {
-  assert.match(index, /intro\.js\?v=ecran-entree-voiture-20261227/);
-  assert.match(index, /boot\.js\?reprise=ecran-entree-voiture-20261227/);
-  assert.match(intro, /ecran-entree-voiture-20261227/);
+  assert.match(index, /intro\.js\?v=son-direct-20261227/);
+  assert.match(index, /boot\.js\?reprise=son-direct-20261227/);
+  assert.match(intro, /son-direct-20261227/);
   assert.match(index, /id="intro-skip"/);
   assert.match(intro, /skip\?\.addEventListener/);
   assert.match(intro, /prefers-reduced-motion/);
