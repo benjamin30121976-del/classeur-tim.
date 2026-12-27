@@ -8,7 +8,7 @@ const b64 = fs.readFileSync(new URL('../assets/loup-gta6-entree.b64.txt', import
 
 test('animation entrée GTA6 : vidéo plein écran, passer, échec visible', () => {
   assert.match(index, /id="intro-video"/);
-  assert.match(index, /intro\.js\?v=ecran-entree-voiture-20261227/);
+  assert.match(index, /intro\.js\?v=son-direct-20261227/);
   assert.match(index, /#intro-video\{position:absolute;inset:0/);
   assert.match(intro, /loup-gta6-entree\.b64\.txt/);
   assert.match(intro, /video\.loop=false/);

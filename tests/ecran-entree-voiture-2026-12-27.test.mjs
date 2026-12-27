@@ -9,13 +9,13 @@ test('entrée : aucune image d’accueil, direct l’animation', () => {
   assert.doesNotMatch(section, /<img/);
   assert.doesNotMatch(section, /loup-accueil|loup-intro|ENTRER AVEC LE SON|ENTRER SANS LE SON/);
   assert.doesNotMatch(intro, /loup-accueil|loup-intro\.gif|intro-animation|intro-gate/);
-  assert.match(intro, /start\(false\)/);
+  assert.match(intro, /start\(true\)/);
 });
 
-test('entrée : muet direct, bouton son visible, passer toujours là', () => {
+test('entrée : son direct tenté, bouton son en repli, passer toujours là', () => {
   assert.match(intro, /Activer le son/);
   assert.match(intro, /video\.muted=false/);
   assert.match(section, /id="intro-skip"/);
-  assert.match(intro, /ecran-entree-voiture-20261227/);
-  assert.match(index, /intro\.js\?v=ecran-entree-voiture-20261227/);
+  assert.match(intro, /son-direct-20261227/);
+  assert.match(index, /intro\.js\?v=son-direct-20261227/);
 });
