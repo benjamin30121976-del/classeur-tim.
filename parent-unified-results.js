@@ -49,11 +49,20 @@ function lessonOf(id,record,ex){
  if(/^ME_ENT_/.test(id))return record?.source||'Fiche ENT de maths de Mme Pialet';
  return window.__TIM_DATA?.lessons?.find(x=>x.id===ex?.lesson)?.title||ex?.lesson||'';
 }
-function questionItems(raw){
+function questionItems(raw,ex){
  const arr=Array.isArray(raw?.items)?raw.items:Array.isArray(raw?.answers)?raw.answers:[];
- return arr.map(a=>({
+ return arr.map((a,i)=>{
+  // Un QCM sauvegarde l'index du choix : afficher le libellé choisi,
+  // jamais le numéro brut de la case cochée.
+  let response=a.response??'';
+  const choices=ex?.questions?.[i]?.options||ex?.questions?.[i]?.choices;
+  if(Array.isArray(choices)&&/^\d+$/.test(String(response))&&choices[Number(response)]!==undefined)
+   response=String(choices[Number(response)]);
+  else if(/^\d+$/.test(String(response))&&a.expected!==undefined&&!/^\d+$/.test(String(a.expected)))
+   response='Choix n°'+(Number(response)+1)+' (libellé non conservé dans la copie)';
+  return {
   question:a.prompt||a.question||a.q||'Question enregistrée',
-  response:a.response??'',
+  response,
   expected:a.expected??'',
   correct:a.correct??null,
   points:a.points,
@@ -62,7 +71,7 @@ function questionItems(raw){
   reasoning:a.reasoning||'',
   reasoningAssessment:a.reasoningAssessment||'',
   reasoningDetails:a.reasoningDetails||null
- }));
+ };});
 }
 const isPartial=item=>Number.isFinite(Number(item.points))&&item.points!==null&&item.points!==undefined&&Number(item.points)>0&&Number(item.points)<1;
 function perfect(r,items){return isExact(r.score)&&isExact(r.total)&&Number(r.total)>0&&Number(r.score)===Number(r.total)&&items.length>0&&items.every(x=>x.correct===true);}
@@ -76,7 +85,7 @@ function makeRecord(raw,kind){
   String(raw.title||ex?.title||id);
  return {id,title,subject,lesson:lessonOf(id,raw,ex),date:raw.submittedAt||raw.date||'',
    score:raw.score??null,total:raw.total??null,xp:Number(raw.xp||0),kind,raw,
-   items:questionItems(raw)};
+   items:questionItems(raw,ex)};
 }
 async function allRecords(){
  const bridge=window.__TIM_BRIDGE||{};
@@ -139,7 +148,7 @@ async function loadDetails(record){
   :record.kind==='mathEnt'?await window.__TIM_BRIDGE.mathEntProgress(record.id)
   :await window.__TIM_BRIDGE.spanishEntTrainingProgress(record.id);
  if(!result?.attempt)throw Error('Copie momentanément indisponible');
- record.items=questionItems(result.attempt);
+ record.items=questionItems(result.attempt,window.__TIM_DATA?.exercises?.find(e=>e.id===record.id));
  return record.items;
 }
 function renderDetails(slot,record,items){
