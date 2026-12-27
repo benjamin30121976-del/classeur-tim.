@@ -31,6 +31,7 @@ import {hgTrainingId,hgPublicTask,gradeHgTask,HG_BANK_VERSION} from './hg-traini
 import {frTrainingId,frPublicTask,gradeFrTask,FR_BANK_VERSION} from './fr-training.mjs';
 import {PHYSICS_ENT_VERSION,physicsEntId,physicsEntPublicTask,physicsEntGrade} from './physics-ent-training.mjs';
 import {MATH_ENT_VERSION,mathEntId,mathEntPublicTask,gradeMathEnt} from './math-ent-training.mjs';
+import {fixExerciseStatements,fixCatalogStatements} from './exercise-statement-fixes.mjs';
 
 const PRIVATE_FIELDS=new Set(['right','also','why','expected','answer','answers','answerKey','answerKeys','solution','solutions','correction','corrections','explanation','rubric']);
 function sanitize(value){
@@ -147,6 +148,7 @@ async function resolveExercise(db,id,{parentPractice=false,uid=null}={}){
   raw=(source?.exercises||[]).find(e=>e.id===id);
  }
  if(!raw||!Array.isArray(raw.questions))throw new ApiFault(404,'exercise-not-found');
+ raw=fixExerciseStatements(raw);
  const key={questions:raw.questions.map(q=>({right:q.right,also:q.also,why:q.why}))};
  return {exercise:{...sanitize(raw),enabled:raw.enabled!==false},key};
 }
@@ -429,12 +431,12 @@ async function readCompleteCourse(db){
    return parsed&&parsed.id===record.id?parsed:null;
   }catch{return null;}
  };
- return {content:main,
+ return fixCatalogStatements({content:main,
   additions:{
    lessons:lessons.map(unpack).filter(Boolean),
    exercises:exercises.map(unpack).filter(Boolean)
   },
-  additionsIncomplete:false};
+  additionsIncomplete:false});
 }
 async function courseContent(db,uid){
  permitted(uid,'tim');

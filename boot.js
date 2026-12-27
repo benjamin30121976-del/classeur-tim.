@@ -1926,6 +1926,8 @@ async function openSession(user){
         exerciseQuestion?.type==='mc'?exerciseQuestion.options:null;
        if(Array.isArray(choices)&&/^\d+$/.test(response)&&choices[Number(response)]!==undefined)
         response=String(choices[Number(response)]);
+       else if(/^\d+$/.test(response)&&answer.expected!==undefined&&!/^\d+$/.test(String(answer.expected)))
+        response='Choix n°'+(Number(response)+1)+' (libellé non conservé dans la copie)';
        const section=document.createElement('section');
        section.style.cssText='margin:12px 0;padding:10px 12px;background:#203954;border:1px solid #506781;border-radius:10px';
        const question=document.createElement('strong');
